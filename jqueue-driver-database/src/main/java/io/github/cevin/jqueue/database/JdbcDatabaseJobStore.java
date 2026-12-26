@@ -28,6 +28,7 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
 
         this.connectionProvider = Objects.requireNonNull(connectionProvider, "connectionProvider must not be null");
         this.table = (table == null || table.isBlank()) ? DEFAULT_JOBS_TABLE : table;
+
     }
 
     public JdbcConnectionProvider getConnectionProvider() {
@@ -67,6 +68,7 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
         } catch (SQLException e) {
             throw new QueueException("Failed to insert job into database table " + table, e);
         }
+
     }
 
     @Override
@@ -117,11 +119,13 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
                     throw e;
                 } finally {
                     conn.setAutoCommit(originalAutoCommit);
+
                 }
             });
         } catch (SQLException e) {
             throw new QueueException("Failed to reserve job from database table " + table, e);
         }
+
     }
 
     @Override
@@ -142,6 +146,7 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
         } catch (SQLException e) {
             throw new QueueException("Failed to delete job record: " + id, e);
         }
+
     }
 
     @Override
@@ -163,6 +168,7 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
         } catch (SQLException e) {
             throw new QueueException("Failed to release job record: " + id, e);
         }
+
     }
 
     @Override
@@ -185,5 +191,6 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
         } catch (SQLException e) {
             throw new QueueException("Failed to count jobs in database table " + table, e);
         }
+
     }
 }

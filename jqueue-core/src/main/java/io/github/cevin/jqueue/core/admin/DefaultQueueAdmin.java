@@ -50,6 +50,7 @@ public class DefaultQueueAdmin implements QueueAdmin {
         QueueConnectionConfig cfg = queueManager.getConnectionConfig(conn);
         String driver = cfg != null ? cfg.getDriver() : conn;
         return new QueueSizeSnapshot(conn, driver, q, queue.size(q));
+
     }
 
     @Override
@@ -62,6 +63,7 @@ public class DefaultQueueAdmin implements QueueAdmin {
         }
 
         return out;
+
     }
 
     @Override
@@ -74,6 +76,7 @@ public class DefaultQueueAdmin implements QueueAdmin {
         }
 
         return out;
+
     }
 
     @Override
@@ -83,6 +86,7 @@ public class DefaultQueueAdmin implements QueueAdmin {
             w.pause();
             return true;
         }).orElse(false);
+
     }
 
     @Override
@@ -92,6 +96,7 @@ public class DefaultQueueAdmin implements QueueAdmin {
             w.resume();
             return true;
         }).orElse(false);
+
     }
 
     @Override
@@ -101,6 +106,7 @@ public class DefaultQueueAdmin implements QueueAdmin {
             w.stop();
             return true;
         }).orElse(false);
+
     }
 
     private Optional<QueueWorker> findWorker(String connectionName, String queueName) {
@@ -109,6 +115,7 @@ public class DefaultQueueAdmin implements QueueAdmin {
                 .filter(w -> Objects.equals(w.getConnectionName(), connectionName)
                         && Objects.equals(w.getQueueName(), queueName))
                 .findFirst();
+
     }
 
     @Override
@@ -135,6 +142,7 @@ public class DefaultQueueAdmin implements QueueAdmin {
         queue.pushRaw(record.queue(), record.payload());
         queueManager.getFailedJobProvider().forget(failedJobId);
         return true;
+
     }
 
     @Override
@@ -149,6 +157,7 @@ public class DefaultQueueAdmin implements QueueAdmin {
         }
 
         return count;
+
     }
 
     @Override

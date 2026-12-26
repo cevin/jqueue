@@ -22,6 +22,7 @@ public class RedisJobLockProvider implements JobLockProvider {
 
         this.client = Objects.requireNonNull(client, "client must not be null");
         this.keyPrefix = (keyPrefix == null || keyPrefix.isBlank()) ? "jqueue:lock:" : keyPrefix;
+
     }
 
     private String fullKey(String key) {
@@ -36,6 +37,7 @@ public class RedisJobLockProvider implements JobLockProvider {
         }
 
         return client.exists(fullKey(key));
+
     }
 
     @Override
@@ -48,6 +50,7 @@ public class RedisJobLockProvider implements JobLockProvider {
         long ttlMillis = (ttl == null || ttl.isNegative() || ttl.isZero())
                 ? Duration.ofMinutes(5).toMillis() : ttl.toMillis();
         return client.setIfAbsent(fullKey(key), "1", ttlMillis);
+
     }
 
     @Override
@@ -56,5 +59,6 @@ public class RedisJobLockProvider implements JobLockProvider {
         if (key != null && !key.isBlank()) {
             client.deleteKey(fullKey(key));
         }
+
     }
 }

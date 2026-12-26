@@ -1,4 +1,8 @@
-package io.github.cevin.jqueue.spring;
+package io.github.cevin.jqueue.spring.autoconfigure;
+
+import io.github.cevin.jqueue.spring.adapter.SpringRedisClientAdapter;
+import io.github.cevin.jqueue.spring.lifecycle.QueueWorkerLifecycle;
+import io.github.cevin.jqueue.spring.listener.QueueConsumerRegistrar;
 
 import io.github.cevin.jqueue.cloudflare.CloudflareQueueClient;
 import io.github.cevin.jqueue.cloudflare.CloudflareQueueServiceProvider;
@@ -179,6 +183,7 @@ public class JQueueAutoConfiguration {
         }
 
         return manager;
+
     }
 
     @Bean
@@ -209,6 +214,7 @@ public class JQueueAutoConfiguration {
             } catch (ClassNotFoundException e) {
                 return false;
             }
+
         }
 
         static DispatchTransactionSupport create() {
@@ -238,6 +244,7 @@ public class JQueueAutoConfiguration {
             } else {
                 action.run();
             }
+
         }
     }
 
@@ -285,6 +292,7 @@ public class JQueueAutoConfiguration {
             }
 
             return new DatabaseQueueServiceProvider(resolved, customStore, false);
+
         }
     }
 
@@ -307,6 +315,7 @@ public class JQueueAutoConfiguration {
             } catch (ClassNotFoundException e) {
                 return false;
             }
+
         }
 
         static JdbcConnectionProvider wrap(DataSource dataSource) {
@@ -353,6 +362,7 @@ public class JQueueAutoConfiguration {
             }
 
             return new RedisQueueServiceProvider(adapter);
+
         }
     }
 
@@ -376,6 +386,7 @@ public class JQueueAutoConfiguration {
             } catch (ClassNotFoundException e) {
                 return false;
             }
+
         }
 
         static RedisClientAdapter resolveFromContext(ApplicationContext context) {
@@ -424,6 +435,7 @@ public class JQueueAutoConfiguration {
             }
 
             return new RabbitMqQueueServiceProvider(conn);
+
         }
     }
 
@@ -455,6 +467,7 @@ public class JQueueAutoConfiguration {
             }
 
             return AwsSdkClientLookup.createProvider(applicationContext);
+
         }
     }
 
@@ -474,6 +487,7 @@ public class JQueueAutoConfiguration {
             } catch (ClassNotFoundException e) {
                 return false;
             }
+
         }
 
         static QueueServiceProvider createProvider(ApplicationContext context) {

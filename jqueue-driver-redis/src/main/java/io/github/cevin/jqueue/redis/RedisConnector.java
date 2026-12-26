@@ -37,6 +37,7 @@ public class RedisConnector implements QueueConnector {
 
         this.queueManager = queueManager;
         this.defaultAdapter = defaultAdapter;
+
     }
 
     @Override
@@ -50,6 +51,7 @@ public class RedisConnector implements QueueConnector {
             case STREAM -> createStreamQueue(config, adapter, keyPrefix);
             case LUA -> createLuaQueue(config, adapter, keyPrefix);
         };
+
     }
 
     protected RedisClientAdapter resolveAdapter(QueueConnectionConfig config) {
@@ -77,6 +79,7 @@ public class RedisConnector implements QueueConnector {
         }
 
         return new JedisClientAdapter(buildPool(config), true);
+
     }
 
     protected Queue createLuaQueue(QueueConnectionConfig config,
@@ -91,6 +94,7 @@ public class RedisConnector implements QueueConnector {
                 adapter,
                 keyPrefix
         );
+
     }
 
     protected Queue createStreamQueue(QueueConnectionConfig config,
@@ -113,6 +117,7 @@ public class RedisConnector implements QueueConnector {
                 blockMillis,
                 deleteOnAck
         );
+
     }
 
     protected JedisPool buildPool(QueueConnectionConfig config) {
@@ -125,5 +130,6 @@ public class RedisConnector implements QueueConnector {
         JedisPoolConfig poolConfig = new JedisPoolConfig();
         poolConfig.setMaxTotal(config.getInt("maxTotal", 16));
         return new JedisPool(poolConfig, host, port, timeoutMillis, password, database);
+
     }
 }

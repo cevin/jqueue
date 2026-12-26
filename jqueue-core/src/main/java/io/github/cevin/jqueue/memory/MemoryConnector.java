@@ -25,5 +25,6 @@ public class MemoryConnector implements QueueConnector {
                 config.getRetryAfter(),
                 queueManager.getSerializer()
         );
+
     }
 }

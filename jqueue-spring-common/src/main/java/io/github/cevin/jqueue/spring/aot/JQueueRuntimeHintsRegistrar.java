@@ -1,4 +1,4 @@
-package io.github.cevin.jqueue.spring;
+package io.github.cevin.jqueue.spring.aot;
 
 import io.github.cevin.jqueue.core.failed.FailedJobRecord;
 import io.github.cevin.jqueue.core.flow.JobBatch;
@@ -68,5 +68,6 @@ public class JQueueRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
                     hint -> {}
             );
         }
+
     }
 }

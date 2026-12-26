@@ -29,6 +29,7 @@ public class RocketMqConnector implements QueueConnector {
         this.queueManager = queueManager;
         this.defaultProducer = defaultProducer;
         this.defaultConsumer = defaultConsumer;
+
     }
 
     @Override
@@ -61,6 +62,7 @@ public class RocketMqConnector implements QueueConnector {
         }
 
         return createQueue(config, producer, consumer, ownsClient);
+
     }
 
     protected Queue createQueue(QueueConnectionConfig config,
@@ -79,6 +81,7 @@ public class RocketMqConnector implements QueueConnector {
                 config.getLong("pollTimeoutMillis", 200L),
                 config.getInt("pullBatchSize", 10)
         );
+
     }
 
     protected DefaultMQProducer createProducer(QueueConnectionConfig config) {
@@ -88,6 +91,7 @@ public class RocketMqConnector implements QueueConnector {
         DefaultMQProducer producer = new DefaultMQProducer(group);
         producer.setNamesrvAddr(namesrvAddr);
         return producer;
+
     }
 
     protected DefaultLitePullConsumer createConsumer(QueueConnectionConfig config) {
@@ -98,5 +102,6 @@ public class RocketMqConnector implements QueueConnector {
         consumer.setNamesrvAddr(namesrvAddr);
         consumer.setPullBatchSize(config.getInt("pullBatchSize", 10));
         return consumer;
+
     }
 }

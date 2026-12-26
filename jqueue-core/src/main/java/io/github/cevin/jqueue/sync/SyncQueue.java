@@ -26,6 +26,7 @@ public class SyncQueue extends AbstractQueue {
 
         super(connectionName, defaultQueue, queueManager.getSerializer());
         this.queueManager = queueManager;
+
     }
 
     @Override
@@ -34,6 +35,7 @@ public class SyncQueue extends AbstractQueue {
         String raw = serializePayload(payload);
         executeSync(queue, payload, raw);
         return payload.getId();
+
     }
 
     @Override
@@ -43,12 +45,14 @@ public class SyncQueue extends AbstractQueue {
         JobPayload payload = deserializePayload(rawPayload);
         executeSync(targetQueue, payload, rawPayload);
         return payload.getId();
+
     }
 
     @Override
     protected String doLater(String queue, Duration delay, JobPayload payload) {
         // Sync queue runs immediately without blocking the caller
         return doPush(queue, payload);
+
     }
 
     @Override
@@ -110,6 +114,7 @@ public class SyncQueue extends AbstractQueue {
 
             throw new QueueException("Sync job execution failed: " + payload.getId(), ex);
         }
+
     }
 
     private void notifyBefore(Job job) {
@@ -117,6 +122,7 @@ public class SyncQueue extends AbstractQueue {
         for (WorkerListener listener : queueManager.getWorkerListeners()) {
             listener.beforeProcess(job);
         }
+
     }
 
     private void notifyAfter(Job job) {
@@ -124,6 +130,7 @@ public class SyncQueue extends AbstractQueue {
         for (WorkerListener listener : queueManager.getWorkerListeners()) {
             listener.afterProcess(job);
         }
+
     }
 
     private void notifyException(Job job, Throwable ex) {
@@ -131,6 +138,7 @@ public class SyncQueue extends AbstractQueue {
         for (WorkerListener listener : queueManager.getWorkerListeners()) {
             listener.onException(job, ex);
         }
+
     }
 
     private void notifyFailed(Job job, Throwable ex) {
@@ -138,5 +146,6 @@ public class SyncQueue extends AbstractQueue {
         for (WorkerListener listener : queueManager.getWorkerListeners()) {
             listener.onFailed(job, ex);
         }
+
     }
 }

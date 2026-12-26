@@ -103,18 +103,21 @@ public class QueueManager implements AutoCloseable {
         this.workerExecutorFactory = WorkerExecutorFactory.defaultPool();
         registerDefaultConnectors();
         registerDefaultConnections();
+
     }
 
     protected void registerDefaultConnectors() {
 
         addConnector("sync", new SyncConnector(this));
         addConnector("memory", new MemoryConnector(this));
+
     }
 
     protected void registerDefaultConnections() {
 
         addConnectionConfig(QueueConnectionConfig.builder("sync", "sync").build());
         addConnectionConfig(QueueConnectionConfig.builder("memory", "memory").build());
+
     }
 
     public QueueManager registerProvider(QueueServiceProvider provider) {
@@ -128,6 +131,7 @@ public class QueueManager implements AutoCloseable {
         }
 
         return this;
+
     }
 
     public QueueManager boot() {
@@ -150,6 +154,7 @@ public class QueueManager implements AutoCloseable {
 
         booted = true;
         return this;
+
     }
 
     /**
@@ -168,6 +173,7 @@ public class QueueManager implements AutoCloseable {
                 providers.add(discovered);
             }
         }
+
     }
 
     /**
@@ -206,6 +212,7 @@ public class QueueManager implements AutoCloseable {
         } catch (Exception e) {
             throw new QueueException("Failed to instantiate custom driver '" + driverName + "' from class: " + className, e);
         }
+
     }
 
     private QueueConnector instantiateConnector(Class<?> clazz) throws Exception {
@@ -220,12 +227,14 @@ public class QueueManager implements AutoCloseable {
             ctor.setAccessible(true);
             return (QueueConnector) ctor.newInstance();
         }
+
     }
 
     public QueueManager addConnector(NamedQueueConnector connector) {
 
         Objects.requireNonNull(connector, "connector must not be null");
         return addConnector(connector.driverName(), connector);
+
     }
 
     public QueueManager addConnector(String driver, QueueConnector connector) {
@@ -234,6 +243,7 @@ public class QueueManager implements AutoCloseable {
         Objects.requireNonNull(connector, "connector must not be null");
         connectors.put(driver.toLowerCase(), connector);
         return this;
+
     }
 
     /**
@@ -256,6 +266,7 @@ public class QueueManager implements AutoCloseable {
         }
 
         return connector;
+
     }
 
     public QueueManager addConnectionConfig(QueueConnectionConfig config) {
@@ -270,6 +281,7 @@ public class QueueManager implements AutoCloseable {
         }
 
         return this;
+
     }
 
     public QueueConnectionConfig getConnectionConfig(String name) {
@@ -288,6 +300,7 @@ public class QueueManager implements AutoCloseable {
 
         this.defaultConnection = Objects.requireNonNull(defaultConnection, "defaultConnection must not be null");
         return this;
+
     }
 
     public String getTraceIdKey() {
@@ -298,6 +311,7 @@ public class QueueManager implements AutoCloseable {
 
         this.traceIdKey = (traceIdKey == null || traceIdKey.isBlank()) ? "traceId" : traceIdKey;
         return this;
+
     }
 
     public Queue connection() {
@@ -308,6 +322,7 @@ public class QueueManager implements AutoCloseable {
 
         String targetName = (name == null || name.isBlank()) ? defaultConnection : name;
         return connections.computeIfAbsent(targetName, this::resolveConnection);
+
     }
 
     protected Queue resolveConnection(String name) {
@@ -325,6 +340,7 @@ public class QueueManager implements AutoCloseable {
 
         QueueConnector connector = getConnector(config.getDriver());
         return connector.connect(config);
+
     }
 
     public JobSerializer getSerializer() {
@@ -336,6 +352,7 @@ public class QueueManager implements AutoCloseable {
         this.serializer = Objects.requireNonNull(serializer, "serializer must not be null");
         this.consumerRegistry.setSerializer(this.serializer);
         return this;
+
     }
 
     public ConsumerRegistry getConsumerRegistry() {
@@ -351,6 +368,7 @@ public class QueueManager implements AutoCloseable {
         }
 
         return this;
+
     }
 
     public FailedJobProvider getFailedJobProvider() {
@@ -361,6 +379,7 @@ public class QueueManager implements AutoCloseable {
 
         this.failedJobProvider = Objects.requireNonNull(failedJobProvider, "failedJobProvider must not be null");
         return this;
+
     }
 
     public JobLockProvider getJobLockProvider() {
@@ -371,6 +390,7 @@ public class QueueManager implements AutoCloseable {
 
         this.jobLockProvider = Objects.requireNonNull(jobLockProvider, "jobLockProvider must not be null");
         return this;
+
     }
 
     public JobBatchRepository getBatchRepository() {
@@ -381,6 +401,7 @@ public class QueueManager implements AutoCloseable {
 
         this.batchRepository = Objects.requireNonNull(batchRepository, "batchRepository must not be null");
         return this;
+
     }
 
     public DispatchTransactionSupport getTransactionSupport() {
@@ -391,6 +412,7 @@ public class QueueManager implements AutoCloseable {
 
         this.transactionSupport = Objects.requireNonNull(transactionSupport, "transactionSupport must not be null");
         return this;
+
     }
 
     public HttpTransport getHttpTransport() {
@@ -402,6 +424,7 @@ public class QueueManager implements AutoCloseable {
         this.jobInitializer = jobInitializer;
         this.consumerRegistry.setJobInitializer(jobInitializer);
         return this;
+
     }
 
     public java.util.function.Consumer<QueueJob> getJobInitializer() {
@@ -412,6 +435,7 @@ public class QueueManager implements AutoCloseable {
 
         this.beanResolver = beanResolver;
         return this;
+
     }
 
     @SuppressWarnings("unchecked")
@@ -422,12 +446,14 @@ public class QueueManager implements AutoCloseable {
         }
 
         return (T) beanResolver.apply(type);
+
     }
 
     public QueueManager setHttpTransport(HttpTransport httpTransport) {
 
         this.httpTransport = Objects.requireNonNull(httpTransport, "httpTransport must not be null");
         return this;
+
     }
 
     public QueueManager registerHttpTransportClass(String className) {
@@ -450,6 +476,7 @@ public class QueueManager implements AutoCloseable {
         } catch (Exception e) {
             throw new QueueException("Failed to instantiate HttpTransport: " + className, e);
         }
+
     }
 
     public QueueAdmin admin() {
@@ -472,6 +499,7 @@ public class QueueManager implements AutoCloseable {
 
         this.workerFactory = Objects.requireNonNull(workerFactory, "workerFactory must not be null");
         return this;
+
     }
 
     public WorkerExecutorFactory getWorkerExecutorFactory() {
@@ -482,6 +510,7 @@ public class QueueManager implements AutoCloseable {
 
         this.workerExecutorFactory = Objects.requireNonNull(workerExecutorFactory, "workerExecutorFactory must not be null");
         return this;
+
     }
 
     public QueueManager addWorkerListener(WorkerListener listener) {
@@ -489,6 +518,7 @@ public class QueueManager implements AutoCloseable {
         Objects.requireNonNull(listener, "listener must not be null");
         workerListeners.add(listener);
         return this;
+
     }
 
     public List<WorkerListener> getWorkerListeners() {
@@ -500,6 +530,7 @@ public class QueueManager implements AutoCloseable {
         Objects.requireNonNull(interceptor, "interceptor must not be null");
         interceptors.add(interceptor);
         return this;
+
     }
 
     public List<QueueInterceptor> getInterceptors() {
@@ -511,6 +542,7 @@ public class QueueManager implements AutoCloseable {
         QueueWorker worker = workerFactory.create(this, connectionName, queueName, options);
         managedWorkers.add(worker);
         return worker;
+
     }
 
     public List<QueueWorker> getManagedWorkers() {
@@ -528,6 +560,7 @@ public class QueueManager implements AutoCloseable {
         }
 
         return this;
+
     }
 
     /**
@@ -545,6 +578,7 @@ public class QueueManager implements AutoCloseable {
 
         managedWorkers.clear();
         close();
+
     }
 
     public QueueDispatcher dispatcher() {
@@ -563,5 +597,6 @@ public class QueueManager implements AutoCloseable {
         }
 
         connections.clear();
+
     }
 }

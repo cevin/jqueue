@@ -232,6 +232,7 @@ public class JQueueSolonPlugin implements Plugin {
                 log.info("JQueue Solon plugin started {} worker(s)", workers.size());
             }
         });
+
     }
 
     private void registerMethodListener(Object bean,
@@ -317,6 +318,7 @@ public class JQueueSolonPlugin implements Plugin {
 
                     throw new RuntimeException(target);
                 }
+
             }
         };
 
@@ -333,6 +335,7 @@ public class JQueueSolonPlugin implements Plugin {
                     .build();
             registerWorker(connection, ann.queue(), options);
         }
+
     }
 
     private Class<?> resolvePayloadType(Class<?>[] params) {
@@ -346,6 +349,7 @@ public class JQueueSolonPlugin implements Plugin {
         }
 
         return JobContext.class.isAssignableFrom(params[0]) ? params[1] : params[0];
+
     }
 
     private void registerWorker(String connectionName, String queueName, WorkerOptions options) {
@@ -368,6 +372,7 @@ public class JQueueSolonPlugin implements Plugin {
         }
 
         workers.add(queueManager.createWorker(resolvedConnection, resolvedQueue, options));
+
     }
 
     private void registerOptionalClasspathDrivers(AppContext context, QueueManager manager) {
@@ -454,6 +459,7 @@ public class JQueueSolonPlugin implements Plugin {
                             context.getBean(io.github.cevin.jqueue.cloudflare.CloudflareQueueClient.class);
                     return new io.github.cevin.jqueue.cloudflare.CloudflareQueueServiceProvider(client);
                 });
+
     }
 
     private void tryRegisterProvider(QueueManager manager, String className, java.util.function.Supplier<QueueServiceProvider> factory) {
@@ -464,6 +470,7 @@ public class JQueueSolonPlugin implements Plugin {
             manager.registerProvider(factory.get());
         } catch (ClassNotFoundException ignored) {
         }
+
     }
 
     private void tryRegisterProviderByName(QueueManager manager, String className) {
@@ -480,6 +487,7 @@ public class JQueueSolonPlugin implements Plugin {
         } catch (Exception e) {
             log.warn("Failed to auto-register optional provider {}: {}", className, e.getMessage());
         }
+
     }
 
     private void registerCustomDriversFromConfig(Props cfg, QueueManager manager) {
@@ -495,6 +503,7 @@ public class JQueueSolonPlugin implements Plugin {
             String className = String.valueOf(entry.getValue());
             manager.registerDriverClass(driverName, className);
         }
+
     }
 
     private void registerConnectionsFromConfig(Props cfg, QueueManager manager) {
@@ -537,6 +546,7 @@ public class JQueueSolonPlugin implements Plugin {
                     .options(options)
                     .build());
         }
+
     }
 
     @Override
@@ -548,5 +558,6 @@ public class JQueueSolonPlugin implements Plugin {
             workers.clear();
             registeredTargets.clear();
         }
+
     }
 }

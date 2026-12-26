@@ -31,6 +31,7 @@ public class CloudflareJob extends AbstractJob {
         this.queueId = queueId;
         this.leaseId = leaseId;
         this.attempts = Math.max(1, attempts);
+
     }
 
     public String getLeaseId() {

@@ -32,6 +32,7 @@ public class InMemoryFailedJobProvider implements FailedJobProvider {
                 Instant.now()
         ));
         return id;
+
     }
 
     @Override
@@ -63,5 +64,6 @@ public class InMemoryFailedJobProvider implements FailedJobProvider {
         StringWriter sw = new StringWriter();
         exception.printStackTrace(new PrintWriter(sw));
         return sw.toString();
+
     }
 }

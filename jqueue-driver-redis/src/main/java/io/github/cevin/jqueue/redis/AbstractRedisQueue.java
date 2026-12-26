@@ -29,6 +29,7 @@ public abstract class AbstractRedisQueue extends AbstractQueue {
         this.client = Objects.requireNonNull(client, "client must not be null");
         this.retryAfter = (retryAfter == null || retryAfter.isNegative()) ? Duration.ofSeconds(90) : retryAfter;
         this.keyPrefix = (keyPrefix == null || keyPrefix.isBlank()) ? "jqueue:" : keyPrefix;
+
     }
 
     protected AbstractRedisQueue(String connectionName,
@@ -41,6 +42,7 @@ public abstract class AbstractRedisQueue extends AbstractQueue {
 
         this(connectionName, defaultQueue, retryAfter, serializer,
                 new JedisClientAdapter(jedisPool, ownsPool), keyPrefix);
+
     }
 
     public RedisClientAdapter getClient() {

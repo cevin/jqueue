@@ -42,6 +42,7 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
 
         this.connectionProvider = Objects.requireNonNull(connectionProvider, "connectionProvider must not be null");
         this.table = (table == null || table.isBlank()) ? DEFAULT_FAILED_JOBS_TABLE : table;
+
     }
 
     @Override
@@ -69,6 +70,7 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
         } catch (SQLException e) {
             throw new QueueException("Failed to log failed job into database", e);
         }
+
     }
 
     @Override
@@ -86,12 +88,14 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
                     while (rs.next()) {
                         result.add(mapRow(rs));
                     }
+
                 }
                 return result;
             });
         } catch (SQLException e) {
             throw new QueueException("Failed to list failed jobs", e);
         }
+
     }
 
     @Override
@@ -114,6 +118,7 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
         } catch (SQLException e) {
             throw new QueueException("Failed to find failed job: " + id, e);
         }
+
     }
 
     @Override
@@ -133,6 +138,7 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
         } catch (SQLException e) {
             throw new QueueException("Failed to delete failed job: " + id, e);
         }
+
     }
 
     @Override
@@ -151,6 +157,7 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
         } catch (SQLException e) {
             throw new QueueException("Failed to flush failed jobs table", e);
         }
+
     }
 
     private FailedJobRecord mapRow(ResultSet rs) throws SQLException {
@@ -163,5 +170,6 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
                 rs.getString("exception"),
                 Instant.ofEpochSecond(rs.getLong("failed_at"))
         );
+
     }
 }

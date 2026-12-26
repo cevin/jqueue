@@ -44,6 +44,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
                 ? "worker-" + UUID.randomUUID().toString().substring(0, 8) : consumerName;
         this.blockMillis = Math.max(0L, blockMillis);
         this.deleteOnAck = deleteOnAck;
+
     }
 
     public RedisStreamQueue(String connectionName,
@@ -61,6 +62,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
         this(connectionName, defaultQueue, retryAfter, serializer,
                 new JedisClientAdapter(jedisPool, ownsPool), keyPrefix,
                 consumerGroup, consumerName, blockMillis, deleteOnAck);
+
     }
 
     @Override
@@ -91,6 +93,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
         String key = streamKey(queue);
         ensureConsumerGroup(key);
         return getClient().xadd(key, PAYLOAD_FIELD, rawPayload);
+
     }
 
     @Override
@@ -101,6 +104,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
         ensureConsumerGroup(streamKey(queue));
         getClient().zadd(delayedKey(queue), availableAt, raw);
         return payload.getId();
+
     }
 
     @Override
@@ -128,6 +132,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
         }
 
         return toStreamJob(queue, key, entries.get(0));
+
     }
 
     protected void ensureConsumerGroup(String streamKey) {
@@ -138,6 +143,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
 
         getClient().xgroupCreate(streamKey, consumerGroup, "0-0", true);
         initializedGroups.add(streamKey);
+
     }
 
     protected void migrateDelayedToStream(String delayedZSet, String streamKey, long nowMillis) {
@@ -147,6 +153,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
                 List.of(delayedZSet, streamKey),
                 List.of(String.valueOf(nowMillis), PAYLOAD_FIELD)
         );
+
     }
 
     private Job toStreamJob(String queue, String streamKey, RedisClientAdapter.StreamMessage entry) {
@@ -158,6 +165,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
                 ? (int) Math.max(1L, pendingCount)
                 : (int) Math.max(1L, getClient().hincrBy(attemptsKey(queue), payload.getId(), 1));
         return new RedisStreamJob(this, queue, getConnectionName(), entry.id(), raw, payload, attempts);
+
     }
 
     protected void ackAndDelete(String queue, String entryId) {
@@ -168,6 +176,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
         if (deleteOnAck) {
             getClient().xdel(key, entryId);
         }
+
     }
 
     protected void releaseEntry(String queue, String entryId, String rawBody, Duration delay) {
@@ -185,6 +194,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
             long availableAt = Instant.now().plus(delay).toEpochMilli();
             getClient().zadd(delayedKey(queue), availableAt, rawBody);
         }
+
     }
 
     @Override
@@ -193,5 +203,6 @@ public class RedisStreamQueue extends AbstractRedisQueue {
         long streamLen = getClient().xlen(streamKey(queue));
         long delayedLen = getClient().zcard(delayedKey(queue));
         return streamLen + delayedLen;
+
     }
 }

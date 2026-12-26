@@ -44,6 +44,7 @@ public class RedisLuaQueue extends AbstractRedisQueue {
 
         pushRaw(queue, serializePayload(payload));
         return payload.getId();
+
     }
 
     @Override
@@ -51,6 +52,7 @@ public class RedisLuaQueue extends AbstractRedisQueue {
 
         getClient().rpush(queueKey(queue), rawPayload);
         return deserializePayload(rawPayload).getId();
+
     }
 
     @Override
@@ -60,6 +62,7 @@ public class RedisLuaQueue extends AbstractRedisQueue {
         long availableAt = Instant.now().plus(delay).toEpochMilli();
         getClient().zadd(delayedKey(queue), availableAt, raw);
         return payload.getId();
+
     }
 
     @Override
@@ -89,6 +92,7 @@ public class RedisLuaQueue extends AbstractRedisQueue {
         int attemptCount = Integer.parseInt(list.get(1));
         JobPayload payload = deserializePayload(rawJob);
         return new RedisLuaJob(this, queue, getConnectionName(), rawJob, payload, attemptCount);
+
     }
 
     protected void migrateExpired(String fromZSet, String toList, long nowMillis) {
@@ -98,6 +102,7 @@ public class RedisLuaQueue extends AbstractRedisQueue {
                 List.of(fromZSet, toList),
                 List.of(String.valueOf(nowMillis))
         );
+
     }
 
     protected void deleteReserved(String queue, String rawJob) {
@@ -107,6 +112,7 @@ public class RedisLuaQueue extends AbstractRedisQueue {
                 List.of(reservedKey(queue), attemptsKey(queue)),
                 List.of(rawJob)
         );
+
     }
 
     protected void releaseReserved(String queue, String rawJob, Duration delay) {
@@ -125,6 +131,7 @@ public class RedisLuaQueue extends AbstractRedisQueue {
                     List.of(rawJob, String.valueOf(availableAt))
             );
         }
+
     }
 
     @Override
@@ -135,5 +142,6 @@ public class RedisLuaQueue extends AbstractRedisQueue {
                 List.of(queueKey(queue), delayedKey(queue), reservedKey(queue)),
                 List.of()
         );
+
     }
 }

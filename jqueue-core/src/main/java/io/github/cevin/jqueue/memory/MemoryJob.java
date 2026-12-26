@@ -24,6 +24,7 @@ public class MemoryJob extends AbstractJob {
         super(entry.id, queue, connectionName, entry.rawBody, payload);
         this.memoryQueue = memoryQueue;
         this.entry = entry;
+
     }
 
     @Override

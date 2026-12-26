@@ -39,6 +39,7 @@ public interface Queue extends AutoCloseable {
         for (JobPayload payload : payloads) {
             push(queue, payload);
         }
+
     }
 
     Job pop(String queue);
@@ -66,6 +67,7 @@ public interface Queue extends AutoCloseable {
 
         throw new ClassCastException("Queue of type " + getClass().getName()
                 + " cannot be unwrapped to " + driverType.getName());
+
     }
 
     @Override

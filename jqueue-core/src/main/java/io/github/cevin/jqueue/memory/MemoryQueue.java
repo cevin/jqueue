@@ -35,6 +35,7 @@ public class MemoryQueue extends AbstractQueue {
 
         super(connectionName, defaultQueue, serializer);
         this.retryAfter = (retryAfter == null || retryAfter.isNegative()) ? Duration.ofSeconds(90) : retryAfter;
+
     }
 
     public Duration getRetryAfter() {
@@ -51,6 +52,7 @@ public class MemoryQueue extends AbstractQueue {
         String raw = serializePayload(payload);
         enqueue(queue, payload.getId(), raw, Instant.now());
         return payload.getId();
+
     }
 
     @Override
@@ -60,6 +62,7 @@ public class MemoryQueue extends AbstractQueue {
         JobPayload payload = deserializePayload(rawPayload);
         enqueue(targetQueue, payload.getId(), rawPayload, Instant.now());
         return payload.getId();
+
     }
 
     @Override
@@ -68,6 +71,7 @@ public class MemoryQueue extends AbstractQueue {
         String raw = serializePayload(payload);
         enqueue(queue, payload.getId(), raw, Instant.now().plus(delay));
         return payload.getId();
+
     }
 
     private void enqueue(String queue, String id, String rawBody, Instant availableAt) {
@@ -82,6 +86,7 @@ public class MemoryQueue extends AbstractQueue {
                 b.delayed.add(entry);
             }
         }
+
     }
 
     @Override
@@ -103,6 +108,7 @@ public class MemoryQueue extends AbstractQueue {
             JobPayload payload = deserializePayload(entry.rawBody);
             return new MemoryJob(this, entry, queue, getConnectionName(), payload);
         }
+
     }
 
     void deleteEntry(String queue, Entry entry) {
@@ -113,6 +119,7 @@ public class MemoryQueue extends AbstractQueue {
             b.ready.remove(entry);
             b.delayed.remove(entry);
         }
+
     }
 
     void releaseEntry(String queue, Entry entry, Duration delay) {
@@ -130,6 +137,7 @@ public class MemoryQueue extends AbstractQueue {
                 b.delayed.add(entry);
             }
         }
+
     }
 
     private void migrateExpired(QueueBucket b, Instant now) {
@@ -144,6 +152,7 @@ public class MemoryQueue extends AbstractQueue {
             expired.reservedUntil = null;
             b.ready.addLast(expired);
         }
+
     }
 
     @Override
@@ -153,6 +162,7 @@ public class MemoryQueue extends AbstractQueue {
         synchronized (b) {
             return b.ready.size() + b.delayed.size() + b.reserved.size();
         }
+
     }
 
     public void clear(String queue) {
@@ -163,6 +173,7 @@ public class MemoryQueue extends AbstractQueue {
             b.delayed.clear();
             b.reserved.clear();
         }
+
     }
 
     public void clearAll() {
@@ -184,6 +195,7 @@ public class MemoryQueue extends AbstractQueue {
             this.availableAt = availableAt;
             this.attempts = attempts;
             this.seq = seq;
+
         }
     }
 

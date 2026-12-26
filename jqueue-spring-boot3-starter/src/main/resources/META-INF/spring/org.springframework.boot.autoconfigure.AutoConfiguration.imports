@@ -1,1 +1,1 @@
-io.github.cevin.jqueue.spring.JQueueAutoConfiguration
+io.github.cevin.jqueue.spring.autoconfigure.JQueueAutoConfiguration

@@ -22,6 +22,7 @@ public class JacksonJobSerializer implements JobSerializer {
         ObjectMapper mapper = defaultObjectMapper();
         configureObjectMapper(mapper);
         this.objectMapper = mapper;
+
     }
 
     public JacksonJobSerializer(ObjectMapper objectMapper) {
@@ -35,6 +36,7 @@ public class JacksonJobSerializer implements JobSerializer {
         mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         mapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
         return mapper;
+
     }
 
     protected void configureObjectMapper(ObjectMapper mapper) {
@@ -53,6 +55,7 @@ public class JacksonJobSerializer implements JobSerializer {
         } catch (JsonProcessingException e) {
             throw new QueueException("Failed to serialize job payload: " + payload.getId(), e);
         }
+
     }
 
     @Override
@@ -63,6 +66,7 @@ public class JacksonJobSerializer implements JobSerializer {
         } catch (JsonProcessingException e) {
             throw new QueueException("Failed to deserialize job payload", e);
         }
+
     }
 
     @Override
@@ -81,6 +85,7 @@ public class JacksonJobSerializer implements JobSerializer {
         } catch (JsonProcessingException e) {
             throw new QueueException("Failed to serialize job data of type " + data.getClass().getName(), e);
         }
+
     }
 
     @Override
@@ -100,5 +105,6 @@ public class JacksonJobSerializer implements JobSerializer {
         } catch (JsonProcessingException e) {
             throw new QueueException("Failed to deserialize job data into " + type.getName(), e);
         }
+
     }
 }

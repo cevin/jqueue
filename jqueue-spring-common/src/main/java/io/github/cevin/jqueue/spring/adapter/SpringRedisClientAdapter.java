@@ -1,4 +1,4 @@
-package io.github.cevin.jqueue.spring;
+package io.github.cevin.jqueue.spring.adapter;
 
 import io.github.cevin.jqueue.redis.RedisClientAdapter;
 import org.springframework.data.domain.Range;
@@ -54,6 +54,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
         } finally {
             RedisConnectionUtils.releaseConnection(conn, connectionFactory);
         }
+
     }
 
     private static byte[] bytes(String value) {
@@ -78,6 +79,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
         }
 
         return packed;
+
     }
 
     @Override
@@ -87,6 +89,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
             Long res = conn.listCommands().rPush(bytes(key), bytes(value));
             return res == null ? 0L : res;
         });
+
     }
 
     @Override
@@ -101,6 +104,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
             Long res = conn.zSetCommands().zCard(bytes(key));
             return res == null ? 0L : res;
         });
+
     }
 
     @Override
@@ -127,6 +131,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
             return out;
         });
+
     }
 
     @Override
@@ -138,6 +143,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
             );
             return res == null ? 0L : res;
         });
+
     }
 
     @Override
@@ -147,6 +153,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
             Long res = conn.hashCommands().hIncrBy(bytes(key), bytes(field), delta);
             return res == null ? 0L : res;
         });
+
     }
 
     @Override
@@ -158,6 +165,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
             RecordId id = conn.streamCommands().xAdd(record);
             return id == null ? null : id.getValue();
         });
+
     }
 
     @Override
@@ -173,6 +181,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
             }
             return null;
         });
+
     }
 
     private static boolean isBusyGroup(Throwable ex) {
@@ -190,6 +199,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
         }
 
         return false;
+
     }
 
     @Override
@@ -221,6 +231,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
             return out;
         });
+
     }
 
     @Override
@@ -230,6 +241,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
             Long res = conn.streamCommands().xAck(bytes(key), group, RecordId.of(id));
             return res == null ? 0L : res;
         });
+
     }
 
     @Override
@@ -239,6 +251,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
             Long res = conn.streamCommands().xDel(bytes(key), RecordId.of(id));
             return res == null ? 0L : res;
         });
+
     }
 
     @Override
@@ -248,6 +261,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
             Long res = conn.streamCommands().xLen(bytes(key));
             return res == null ? 0L : res;
         });
+
     }
 
     @Override
@@ -259,6 +273,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
                 Expiration.milliseconds(Math.max(1L, ttlMillis)),
                 RedisStringCommands.SetOption.SET_IF_ABSENT
         )));
+
     }
 
     @Override
@@ -273,6 +288,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
             Long res = conn.keyCommands().del(bytes(key));
             return res == null ? 0L : res;
         });
+
     }
 
     @Override
@@ -315,6 +331,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
             return toStreamMessage(claimed.get(0));
         });
+
     }
 
     @Override
@@ -338,6 +355,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
             }
             return null;
         });
+
     }
 
     private StreamMessage toStreamMessage(ByteRecord record) {
@@ -345,6 +363,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
         Map<String, String> fields = new LinkedHashMap<>();
         record.getValue().forEach((k, v) -> fields.put(str(k), str(v)));
         return new StreamMessage(record.getId().getValue(), fields);
+
     }
 
     @FunctionalInterface

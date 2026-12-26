@@ -1,4 +1,4 @@
-package io.github.cevin.jqueue.spring;
+package io.github.cevin.jqueue.spring.listener;
 
 import io.github.cevin.jqueue.core.job.JobContext;
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
@@ -39,6 +39,7 @@ public class MethodQueueConsumer implements QueueConsumer<Object> {
         this.payloadType = payloadType;
         this.maxTries = maxTries;
         this.backoff = backoff == null ? Duration.ZERO : backoff;
+
     }
 
     @Override
@@ -111,5 +112,6 @@ public class MethodQueueConsumer implements QueueConsumer<Object> {
 
             throw new RuntimeException(target);
         }
+
     }
 }

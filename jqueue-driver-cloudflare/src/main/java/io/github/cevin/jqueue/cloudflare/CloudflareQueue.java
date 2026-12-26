@@ -36,6 +36,7 @@ public class CloudflareQueue extends AbstractQueue {
         this.visibilityTimeout = (visibilityTimeout == null || visibilityTimeout.isNegative() || visibilityTimeout.isZero())
                 ? Duration.ofSeconds(30) : visibilityTimeout;
         this.queueIds = queueIds == null ? Map.of() : Map.copyOf(queueIds);
+
     }
 
     public CloudflareQueueClient getClient() {
@@ -46,6 +47,7 @@ public class CloudflareQueue extends AbstractQueue {
 
         String name = resolveQueue(queue);
         return queueIds.getOrDefault(name, name);
+
     }
 
     @Override
@@ -53,6 +55,7 @@ public class CloudflareQueue extends AbstractQueue {
 
         String id = client.sendMessage(resolveQueueId(queue), serializePayload(payload), 0);
         return id != null ? id : payload.getId();
+
     }
 
     @Override
@@ -60,6 +63,7 @@ public class CloudflareQueue extends AbstractQueue {
 
         String id = client.sendMessage(resolveQueueId(queue), rawPayload, 0);
         return id != null ? id : deserializePayload(rawPayload).getId();
+
     }
 
     @Override
@@ -68,6 +72,7 @@ public class CloudflareQueue extends AbstractQueue {
         int delaySeconds = (int) Math.min(MAX_DELAY_SECONDS, Math.max(0L, delay.toSeconds()));
         String id = client.sendMessage(resolveQueueId(queue), serializePayload(payload), delaySeconds);
         return id != null ? id : payload.getId();
+
     }
 
     @Override
@@ -86,6 +91,7 @@ public class CloudflareQueue extends AbstractQueue {
         }
 
         client.sendBatch(resolveQueueId(target), bodies);
+
     }
 
     @Override
@@ -101,6 +107,7 @@ public class CloudflareQueue extends AbstractQueue {
         JobPayload payload = deserializePayload(msg.body());
         return new CloudflareJob(this, queue, queueId, getConnectionName(),
                 msg.id(), msg.leaseId(), msg.body(), payload, msg.attempts());
+
     }
 
     protected void ackMessage(String queueId, String leaseId) {
@@ -115,6 +122,7 @@ public class CloudflareQueue extends AbstractQueue {
     public long size(String queue) {
         // Cloudflare Queues REST API does not expose an approximate queue depth counter
         return -1L;
+
     }
 
     @Override

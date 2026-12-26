@@ -28,6 +28,7 @@ public class InMemoryJobBatchRepository implements JobBatchRepository {
                 callbackConnection, callbackQueue);
         batches.put(id, b);
         return b.snapshot();
+
     }
 
     @Override
@@ -35,6 +36,7 @@ public class InMemoryJobBatchRepository implements JobBatchRepository {
 
         MutableBatch b = batches.get(batchId);
         return b == null ? Optional.empty() : Optional.of(b.snapshot());
+
     }
 
     @Override
@@ -47,6 +49,7 @@ public class InMemoryJobBatchRepository implements JobBatchRepository {
         }
 
         return out;
+
     }
 
     @Override
@@ -69,6 +72,7 @@ public class InMemoryJobBatchRepository implements JobBatchRepository {
 
             return b.snapshot();
         }
+
     }
 
     @Override
@@ -97,6 +101,7 @@ public class InMemoryJobBatchRepository implements JobBatchRepository {
 
             return b.snapshot();
         }
+
     }
 
     @Override
@@ -117,6 +122,7 @@ public class InMemoryJobBatchRepository implements JobBatchRepository {
 
             return b.snapshot();
         }
+
     }
 
     private static final class MutableBatch {
@@ -153,6 +159,7 @@ public class InMemoryJobBatchRepository implements JobBatchRepository {
             this.finallyHandler = finallyHandler;
             this.callbackConnection = callbackConnection;
             this.callbackQueue = callbackQueue;
+
         }
 
         synchronized JobBatch snapshot() {

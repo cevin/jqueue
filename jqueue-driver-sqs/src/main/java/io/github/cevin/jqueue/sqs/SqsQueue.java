@@ -39,6 +39,7 @@ public class SqsQueue extends AbstractQueue {
         this.prefix = prefix == null ? "" : prefix;
         this.suffix = suffix == null ? "" : suffix;
         this.waitTimeSeconds = Math.max(0, Math.min(20, waitTimeSeconds));
+
     }
 
     public SqsQueue(String connectionName,
@@ -52,6 +53,7 @@ public class SqsQueue extends AbstractQueue {
 
         this(connectionName, defaultQueue, serializer,
                 new AwsSdkSqsAdapter(sqsClient, ownsClient), prefix, suffix, waitTimeSeconds);
+
     }
 
     public SqsOperations getSqsOperations() {
@@ -75,6 +77,7 @@ public class SqsQueue extends AbstractQueue {
 
             return sqsOperations.getQueueUrl(fullName);
         });
+
     }
 
     @Override
@@ -92,6 +95,7 @@ public class SqsQueue extends AbstractQueue {
 
         int delaySeconds = (int) Math.min(MAX_SQS_DELAY_SECONDS, Math.max(0L, delay.toSeconds()));
         return sqsOperations.sendMessage(resolveQueueUrl(queue), serializePayload(payload), delaySeconds);
+
     }
 
     @Override
@@ -107,6 +111,7 @@ public class SqsQueue extends AbstractQueue {
         JobPayload payload = deserializePayload(msg.body());
         return new SqsJob(this, queue, url, getConnectionName(),
                 msg.messageId(), msg.receiptHandle(), msg.body(), payload, msg.approximateReceiveCount());
+
     }
 
     protected void deleteMessage(String queueUrl, String receiptHandle) {

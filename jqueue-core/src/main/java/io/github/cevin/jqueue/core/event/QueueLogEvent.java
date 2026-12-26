@@ -32,4 +32,5 @@ public record QueueLogEvent(
                                          Throwable error) {
         return new QueueLogEvent(level, category, connection, queue, null, null, null, 0, message, error);
     }
+
 }

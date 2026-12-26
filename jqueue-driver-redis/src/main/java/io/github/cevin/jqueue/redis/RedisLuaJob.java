@@ -25,6 +25,7 @@ public class RedisLuaJob extends AbstractJob {
         this.redisQueue = redisQueue;
         this.reservedRaw = reservedRaw;
         this.attempts = attempts;
+
     }
 
     @Override

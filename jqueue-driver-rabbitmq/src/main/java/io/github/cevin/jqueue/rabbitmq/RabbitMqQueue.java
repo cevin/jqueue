@@ -46,6 +46,7 @@ public class RabbitMqQueue extends AbstractQueue {
         this.ownsConnection = ownsConnection;
         this.autoDeclare = autoDeclare;
         this.delayQueueSuffix = (delayQueueSuffix == null || delayQueueSuffix.isBlank()) ? ".delay" : delayQueueSuffix;
+
     }
 
     protected synchronized Channel channel() throws IOException {
@@ -55,6 +56,7 @@ public class RabbitMqQueue extends AbstractQueue {
         }
 
         return channel;
+
     }
 
     protected void ensureQueue(Channel ch, String queue) throws IOException {
@@ -62,6 +64,7 @@ public class RabbitMqQueue extends AbstractQueue {
         if (autoDeclare) {
             ch.queueDeclare(queue, true, false, false, null);
         }
+
     }
 
     protected String ensureDelayQueue(Channel ch, String targetQueue) throws IOException {
@@ -76,6 +79,7 @@ public class RabbitMqQueue extends AbstractQueue {
         }
 
         return delayQueue;
+
     }
 
     @Override
@@ -83,6 +87,7 @@ public class RabbitMqQueue extends AbstractQueue {
 
         publish(queue, serializePayload(payload), 1, Duration.ZERO);
         return payload.getId();
+
     }
 
     @Override
@@ -91,6 +96,7 @@ public class RabbitMqQueue extends AbstractQueue {
         String targetQueue = resolveQueue(queue);
         publish(targetQueue, rawPayload, 1, Duration.ZERO);
         return deserializePayload(rawPayload).getId();
+
     }
 
     @Override
@@ -98,6 +104,7 @@ public class RabbitMqQueue extends AbstractQueue {
 
         publish(queue, serializePayload(payload), 1, delay);
         return payload.getId();
+
     }
 
     protected synchronized void publish(String queue, String rawPayload, int attempts, Duration delay) {
@@ -125,6 +132,7 @@ public class RabbitMqQueue extends AbstractQueue {
         } catch (IOException e) {
             throw new QueueException("Failed to publish job to RabbitMQ queue: " + queue, e);
         }
+
     }
 
     @Override
@@ -155,6 +163,7 @@ public class RabbitMqQueue extends AbstractQueue {
         } catch (IOException e) {
             throw new QueueException("Failed to pop job from RabbitMQ queue: " + queue, e);
         }
+
     }
 
     protected int extractAttempts(AMQP.BasicProperties props) {
@@ -170,6 +179,7 @@ public class RabbitMqQueue extends AbstractQueue {
         }
 
         return 1;
+
     }
 
     protected synchronized void ack(long deliveryTag) {
@@ -179,6 +189,7 @@ public class RabbitMqQueue extends AbstractQueue {
         } catch (IOException e) {
             throw new QueueException("Failed to ack RabbitMQ deliveryTag: " + deliveryTag, e);
         }
+
     }
 
     protected synchronized void releaseMessage(String queue,
@@ -189,6 +200,7 @@ public class RabbitMqQueue extends AbstractQueue {
 
         publish(queue, rawBody, currentAttempts + 1, delay);
         ack(deliveryTag);
+
     }
 
     @Override
@@ -203,6 +215,7 @@ public class RabbitMqQueue extends AbstractQueue {
         } catch (IOException e) {
             throw new QueueException("Failed to get RabbitMQ queue size: " + queue, e);
         }
+
     }
 
     @Override
@@ -225,5 +238,6 @@ public class RabbitMqQueue extends AbstractQueue {
             } catch (IOException ignored) {
             }
         }
+
     }
 }

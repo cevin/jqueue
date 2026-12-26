@@ -31,6 +31,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
         this.pool = Objects.requireNonNull(pool, "pool must not be null");
         this.ownsPool = ownsPool;
         this.singleJedis = null;
+
     }
 
     public JedisClientAdapter(Jedis singleJedis) {
@@ -38,6 +39,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
         this.singleJedis = Objects.requireNonNull(singleJedis, "jedis must not be null");
         this.pool = null;
         this.ownsPool = false;
+
     }
 
     public JedisPool getPool() {
@@ -53,6 +55,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
         try (Jedis jedis = pool.getResource()) {
             return fn.apply(jedis);
         }
+
     }
 
     @Override
@@ -88,6 +91,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
 
             return out;
         });
+
     }
 
     @Override
@@ -97,6 +101,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
             Object res = j.eval(script, keys, args);
             return res instanceof Number n ? n.longValue() : 0L;
         });
+
     }
 
     @Override
@@ -111,6 +116,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
             StreamEntryID id = j.xadd(key, StreamEntryID.NEW_ENTRY, Map.of(field, value));
             return id.toString();
         });
+
     }
 
     @Override
@@ -126,6 +132,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
             }
             return null;
         });
+
     }
 
     @Override
@@ -163,6 +170,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
 
             return messages;
         });
+
     }
 
     @Override
@@ -187,6 +195,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
             SetParams params = SetParams.setParams().nx().px(Math.max(1L, ttlMillis));
             return "OK".equalsIgnoreCase(j.set(key, value, params));
         });
+
     }
 
     @Override
@@ -219,6 +228,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
             StreamEntry entry = claimed.getValue().get(0);
             return new StreamMessage(entry.getID().toString(), entry.getFields());
         });
+
     }
 
     @Override
@@ -246,6 +256,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
             }
             return null;
         });
+
     }
 
     @Override
@@ -254,6 +265,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
         if (ownsPool && pool != null && !pool.isClosed()) {
             pool.close();
         }
+
     }
 
     @FunctionalInterface

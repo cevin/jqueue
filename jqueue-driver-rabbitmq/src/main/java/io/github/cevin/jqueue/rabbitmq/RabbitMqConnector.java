@@ -27,6 +27,7 @@ public class RabbitMqConnector implements QueueConnector {
 
         this.queueManager = queueManager;
         this.defaultConnection = defaultConnection;
+
     }
 
     @Override
@@ -46,6 +47,7 @@ public class RabbitMqConnector implements QueueConnector {
         }
 
         return createQueue(config, connection, ownsConnection);
+
     }
 
     protected Queue createQueue(QueueConnectionConfig config, Connection connection, boolean ownsConnection) {
@@ -59,6 +61,7 @@ public class RabbitMqConnector implements QueueConnector {
                 config.getBoolean("autoDeclare", true),
                 config.getString("delayQueueSuffix", ".delay")
         );
+
     }
 
     protected Connection createConnection(QueueConnectionConfig config) {
@@ -75,5 +78,6 @@ public class RabbitMqConnector implements QueueConnector {
         } catch (IOException | TimeoutException e) {
             throw new QueueException("Failed to connect to RabbitMQ broker", e);
         }
+
     }
 }

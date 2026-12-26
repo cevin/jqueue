@@ -22,6 +22,7 @@ public class RocketMqQueueServiceProvider implements QueueServiceProvider {
 
         this.defaultProducer = defaultProducer;
         this.defaultConsumer = defaultConsumer;
+
     }
 
     @Override

@@ -31,6 +31,7 @@ public class WorkerOptions {
         this.maxJobs = Math.max(0, maxJobs);
         this.shutdownTimeout = (shutdownTimeout == null || shutdownTimeout.isNegative())
                 ? Duration.ofSeconds(10) : shutdownTimeout;
+
     }
 
     public static WorkerOptions defaults() {
@@ -82,42 +83,49 @@ public class WorkerOptions {
 
             this.concurrency = concurrency;
             return this;
+
         }
 
         public Builder sleep(Duration sleep) {
 
             this.sleep = sleep;
             return this;
+
         }
 
         public Builder maxTries(int maxTries) {
 
             this.maxTries = maxTries;
             return this;
+
         }
 
         public Builder backoff(Duration backoff) {
 
             this.backoff = backoff;
             return this;
+
         }
 
         public Builder exponentialBackoff(boolean exponentialBackoff) {
 
             this.exponentialBackoff = exponentialBackoff;
             return this;
+
         }
 
         public Builder maxJobs(int maxJobs) {
 
             this.maxJobs = maxJobs;
             return this;
+
         }
 
         public Builder shutdownTimeout(Duration shutdownTimeout) {
 
             this.shutdownTimeout = shutdownTimeout;
             return this;
+
         }
 
         public WorkerOptions build() {
@@ -125,6 +133,7 @@ public class WorkerOptions {
             return new WorkerOptions(
                     concurrency, sleep, maxTries, backoff, exponentialBackoff, maxJobs, shutdownTimeout
             );
+
         }
     }
 }

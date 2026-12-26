@@ -42,6 +42,7 @@ public final class JobBatchDispatcher {
 
         this.name = (name == null || name.isBlank()) ? "batch" : name;
         return this;
+
     }
 
     public JobBatchDispatcher add(String handler, Object data) {
@@ -52,36 +53,42 @@ public final class JobBatchDispatcher {
 
         items.add(new BatchItem(handler, data, connection, queue));
         return this;
+
     }
 
     public JobBatchDispatcher onConnection(String connectionName) {
 
         this.connectionName = connectionName;
         return this;
+
     }
 
     public JobBatchDispatcher onQueue(String queueName) {
 
         this.queueName = queueName;
         return this;
+
     }
 
     public JobBatchDispatcher then(String thenHandler) {
 
         this.thenHandler = thenHandler;
         return this;
+
     }
 
     public JobBatchDispatcher onCatch(String catchHandler) {
 
         this.catchHandler = catchHandler;
         return this;
+
     }
 
     public JobBatchDispatcher onFinally(String finallyHandler) {
 
         this.finallyHandler = finallyHandler;
         return this;
+
     }
 
     public JobBatch dispatch() {
@@ -103,6 +110,7 @@ public final class JobBatchDispatcher {
         }
 
         return batch;
+
     }
 
     public static void recordSuccess(QueueManager manager, Job job) {
@@ -132,6 +140,7 @@ public final class JobBatchDispatcher {
                     .onQueue(batch.callbackQueue())
                     .send();
         }
+
     }
 
     public static void recordFailure(QueueManager manager, Job job) {
@@ -161,5 +170,6 @@ public final class JobBatchDispatcher {
                     .onQueue(batch.callbackQueue())
                     .send();
         }
+
     }
 }

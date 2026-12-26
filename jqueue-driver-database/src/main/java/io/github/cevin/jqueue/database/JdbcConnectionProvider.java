@@ -36,6 +36,7 @@ public interface JdbcConnectionProvider {
         } catch (SQLException ignored) {
             // Best effort close
         }
+
     }
 
     /**
@@ -50,6 +51,7 @@ public interface JdbcConnectionProvider {
         } finally {
             releaseConnection(conn);
         }
+
     }
 
     static JdbcConnectionProvider fromDataSource(DataSource dataSource) {

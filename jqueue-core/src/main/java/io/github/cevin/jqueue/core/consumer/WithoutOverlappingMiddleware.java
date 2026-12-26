@@ -33,6 +33,7 @@ public class WithoutOverlappingMiddleware implements JobMiddleware {
         this.releaseDelay = (releaseDelay == null || releaseDelay.isNegative())
                 ? Duration.ofSeconds(5) : releaseDelay;
         this.skipWhenLocked = skipWhenLocked;
+
     }
 
     public static WithoutOverlappingMiddleware releaseOnConflict(JobLockProvider lockProvider,
@@ -68,5 +69,6 @@ public class WithoutOverlappingMiddleware implements JobMiddleware {
         } finally {
             lockProvider.release(key);
         }
+
     }
 }

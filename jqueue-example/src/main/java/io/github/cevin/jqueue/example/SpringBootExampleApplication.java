@@ -58,6 +58,7 @@ public class SpringBootExampleApplication {
             throw new RuntimeException(e);
         }
         return ds;
+
     }
 
     @Bean
@@ -103,6 +104,7 @@ public class SpringBootExampleApplication {
             System.out.println("[InvoiceConsumer/db] order=" + payload.orderId()
                     + " amount=" + payload.amountCents() + " attempt=" + context.attempts());
             doneLatch.countDown();
+
         }
     }
 
@@ -123,6 +125,7 @@ public class SpringBootExampleApplication {
             System.out.println("[OrderNotificationListener/memory] order=" + event.orderId()
                     + " queue=" + context.getQueue());
             doneLatch.countDown();
+
         }
     }
 
@@ -144,5 +147,6 @@ public class SpringBootExampleApplication {
             boolean ok = exampleDoneLatch.await(5, TimeUnit.SECONDS);
             System.out.println("[SpringBootExample] All jobs finished=" + ok);
         };
+
     }
 }

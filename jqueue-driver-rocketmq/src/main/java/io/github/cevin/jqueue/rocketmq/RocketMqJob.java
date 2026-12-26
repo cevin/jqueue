@@ -28,6 +28,7 @@ public class RocketMqJob extends AbstractJob {
         this.rocketQueue = rocketQueue;
         this.message = message;
         this.attempts = Math.max(1, attempts);
+
     }
 
     public MessageExt getMessage() {
@@ -43,6 +44,7 @@ public class RocketMqJob extends AbstractJob {
     protected void doDelete() {
         // Message offset is committed upon successful pop/ack handling in the consumer buffer
         rocketQueue.ackMessage(getQueue(), message);
+
     }
 
     @Override

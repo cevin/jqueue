@@ -29,6 +29,7 @@ public class DatabaseQueue extends AbstractQueue {
         super(connectionName, defaultQueue, serializer);
         this.jobStore = Objects.requireNonNull(jobStore, "jobStore must not be null");
         this.retryAfter = (retryAfter == null || retryAfter.isNegative()) ? Duration.ofSeconds(90) : retryAfter;
+
     }
 
     public DatabaseQueue(String connectionName,
@@ -40,6 +41,7 @@ public class DatabaseQueue extends AbstractQueue {
 
         this(connectionName, defaultQueue, retryAfter, serializer,
                 new JdbcDatabaseJobStore(connectionProvider, table));
+
     }
 
     public DatabaseQueue(String connectionName,
@@ -51,6 +53,7 @@ public class DatabaseQueue extends AbstractQueue {
 
         this(connectionName, defaultQueue, retryAfter, serializer,
                 new JdbcDatabaseJobStore(JdbcConnectionProvider.fromDataSource(dataSource), table));
+
     }
 
     public DatabaseJobStore getJobStore() {
@@ -67,6 +70,7 @@ public class DatabaseQueue extends AbstractQueue {
         String raw = serializePayload(payload);
         long nowSec = Instant.now().getEpochSecond();
         return jobStore.insert(queue, raw, nowSec, nowSec);
+
     }
 
     @Override
@@ -74,6 +78,7 @@ public class DatabaseQueue extends AbstractQueue {
 
         long nowSec = Instant.now().getEpochSecond();
         return jobStore.insert(resolveQueue(queue), rawPayload, nowSec, nowSec);
+
     }
 
     @Override
@@ -83,6 +88,7 @@ public class DatabaseQueue extends AbstractQueue {
         long nowSec = Instant.now().getEpochSecond();
         long availableSec = nowSec + Math.max(0L, delay.toSeconds());
         return jobStore.insert(queue, raw, availableSec, nowSec);
+
     }
 
     @Override
@@ -99,6 +105,7 @@ public class DatabaseQueue extends AbstractQueue {
         JobPayload payload = deserializePayload(stored.payload());
         return new DatabaseJob(this, stored.id(), queue, getConnectionName(),
                 stored.payload(), payload, stored.attempts());
+
     }
 
     protected void deleteRecord(String recordId) {
@@ -110,6 +117,7 @@ public class DatabaseQueue extends AbstractQueue {
         long nowSec = Instant.now().getEpochSecond();
         long delaySec = (delay == null || delay.isNegative()) ? 0L : delay.toSeconds();
         jobStore.release(recordId, nowSec + delaySec);
+
     }
 
     @Override

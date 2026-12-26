@@ -56,30 +56,35 @@ public final class JobChain {
         String type = data == null ? null : data.getClass().getName();
         steps.add(new ChainStep(handler, serialized, type, connection, queue));
         return this;
+
     }
 
     public JobChain onConnection(String connectionName) {
 
         this.connectionName = connectionName;
         return this;
+
     }
 
     public JobChain onQueue(String queueName) {
 
         this.queueName = queueName;
         return this;
+
     }
 
     public JobChain delay(Duration delay) {
 
         this.initialDelay = (delay == null || delay.isNegative()) ? Duration.ZERO : delay;
         return this;
+
     }
 
     public JobChain onCatch(String catchHandler) {
 
         this.catchHandler = catchHandler;
         return this;
+
     }
 
     public String dispatch() {
@@ -90,6 +95,7 @@ public final class JobChain {
 
         String stepsJson = serializeSteps(steps, queueManager.getSerializer());
         return dispatchStep(queueManager, steps, stepsJson, 0, connectionName, queueName, catchHandler, initialDelay);
+
     }
 
     public static void advanceOnSuccess(QueueManager manager, Job job) {
@@ -112,6 +118,7 @@ public final class JobChain {
         String defaultQueue = job.getPayload().getMetadata().get(META_CHAIN_QUEUE);
         String catchHandler = job.getPayload().getMetadata().get(META_CHAIN_CATCH);
         dispatchStep(manager, steps, stepsJson, nextIndex, defaultConn, defaultQueue, catchHandler, Duration.ZERO);
+
     }
 
     public static void notifyCatchOnFailure(QueueManager manager, Job job, Throwable exception) {
@@ -132,6 +139,7 @@ public final class JobChain {
                 .metadata("failedJobId", job.getJobId())
                 .metadata("failedHandler", job.getPayload().getHandler())
                 .send();
+
     }
 
     private static String dispatchStep(QueueManager manager,
@@ -168,6 +176,7 @@ public final class JobChain {
         }
 
         return pending.send();
+
     }
 
     private static int parseIndex(String value) {
@@ -177,6 +186,7 @@ public final class JobChain {
         } catch (NumberFormatException e) {
             return 0;
         }
+
     }
 
     private static String serializeSteps(List<ChainStep> steps, JobSerializer serializer) {
@@ -190,6 +200,7 @@ public final class JobChain {
         }
 
         return serializer.serializeData(steps);
+
     }
 
     private static List<ChainStep> deserializeSteps(String json, JobSerializer serializer) {
@@ -205,5 +216,6 @@ public final class JobChain {
         }
 
         return List.of(serializer.deserializeData(json, ChainStep[].class));
+
     }
 }

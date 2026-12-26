@@ -79,6 +79,7 @@ public class QueueDispatcher {
         pending.backoff(job.backoff());
         pending.timeoutSeconds(job.timeoutSeconds());
         return pending;
+
     }
 
     public PendingDispatch dispatch(String handlerName, Object data) {
@@ -106,6 +107,7 @@ public class QueueDispatcher {
         pending.backoff(consumer.backoff());
         pending.timeoutSeconds(consumer.timeoutSeconds());
         return pending;
+
     }
 
     public static class PendingDispatch {
@@ -138,48 +140,56 @@ public class QueueDispatcher {
             this.queueManager = queueManager;
             this.handlerName = handlerName;
             this.data = data;
+
         }
 
         public PendingDispatch onConnection(String connectionName) {
 
             this.connectionName = connectionName;
             return this;
+
         }
 
         public PendingDispatch onQueue(String queueName) {
 
             this.queueName = queueName;
             return this;
+
         }
 
         public PendingDispatch delay(Duration delay) {
 
             this.delay = (delay == null || delay.isNegative()) ? Duration.ZERO : delay;
             return this;
+
         }
 
         public PendingDispatch maxTries(int maxTries) {
 
             this.maxTries = Math.max(1, maxTries);
             return this;
+
         }
 
         public PendingDispatch backoff(Duration backoff) {
 
             this.backoffSeconds = (backoff == null || backoff.isNegative()) ? 0L : backoff.toSeconds();
             return this;
+
         }
 
         public PendingDispatch timeoutSeconds(long timeoutSeconds) {
 
             this.timeoutSeconds = Math.max(1L, timeoutSeconds);
             return this;
+
         }
 
         public PendingDispatch metadata(String key, String value) {
 
             this.metadata.put(key, value);
             return this;
+
         }
 
         public PendingDispatch metadata(Map<String, String> values) {
@@ -189,6 +199,7 @@ public class QueueDispatcher {
             }
 
             return this;
+
         }
 
         /**
@@ -200,12 +211,14 @@ public class QueueDispatcher {
             this.uniqueKey = uniqueKey;
             this.uniqueTtl = (ttl == null || ttl.isNegative() || ttl.isZero()) ? Duration.ofMinutes(5) : ttl;
             return this;
+
         }
 
         public PendingDispatch traceId(String traceId) {
 
             this.traceId = traceId;
             return this;
+
         }
 
         /**
@@ -216,6 +229,7 @@ public class QueueDispatcher {
 
             this.afterCommit = true;
             return this;
+
         }
 
         public String send() {
@@ -240,6 +254,7 @@ public class QueueDispatcher {
             }
 
             return doSend();
+
         }
 
         private String doSend() {
@@ -319,6 +334,7 @@ public class QueueDispatcher {
             }
 
             return jobId;
+
         }
     }
 }

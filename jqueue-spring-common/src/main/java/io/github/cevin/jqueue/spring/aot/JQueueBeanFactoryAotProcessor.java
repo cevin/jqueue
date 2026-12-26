@@ -1,4 +1,6 @@
-package io.github.cevin.jqueue.spring;
+package io.github.cevin.jqueue.spring.aot;
+
+import io.github.cevin.jqueue.spring.QueueListener;
 
 import io.github.cevin.jqueue.core.job.JobContext;
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
@@ -93,6 +95,7 @@ public class JQueueBeanFactoryAotProcessor implements BeanFactoryInitializationA
                 BINDING_HINTS.registerReflectionHints(hints.reflection(), payloadType);
             }
         };
+
     }
 
     private static Class<?> resolvePayloadType(Method method) {
@@ -108,5 +111,6 @@ public class JQueueBeanFactoryAotProcessor implements BeanFactoryInitializationA
         }
 
         return JobContext.class.isAssignableFrom(params[0]) ? params[1] : params[0];
+
     }
 }

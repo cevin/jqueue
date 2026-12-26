@@ -23,5 +23,6 @@ public enum RedisMode {
             case "stream", "streams" -> STREAM;
             default -> LUA;
         };
+
     }
 }

@@ -21,6 +21,7 @@ public class JobContext {
 
         this.job = job;
         this.queueManager = queueManager;
+
     }
 
     public Job getJob() {
@@ -85,5 +86,6 @@ public class JobContext {
         }
 
         return queueManager.resolveBean(type);
+
     }
 }

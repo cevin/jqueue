@@ -38,6 +38,7 @@ public class JobPayload {
         this.pushedAt = Instant.now();
         this.availableAt = this.pushedAt;
         this.metadata = new LinkedHashMap<>();
+
     }
 
     public static Builder builder() {
@@ -143,72 +144,84 @@ public class JobPayload {
 
             payload.id = Objects.requireNonNull(id, "id must not be null");
             return this;
+
         }
 
         public Builder handler(String handler) {
 
             payload.handler = Objects.requireNonNull(handler, "handler must not be null");
             return this;
+
         }
 
         public Builder data(String data) {
 
             payload.data = data;
             return this;
+
         }
 
         public Builder dataType(String dataType) {
 
             payload.dataType = dataType;
             return this;
+
         }
 
         public Builder queue(String queue) {
 
             payload.queue = queue;
             return this;
+
         }
 
         public Builder maxTries(int maxTries) {
 
             payload.maxTries = Math.max(1, maxTries);
             return this;
+
         }
 
         public Builder backoffSeconds(long backoffSeconds) {
 
             payload.backoffSeconds = Math.max(0L, backoffSeconds);
             return this;
+
         }
 
         public Builder timeoutSeconds(long timeoutSeconds) {
 
             payload.timeoutSeconds = Math.max(1L, timeoutSeconds);
             return this;
+
         }
 
         public Builder pushedAt(Instant pushedAt) {
 
             payload.pushedAt = pushedAt;
             return this;
+
         }
 
         public Builder availableAt(Instant availableAt) {
 
             payload.availableAt = availableAt;
             return this;
+
         }
 
         public Builder metadata(Map<String, String> metadata) {
 
             payload.setMetadata(metadata);
             return this;
+
         }
 
         public Builder metadata(String key, String value) {
 
             payload.metadata.put(key, value);
             return this;
+
         }
 
         public JobPayload build() {
@@ -226,6 +239,7 @@ public class JobPayload {
             }
 
             return payload;
+
         }
     }
 }

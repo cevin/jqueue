@@ -25,6 +25,7 @@ public class JdkHttpTransport implements HttpTransport {
         this.client = HttpClient.newBuilder()
                 .connectTimeout(effective)
                 .build();
+
     }
 
     public JdkHttpTransport(HttpClient client) {
@@ -51,5 +52,6 @@ public class JdkHttpTransport implements HttpTransport {
 
         HttpResponse<String> response = client.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         return new HttpResponseData(response.statusCode(), response.body());
+
     }
 }

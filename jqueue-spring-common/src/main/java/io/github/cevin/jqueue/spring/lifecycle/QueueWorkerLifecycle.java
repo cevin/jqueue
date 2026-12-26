@@ -1,4 +1,6 @@
-package io.github.cevin.jqueue.spring;
+package io.github.cevin.jqueue.spring.lifecycle;
+
+import io.github.cevin.jqueue.spring.autoconfigure.JQueueProperties;
 
 import io.github.cevin.jqueue.core.QueueManager;
 import io.github.cevin.jqueue.core.worker.QueueWorker;
@@ -26,6 +28,7 @@ public class QueueWorkerLifecycle implements SmartLifecycle {
 
         this.queueManager = queueManager;
         this.properties = properties;
+
     }
 
     public void registerWorker(String connectionName, String queueName, WorkerOptions options) {
@@ -54,6 +57,7 @@ public class QueueWorkerLifecycle implements SmartLifecycle {
         if (running && properties.isAutoStartWorkers()) {
             worker.start();
         }
+
     }
 
     public List<QueueWorker> getWorkers() {
@@ -61,6 +65,7 @@ public class QueueWorkerLifecycle implements SmartLifecycle {
         synchronized (workers) {
             return new ArrayList<>(workers);
         }
+
     }
 
     @Override
@@ -79,6 +84,7 @@ public class QueueWorkerLifecycle implements SmartLifecycle {
                 }
             }
         }
+
     }
 
     @Override
@@ -90,6 +96,7 @@ public class QueueWorkerLifecycle implements SmartLifecycle {
                 worker.stop();
             }
         }
+
     }
 
     @Override

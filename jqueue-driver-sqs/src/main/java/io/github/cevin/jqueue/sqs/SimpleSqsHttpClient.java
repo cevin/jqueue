@@ -77,6 +77,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
         this.timeout = (timeout == null || timeout.isNegative() || timeout.isZero())
                 ? Duration.ofSeconds(30) : timeout;
         this.httpTransport = httpTransport != null ? httpTransport : new JdkHttpTransport(this.timeout);
+
     }
 
     public HttpTransport getHttpTransport() {
@@ -88,6 +89,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
 
         JsonNode root = call("AmazonSQS.GetQueueUrl", Map.of("QueueName", queueName));
         return root.path("QueueUrl").asText();
+
     }
 
     @Override
@@ -103,6 +105,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
 
         JsonNode root = call("AmazonSQS.SendMessage", body);
         return root.path("MessageId").asText();
+
     }
 
     @Override
@@ -138,6 +141,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
                 m.path("Body").asText(),
                 attempts
         );
+
     }
 
     @Override
@@ -147,6 +151,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
                 "QueueUrl", queueUrl,
                 "ReceiptHandle", receiptHandle
         ));
+
     }
 
     @Override
@@ -158,6 +163,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
                 "ReceiptHandle", receiptHandle,
                 "VisibilityTimeout", seconds
         ));
+
     }
 
     @Override
@@ -175,6 +181,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
         return attrs.path("ApproximateNumberOfMessages").asLong(0L)
                 + attrs.path("ApproximateNumberOfMessagesDelayed").asLong(0L)
                 + attrs.path("ApproximateNumberOfMessagesNotVisible").asLong(0L);
+
     }
 
     private JsonNode call(String target, Map<String, Object> body) {
@@ -191,6 +198,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
         } catch (Exception e) {
             throw new QueueException("SimpleSqsHttpClient failed on " + target, e);
         }
+
     }
 
     /**
@@ -259,6 +267,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
         }
 
         return response.body();
+
     }
 
     public static byte[] deriveSigningKey(String secretKey, String dateStamp, String region, String service) throws Exception {
@@ -267,6 +276,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
         byte[] kRegion = hmacSha256(kDate, region);
         byte[] kService = hmacSha256(kRegion, service);
         return hmacSha256(kService, "aws4_request");
+
     }
 
     public static byte[] hmacSha256(byte[] key, String data) throws Exception {
@@ -274,11 +284,13 @@ public class SimpleSqsHttpClient implements SqsOperations {
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(key, "HmacSHA256"));
         return mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
+
     }
 
     public static String sha256Hex(String input) throws Exception {
 
         MessageDigest md = MessageDigest.getInstance("SHA-256");
         return HexFormat.of().formatHex(md.digest(input.getBytes(StandardCharsets.UTF_8)));
+
     }
 }

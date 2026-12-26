@@ -23,6 +23,7 @@ public class SyncJob extends AbstractJob {
 
         super(jobId, queue, connectionName, rawBody, payload);
         this.attempts = attempts;
+
     }
 
     @Override

@@ -32,6 +32,7 @@ public class CloudflareConnector implements QueueConnector {
 
         this.queueManager = queueManager;
         this.defaultClient = defaultClient;
+
     }
 
     @Override
@@ -39,6 +40,7 @@ public class CloudflareConnector implements QueueConnector {
 
         CloudflareQueueClient client = resolveClient(config);
         return createQueue(config, client);
+
     }
 
     protected CloudflareQueueClient resolveClient(QueueConnectionConfig config) {
@@ -61,6 +63,7 @@ public class CloudflareConnector implements QueueConnector {
         }
 
         throw new QueueException("Cloudflare queue requires either 'client' or 'accountId'+'apiToken' options");
+
     }
 
     protected CloudflareQueueClient createHttpClient(QueueConnectionConfig config, String accountId, String apiToken) {
@@ -79,6 +82,7 @@ public class CloudflareConnector implements QueueConnector {
                 Duration.ofSeconds(config.getLong("timeoutSeconds", 30L)),
                 transport
         );
+
     }
 
     protected Queue createQueue(QueueConnectionConfig config, CloudflareQueueClient client) {
@@ -104,5 +108,6 @@ public class CloudflareConnector implements QueueConnector {
                 client,
                 queueIds
         );
+
     }
 }

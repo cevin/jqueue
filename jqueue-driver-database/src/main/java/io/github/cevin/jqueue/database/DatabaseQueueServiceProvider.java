@@ -43,6 +43,7 @@ public class DatabaseQueueServiceProvider implements QueueServiceProvider {
         this.connectionProvider = connectionProvider;
         this.jobStore = jobStore;
         this.useAsFailedJobProvider = useAsFailedJobProvider;
+
     }
 
     @Override
@@ -53,6 +54,7 @@ public class DatabaseQueueServiceProvider implements QueueServiceProvider {
         if (useAsFailedJobProvider && connectionProvider != null) {
             manager.setFailedJobProvider(new DatabaseFailedJobProvider(connectionProvider));
         }
+
     }
 
     protected DatabaseConnector createConnector(QueueManager manager) {

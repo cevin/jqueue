@@ -1,5 +1,5 @@
 org.springframework.aot.hint.RuntimeHintsRegistrar=\
-io.github.cevin.jqueue.spring.JQueueRuntimeHintsRegistrar
+io.github.cevin.jqueue.spring.aot.JQueueRuntimeHintsRegistrar
 
 org.springframework.beans.factory.aot.BeanFactoryInitializationAotProcessor=\
-io.github.cevin.jqueue.spring.JQueueBeanFactoryAotProcessor
+io.github.cevin.jqueue.spring.aot.JQueueBeanFactoryAotProcessor

@@ -26,6 +26,7 @@ public class RabbitMqJob extends AbstractJob {
         this.rabbitQueue = rabbitQueue;
         this.deliveryTag = deliveryTag;
         this.attempts = attempts;
+
     }
 
     public long getDeliveryTag() {

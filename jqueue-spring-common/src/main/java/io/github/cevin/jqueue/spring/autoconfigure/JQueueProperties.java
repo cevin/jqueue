@@ -1,4 +1,4 @@
-package io.github.cevin.jqueue.spring;
+package io.github.cevin.jqueue.spring.autoconfigure;
 
 import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
 import io.github.cevin.jqueue.core.worker.WorkerOptions;
@@ -96,6 +96,7 @@ public class JQueueProperties {
                     .exponentialBackoff(exponentialBackoff)
                     .shutdownTimeout(Duration.ofSeconds(shutdownTimeoutSeconds))
                     .build();
+
         }
 
         public int getConcurrency() {
@@ -160,6 +161,7 @@ public class JQueueProperties {
                     .retryAfter(Duration.ofSeconds(retryAfterSeconds))
                     .options(options)
                     .build();
+
         }
 
         public String getDriver() {

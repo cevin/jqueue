@@ -45,6 +45,7 @@ public class PureJavaExample {
                             System.out.println("[Hook] Processed job=" + job.getJobId()
                                     + " queue=" + job.getQueue()
                                     + " attempts=" + job.attempts());
+
                         }
                     });
                 }
@@ -74,6 +75,7 @@ public class PureJavaExample {
                             created_at BIGINT NOT NULL
                         )
                         """);
+
             }
 
             // Interface-style consumer (similar to Laravel Job::handle())
@@ -101,6 +103,7 @@ public class PureJavaExample {
                             + " subject=\"" + payload.subject() + "\""
                             + " attempt=" + context.attempts());
                     done.countDown();
+
                 }
             };
             manager.getConsumerRegistry().register(emailConsumer);

@@ -30,6 +30,7 @@ public class AwsSdkSqsAdapter implements SqsOperations {
 
         this.sqsClient = Objects.requireNonNull(sqsClient, "sqsClient must not be null");
         this.ownsClient = ownsClient;
+
     }
 
     public SqsClient getSqsClient() {
@@ -54,6 +55,7 @@ public class AwsSdkSqsAdapter implements SqsOperations {
 
         SendMessageResponse response = sqsClient.sendMessage(builder.build());
         return response.messageId();
+
     }
 
     @Override
@@ -82,6 +84,7 @@ public class AwsSdkSqsAdapter implements SqsOperations {
         }
 
         return new ReceivedMessage(msg.messageId(), msg.receiptHandle(), msg.body(), attempts);
+
     }
 
     @Override
@@ -91,6 +94,7 @@ public class AwsSdkSqsAdapter implements SqsOperations {
                 .queueUrl(queueUrl)
                 .receiptHandle(receiptHandle)
                 .build());
+
     }
 
     @Override
@@ -102,6 +106,7 @@ public class AwsSdkSqsAdapter implements SqsOperations {
                 .receiptHandle(receiptHandle)
                 .visibilityTimeout(seconds)
                 .build());
+
     }
 
     @Override
@@ -119,6 +124,7 @@ public class AwsSdkSqsAdapter implements SqsOperations {
         return parseLong(attrs.get(QueueAttributeName.APPROXIMATE_NUMBER_OF_MESSAGES))
                 + parseLong(attrs.get(QueueAttributeName.APPROXIMATE_NUMBER_OF_MESSAGES_DELAYED))
                 + parseLong(attrs.get(QueueAttributeName.APPROXIMATE_NUMBER_OF_MESSAGES_NOT_VISIBLE));
+
     }
 
     private static long parseLong(String value) {
@@ -128,6 +134,7 @@ public class AwsSdkSqsAdapter implements SqsOperations {
         }
 
         return Long.parseLong(value.trim());
+
     }
 
     @Override
@@ -136,5 +143,6 @@ public class AwsSdkSqsAdapter implements SqsOperations {
         if (ownsClient) {
             sqsClient.close();
         }
+
     }
 }

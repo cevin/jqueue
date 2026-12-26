@@ -28,6 +28,7 @@ public class QueueConnectionConfig {
         this.defaultQueue = (defaultQueue == null || defaultQueue.isBlank()) ? "default" : defaultQueue;
         this.retryAfter = (retryAfter == null || retryAfter.isNegative()) ? Duration.ofSeconds(90) : retryAfter;
         this.options = options == null ? new LinkedHashMap<>() : new LinkedHashMap<>(options);
+
     }
 
     public static Builder builder(String name, String driver) {
@@ -68,12 +69,14 @@ public class QueueConnectionConfig {
         }
 
         return null;
+
     }
 
     public String getString(String key, String defaultValue) {
 
         Object value = options.get(key);
         return value == null ? defaultValue : String.valueOf(value);
+
     }
 
     public int getInt(String key, int defaultValue) {
@@ -89,6 +92,7 @@ public class QueueConnectionConfig {
         }
 
         return defaultValue;
+
     }
 
     public long getLong(String key, long defaultValue) {
@@ -104,6 +108,7 @@ public class QueueConnectionConfig {
         }
 
         return defaultValue;
+
     }
 
     public boolean getBoolean(String key, boolean defaultValue) {
@@ -119,6 +124,7 @@ public class QueueConnectionConfig {
         }
 
         return defaultValue;
+
     }
 
     public Duration getDuration(String key, Duration defaultValue) {
@@ -144,6 +150,7 @@ public class QueueConnectionConfig {
         }
 
         return defaultValue;
+
     }
 
     public static final class Builder {
@@ -157,24 +164,28 @@ public class QueueConnectionConfig {
 
             this.name = name;
             this.driver = driver;
+
         }
 
         public Builder defaultQueue(String defaultQueue) {
 
             this.defaultQueue = defaultQueue;
             return this;
+
         }
 
         public Builder retryAfter(Duration retryAfter) {
 
             this.retryAfter = retryAfter;
             return this;
+
         }
 
         public Builder option(String key, Object value) {
 
             this.options.put(key, value);
             return this;
+
         }
 
         public Builder options(Map<String, ?> map) {
@@ -184,6 +195,7 @@ public class QueueConnectionConfig {
             }
 
             return this;
+
         }
 
         public QueueConnectionConfig build() {

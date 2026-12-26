@@ -30,6 +30,7 @@ public class SqsJob extends AbstractJob {
         this.queueUrl = queueUrl;
         this.receiptHandle = receiptHandle;
         this.attempts = Math.max(1, attempts);
+
     }
 
     public String getReceiptHandle() {

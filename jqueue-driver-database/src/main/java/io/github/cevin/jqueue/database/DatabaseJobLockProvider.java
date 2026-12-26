@@ -34,6 +34,7 @@ public class DatabaseJobLockProvider implements JobLockProvider {
 
         this.connectionProvider = Objects.requireNonNull(connectionProvider, "connectionProvider must not be null");
         this.table = (table == null || table.isBlank()) ? DEFAULT_LOCKS_TABLE : table;
+
     }
 
     @Override
@@ -61,6 +62,7 @@ public class DatabaseJobLockProvider implements JobLockProvider {
         } catch (SQLException e) {
             throw new QueueException("Failed to check lock conflict for key: " + key, e);
         }
+
     }
 
     @Override
@@ -101,6 +103,7 @@ public class DatabaseJobLockProvider implements JobLockProvider {
         } catch (SQLException e) {
             throw new QueueException("Failed to acquire lock for key: " + key, e);
         }
+
     }
 
     @Override
@@ -125,5 +128,6 @@ public class DatabaseJobLockProvider implements JobLockProvider {
         } catch (SQLException e) {
             throw new QueueException("Failed to release lock for key: " + key, e);
         }
+
     }
 }

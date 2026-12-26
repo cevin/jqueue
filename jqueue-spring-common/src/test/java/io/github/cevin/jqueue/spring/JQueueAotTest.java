@@ -1,5 +1,8 @@
 package io.github.cevin.jqueue.spring;
 
+import io.github.cevin.jqueue.spring.aot.JQueueBeanFactoryAotProcessor;
+import io.github.cevin.jqueue.spring.aot.JQueueRuntimeHintsRegistrar;
+
 import io.github.cevin.jqueue.core.flow.JobBatch;
 import io.github.cevin.jqueue.core.flow.JobChain;
 import io.github.cevin.jqueue.core.job.JobContext;

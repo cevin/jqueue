@@ -42,6 +42,7 @@ public class DatabaseConnector implements QueueConnector {
         this.queueManager = queueManager;
         this.defaultConnectionProvider = defaultConnectionProvider;
         this.defaultJobStore = defaultJobStore;
+
     }
 
     @Override
@@ -49,6 +50,7 @@ public class DatabaseConnector implements QueueConnector {
 
         DatabaseJobStore jobStore = resolveJobStore(config);
         return createQueue(config, jobStore);
+
     }
 
     protected DatabaseJobStore resolveJobStore(QueueConnectionConfig config) {
@@ -66,6 +68,7 @@ public class DatabaseConnector implements QueueConnector {
         JdbcConnectionProvider provider = resolveConnectionProvider(config);
         String table = config.getString("table", JdbcDatabaseJobStore.DEFAULT_JOBS_TABLE);
         return new JdbcDatabaseJobStore(provider, table);
+
     }
 
     protected Queue createQueue(QueueConnectionConfig config, DatabaseJobStore jobStore) {
@@ -77,6 +80,7 @@ public class DatabaseConnector implements QueueConnector {
                 queueManager.getSerializer(),
                 jobStore
         );
+
     }
 
     protected JdbcConnectionProvider resolveConnectionProvider(QueueConnectionConfig config) {
@@ -114,5 +118,6 @@ public class DatabaseConnector implements QueueConnector {
         throw new QueueException(
                 "Database queue requires 'jobStore', 'connectionProvider', 'connection', 'dataSource', or 'url' option"
         );
+
     }
 }

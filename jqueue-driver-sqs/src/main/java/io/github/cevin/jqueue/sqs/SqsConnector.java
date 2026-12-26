@@ -33,6 +33,7 @@ public class SqsConnector implements QueueConnector {
 
         this.queueManager = queueManager;
         this.defaultOperations = defaultOperations;
+
     }
 
     public SqsConnector(QueueManager queueManager, SqsClient defaultClient) {
@@ -44,6 +45,7 @@ public class SqsConnector implements QueueConnector {
 
         SqsOperations operations = resolveOperations(config);
         return createQueue(config, operations);
+
     }
 
     protected SqsOperations resolveOperations(QueueConnectionConfig config) {
@@ -79,6 +81,7 @@ public class SqsConnector implements QueueConnector {
                 "SQS queue requires either 'sqsOperations', 'sqsClient', 'accessKey'/'secretKey' (for SimpleSqsHttpClient), "
                         + "or AWS SDK v2 on the classpath"
         );
+
     }
 
     protected SqsOperations createSimpleHttpClient(QueueConnectionConfig config, String accessKey, String secretKey) {
@@ -99,6 +102,7 @@ public class SqsConnector implements QueueConnector {
                 Duration.ofSeconds(config.getLong("timeoutSeconds", 30L)),
                 transport
         );
+
     }
 
     protected Queue createQueue(QueueConnectionConfig config, SqsOperations operations) {
@@ -112,6 +116,7 @@ public class SqsConnector implements QueueConnector {
                 config.getString("suffix", ""),
                 config.getInt("waitTimeSeconds", 0)
         );
+
     }
 
     static final class AwsSdkFactoryBridge {
@@ -130,6 +135,7 @@ public class SqsConnector implements QueueConnector {
             } catch (ClassNotFoundException e) {
                 return false;
             }
+
         }
 
         static boolean isAwsSdkPresent() {

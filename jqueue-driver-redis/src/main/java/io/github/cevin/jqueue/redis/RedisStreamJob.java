@@ -26,6 +26,7 @@ public class RedisStreamJob extends AbstractJob {
         this.streamQueue = streamQueue;
         this.entryId = entryId;
         this.attempts = attempts;
+
     }
 
     public String getEntryId() {

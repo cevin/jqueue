@@ -26,6 +26,7 @@ public abstract class AbstractQueue implements Queue {
         this.connectionName = Objects.requireNonNull(connectionName, "connectionName must not be null");
         this.defaultQueue = (defaultQueue == null || defaultQueue.isBlank()) ? "default" : defaultQueue;
         this.serializer = Objects.requireNonNull(serializer, "serializer must not be null");
+
     }
 
     @Override
@@ -63,6 +64,7 @@ public abstract class AbstractQueue implements Queue {
         }
 
         return payload;
+
     }
 
     protected String serializePayload(JobPayload payload) {
@@ -98,6 +100,7 @@ public abstract class AbstractQueue implements Queue {
         String jobId = doPush(targetQueue, prepared);
         afterPush(targetQueue, prepared, jobId, Duration.ZERO);
         return jobId;
+
     }
 
     @Override
@@ -115,6 +118,7 @@ public abstract class AbstractQueue implements Queue {
         String jobId = doLater(targetQueue, effectiveDelay, prepared);
         afterPush(targetQueue, prepared, jobId, effectiveDelay);
         return jobId;
+
     }
 
     @Override
@@ -125,6 +129,7 @@ public abstract class AbstractQueue implements Queue {
         Job job = doPop(targetQueue);
         afterPop(targetQueue, job);
         return job;
+
     }
 
     protected abstract String doPush(String queue, JobPayload payload);

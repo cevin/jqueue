@@ -48,6 +48,7 @@ public class ConsumerRegistry {
         Objects.requireNonNull(middleware, "middleware must not be null");
         globalMiddleware.add(middleware);
         return this;
+
     }
 
     public List<JobMiddleware> getGlobalMiddleware() {
@@ -58,6 +59,7 @@ public class ConsumerRegistry {
 
         Objects.requireNonNull(consumer, "consumer must not be null");
         return register(consumer.handlerName(), consumer);
+
     }
 
     public <T> ConsumerRegistry register(String handlerName, QueueConsumer<T> consumer) {
@@ -71,6 +73,7 @@ public class ConsumerRegistry {
         }
 
         return this;
+
     }
 
     public <T> ConsumerRegistry registerForQueue(String queue, QueueConsumer<T> consumer) {
@@ -80,6 +83,7 @@ public class ConsumerRegistry {
         handlers.put(consumer.handlerName(), consumer);
         queueDefaults.put(queue, consumer);
         return this;
+
     }
 
     public Optional<QueueConsumer<?>> find(String handlerName) {
@@ -89,6 +93,7 @@ public class ConsumerRegistry {
         }
 
         return Optional.ofNullable(handlers.get(handlerName));
+
     }
 
     public Optional<QueueConsumer<?>> resolve(JobPayload payload) {
@@ -109,6 +114,7 @@ public class ConsumerRegistry {
         }
 
         return Optional.ofNullable(consumer);
+
     }
 
     @SuppressWarnings("unchecked")
@@ -135,6 +141,7 @@ public class ConsumerRegistry {
         } catch (ClassNotFoundException e) {
             return null;
         }
+
     }
 
     private static final class SelfContainedJobConsumer implements QueueConsumer<QueueJob> {
@@ -146,6 +153,7 @@ public class ConsumerRegistry {
 
             this.prototype = prototype;
             this.jobClass = (Class<QueueJob>) jobClass;
+
         }
 
         @Override
@@ -242,6 +250,7 @@ public class ConsumerRegistry {
 
         handlers.clear();
         queueDefaults.clear();
+
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -266,6 +275,7 @@ public class ConsumerRegistry {
         };
 
         executeChain(chain, 0, data, context, terminal);
+
     }
 
     private void executeChain(List<JobMiddleware> chain,
@@ -281,6 +291,7 @@ public class ConsumerRegistry {
 
         JobMiddleware current = chain.get(index);
         current.handle(data, context, () -> executeChain(chain, index + 1, data, context, terminal));
+
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -288,6 +299,7 @@ public class ConsumerRegistry {
 
         Object data = safeDeserialize(job, consumer);
         consumer.onSuccess(data, context);
+
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -295,6 +307,7 @@ public class ConsumerRegistry {
 
         Object data = safeDeserialize(job, consumer);
         consumer.onException(data, context, exception);
+
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -302,6 +315,7 @@ public class ConsumerRegistry {
 
         Object data = safeDeserialize(job, consumer);
         consumer.onFailed(data, context, exception);
+
     }
 
     private Object safeDeserialize(Job job, QueueConsumer<?> consumer) {
@@ -311,6 +325,7 @@ public class ConsumerRegistry {
         } catch (Exception ignored) {
             return null;
         }
+
     }
 
     protected Object deserializeData(JobPayload payload, QueueConsumer<?> consumer) {
@@ -330,5 +345,6 @@ public class ConsumerRegistry {
         }
 
         return serializer.deserializeData(payload.getData(), targetType);
+
     }
 }

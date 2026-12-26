@@ -77,6 +77,7 @@ public class RocketMqQueue extends AbstractQueue {
         this.tag = (tag == null || tag.isBlank()) ? "*" : tag;
         this.pollTimeoutMillis = Math.max(50L, pollTimeoutMillis);
         this.pullBatchSize = Math.max(1, pullBatchSize);
+
     }
 
     public int getPullBatchSize() {
@@ -124,6 +125,7 @@ public class RocketMqQueue extends AbstractQueue {
         } catch (Exception e) {
             throw new QueueException("Failed to send message to RocketMQ topic: " + topic, e);
         }
+
     }
 
     /**
@@ -144,6 +146,7 @@ public class RocketMqQueue extends AbstractQueue {
         }
 
         return DELAY_LEVEL_SECONDS.length;
+
     }
 
     @Override
@@ -173,6 +176,7 @@ public class RocketMqQueue extends AbstractQueue {
         JobPayload payload = deserializePayload(raw);
         int attempts = extractAttempts(ext);
         return new RocketMqJob(this, queue, getConnectionName(), ext, raw, payload, attempts);
+
     }
 
     protected int extractAttempts(MessageExt ext) {
@@ -187,6 +191,7 @@ public class RocketMqQueue extends AbstractQueue {
         }
 
         return Math.max(1, ext.getReconsumeTimes() + 1);
+
     }
 
     protected void ensureSubscribed(String topic) {
@@ -199,6 +204,7 @@ public class RocketMqQueue extends AbstractQueue {
                 throw new QueueException("Failed to subscribe RocketMQ topic: " + topic, e);
             }
         }
+
     }
 
     protected void ackMessage(String queue, MessageExt message) {
@@ -214,6 +220,7 @@ public class RocketMqQueue extends AbstractQueue {
 
         BlockingQueue<MessageExt> buffer = buffers.get(resolveQueue(queue));
         return buffer == null ? 0L : buffer.size();
+
     }
 
     @Override
@@ -223,5 +230,6 @@ public class RocketMqQueue extends AbstractQueue {
             consumer.shutdown();
             producer.shutdown();
         }
+
     }
 }

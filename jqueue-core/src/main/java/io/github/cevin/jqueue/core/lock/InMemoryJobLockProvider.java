@@ -33,6 +33,7 @@ public class InMemoryJobLockProvider implements JobLockProvider {
         }
 
         return true;
+
     }
 
     @Override
@@ -56,6 +57,7 @@ public class InMemoryJobLockProvider implements JobLockProvider {
             return currentExpiry;
         });
         return acquired[0];
+
     }
 
     @Override
@@ -64,5 +66,6 @@ public class InMemoryJobLockProvider implements JobLockProvider {
         if (key != null) {
             locks.remove(key);
         }
+
     }
 }

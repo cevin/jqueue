@@ -73,6 +73,7 @@ public record QueueEvent(
                 exception,
                 Instant.now()
         );
+
     }
 
     public static QueueEvent ofJob(EventType type,
@@ -92,5 +93,7 @@ public record QueueEvent(
                 elapsed,
                 exception
         );
+
     }
+
 }

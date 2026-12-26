@@ -1,4 +1,8 @@
-package io.github.cevin.jqueue.spring;
+package io.github.cevin.jqueue.spring.listener;
+
+import io.github.cevin.jqueue.spring.autoconfigure.JQueueProperties;
+import io.github.cevin.jqueue.spring.lifecycle.QueueWorkerLifecycle;
+import io.github.cevin.jqueue.spring.QueueListener;
 
 import io.github.cevin.jqueue.core.job.JobContext;
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
@@ -35,6 +39,7 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
         this.queueManager = queueManager;
         this.workerLifecycle = workerLifecycle;
         this.properties = properties;
+
     }
 
     @Override
@@ -42,6 +47,7 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
 
         registerConsumerBeans();
         registerAnnotatedListeners();
+
     }
 
     protected void registerConsumerBeans() {
@@ -62,6 +68,7 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
                     .build();
             workerLifecycle.registerWorker(consumer.connection(), consumer.queue(), options);
         }
+
     }
 
     protected void registerAnnotatedListeners() {
@@ -87,6 +94,7 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
                 registerMethodListener(bean, targetClass, method, ann);
             }
         }
+
     }
 
     protected void registerMethodListener(Object bean, Class<?> targetClass, Method method, QueueListener ann) {
@@ -118,6 +126,7 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
                     .build();
             workerLifecycle.registerWorker(connection, ann.queue(), options);
         }
+
     }
 
     private Class<?> resolvePayloadType(Method method) {
@@ -133,5 +142,6 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
         }
 
         return JobContext.class.isAssignableFrom(params[0]) ? params[1] : params[0];
+
     }
 }

@@ -69,6 +69,7 @@ public class QueueWorker implements AutoCloseable {
                 ? queueManager.getDefaultConnection() : connectionName;
         this.queueName = queueName;
         this.options = options == null ? WorkerOptions.defaults() : options;
+
     }
 
     public QueueManager getQueueManager() {
@@ -130,6 +131,7 @@ public class QueueWorker implements AutoCloseable {
                 lastProcessedAt,
                 lastError
         );
+
     }
 
     public void start() {
@@ -173,6 +175,7 @@ public class QueueWorker implements AutoCloseable {
         } finally {
             lifecycleLock.unlock();
         }
+
     }
 
     public void runLoop() {
@@ -202,6 +205,7 @@ public class QueueWorker implements AutoCloseable {
                 sleepWhenEmpty();
             }
         }
+
     }
 
     /**
@@ -236,6 +240,7 @@ public class QueueWorker implements AutoCloseable {
                 ));
             }
         }
+
     }
 
     /**
@@ -256,12 +261,14 @@ public class QueueWorker implements AutoCloseable {
         processJob(job);
         processedJobs.incrementAndGet();
         return true;
+
     }
 
     protected String resolveQueueName() {
 
         Queue queue = queueManager.connection(connectionName);
         return resolveQueueName(queue);
+
     }
 
     protected String resolveQueueName(Queue queue) {
@@ -291,6 +298,7 @@ public class QueueWorker implements AutoCloseable {
                 org.slf4j.MDC.put(traceIdKey, previousTraceId);
             }
         }
+
     }
 
     private void doProcessJob(Job job) {
@@ -345,6 +353,7 @@ public class QueueWorker implements AutoCloseable {
         } finally {
             activeJobs.decrementAndGet();
         }
+
     }
 
     private void releaseUniqueLockIfPresent(Job job) {
@@ -354,6 +363,7 @@ public class QueueWorker implements AutoCloseable {
         if (lockKey != null && !lockKey.isBlank()) {
             queueManager.getJobLockProvider().release(lockKey);
         }
+
     }
 
     protected JobContext createJobContext(Job job) {
@@ -371,6 +381,7 @@ public class QueueWorker implements AutoCloseable {
                 null);
         notifyException(job, ex);
         markJobAsFailed(job, null, null, ex);
+
     }
 
     protected void handleJobException(Job job, QueueConsumer<?> consumer, JobContext context, Throwable ex) {
@@ -429,6 +440,7 @@ public class QueueWorker implements AutoCloseable {
             notifyInterceptors(QueueEvent.ofJob(QueueEvent.EventType.JOB_RETRYING, job, retryDelay, elapsed, ex));
             job.release(retryDelay);
         }
+
     }
 
     protected boolean isRetryDeadlinePassed(QueueConsumer<?> consumer, JobContext context) {
@@ -439,6 +451,7 @@ public class QueueWorker implements AutoCloseable {
 
         Instant deadline = consumer.retryUntil(context);
         return deadline != null && !Instant.now().isBefore(deadline);
+
     }
 
     protected int resolveMaxTries(Job job, QueueConsumer<?> consumer) {
@@ -452,6 +465,7 @@ public class QueueWorker implements AutoCloseable {
         }
 
         return options.getMaxTries();
+
     }
 
     protected Duration calculateRetryDelay(Job job, QueueConsumer<?> consumer) {
@@ -472,6 +486,7 @@ public class QueueWorker implements AutoCloseable {
                 ? Duration.ofSeconds(job.backoffSeconds())
                 : options.getBackoff();
         return applyExponentialIfEnabled(job, base, false);
+
     }
 
     private Duration applyExponentialIfEnabled(Job job, Duration base, boolean explicitSchedule) {
@@ -482,12 +497,14 @@ public class QueueWorker implements AutoCloseable {
 
         long multiplier = 1L << Math.min(10, Math.max(0, job.attempts() - 1));
         return base.multipliedBy(multiplier);
+
     }
 
     protected void markJobAsFailed(Job job, QueueConsumer<?> consumer, JobContext context, Throwable ex) {
 
         recordFailedJob(job, consumer, context, ex);
         job.fail(ex);
+
     }
 
     private void recordFailedJob(Job job, QueueConsumer<?> consumer, JobContext context, Throwable ex) {
@@ -523,6 +540,7 @@ public class QueueWorker implements AutoCloseable {
         notifyInterceptors(QueueEvent.ofJob(QueueEvent.EventType.JOB_FAILED, job, Duration.ZERO, Duration.ZERO, ex));
         JobChain.notifyCatchOnFailure(queueManager, job, ex);
         JobBatchDispatcher.recordFailure(queueManager, job);
+
     }
 
     protected void beforeProcess(Job job) {
@@ -536,6 +554,7 @@ public class QueueWorker implements AutoCloseable {
                         ex);
             }
         }
+
     }
 
     protected void afterProcess(Job job) {
@@ -549,6 +568,7 @@ public class QueueWorker implements AutoCloseable {
                         ex);
             }
         }
+
     }
 
     protected void notifyException(Job job, Throwable ex) {
@@ -562,6 +582,7 @@ public class QueueWorker implements AutoCloseable {
                         hookEx);
             }
         }
+
     }
 
     protected void notifyFailed(Job job, Throwable ex) {
@@ -575,18 +596,21 @@ public class QueueWorker implements AutoCloseable {
                         hookEx);
             }
         }
+
     }
 
     private List<WorkerListener> snapshotListeners() {
 
         List<WorkerListener> listeners = queueManager.getWorkerListeners();
         return listeners.isEmpty() ? List.of() : new ArrayList<>(listeners);
+
     }
 
     private List<QueueInterceptor> snapshotInterceptors() {
 
         List<QueueInterceptor> list = queueManager.getInterceptors();
         return list.isEmpty() ? List.of() : new ArrayList<>(list);
+
     }
 
     private void notifyInterceptors(QueueEvent event) {
@@ -620,6 +644,7 @@ public class QueueWorker implements AutoCloseable {
                 ));
             }
         }
+
     }
 
     protected void sleepWhenEmpty() {
@@ -635,6 +660,7 @@ public class QueueWorker implements AutoCloseable {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+
     }
 
     public void stop() {
@@ -699,6 +725,7 @@ public class QueueWorker implements AutoCloseable {
         } finally {
             lifecycleLock.unlock();
         }
+
     }
 
     protected void emitJobLog(QueueLogEvent.Level level, String category, Job job, String message, Throwable error) {
@@ -715,6 +742,7 @@ public class QueueWorker implements AutoCloseable {
                 message,
                 error
         ));
+
     }
 
     /**
@@ -770,6 +798,7 @@ public class QueueWorker implements AutoCloseable {
                 }
             }
         }
+
     }
 
     @Override

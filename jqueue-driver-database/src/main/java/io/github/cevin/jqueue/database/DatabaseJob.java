@@ -26,6 +26,7 @@ public class DatabaseJob extends AbstractJob {
         this.databaseQueue = databaseQueue;
         this.recordId = recordId;
         this.attempts = attempts;
+
     }
 
     public String getRecordId() {

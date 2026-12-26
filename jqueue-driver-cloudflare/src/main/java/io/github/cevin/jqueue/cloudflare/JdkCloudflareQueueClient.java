@@ -51,6 +51,7 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
         this.timeout = (timeout == null || timeout.isNegative() || timeout.isZero())
                 ? Duration.ofSeconds(30) : timeout;
         this.httpTransport = httpTransport != null ? httpTransport : new JdkHttpTransport(this.timeout);
+
     }
 
     public HttpTransport getHttpTransport() {
@@ -74,6 +75,7 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
         JsonNode root = post(queueUrl(queueId, "/messages"), req);
         String msgId = root.path("result").path("message_id").asText("");
         return msgId.isBlank() ? null : msgId;
+
     }
 
     @Override
@@ -90,6 +92,7 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
         }
 
         post(queueUrl(queueId, "/messages/batch"), Map.of("messages", messages));
+
     }
 
     @Override
@@ -118,6 +121,7 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
                 Math.max(1, m.path("attempts").asInt(1)),
                 m.path("timestamp_ms").asLong(0L)
         );
+
     }
 
     @Override
@@ -126,6 +130,7 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
         post(queueUrl(queueId, "/messages/ack"), Map.of(
                 "acks", List.of(Map.of("lease_id", leaseId))
         ));
+
     }
 
     @Override
@@ -141,6 +146,7 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
         post(queueUrl(queueId, "/messages/ack"), Map.of(
                 "retries", List.of(retryEntry)
         ));
+
     }
 
     protected JsonNode post(String url, Object body) {
@@ -179,5 +185,6 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
         } catch (Exception e) {
             throw new QueueException("Cloudflare Queues request failed: " + url, e);
         }
+
     }
 }

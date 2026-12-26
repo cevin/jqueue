@@ -30,6 +30,7 @@ public abstract class AbstractJob implements Job {
         this.connectionName = Objects.requireNonNull(connectionName, "connectionName must not be null");
         this.rawBody = rawBody;
         this.payload = Objects.requireNonNull(payload, "payload must not be null");
+
     }
 
     @Override
@@ -79,6 +80,7 @@ public abstract class AbstractJob implements Job {
             doDelete();
             deleted = true;
         }
+
     }
 
     @Override
@@ -90,6 +92,7 @@ public abstract class AbstractJob implements Job {
             doRelease(effective);
             released = true;
         }
+
     }
 
     @Override
@@ -100,6 +103,7 @@ public abstract class AbstractJob implements Job {
             doFail(exception);
             delete();
         }
+
     }
 
     @Override
