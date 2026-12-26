@@ -20,9 +20,16 @@ implementation("io.github.cevin:jqueue-driver-rabbitmq:0.0.1")
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
+| `uri` | - | AMQP URI（如 `amqps://user:pass@host:5671/vhost`），设置后优先使用 |
 | `host` / `port` | `localhost` / `5672` | Broker 地址 |
 | `username` / `password` | `guest` / `guest` | 认证凭据 |
 | `virtualHost` | `/` | Virtual Host |
+| `ssl` | `false` | 是否启用 TLS/SSL 协议 |
+| `connectionTimeoutMillis` | 客户端默认 | TCP 连接超时毫秒数 |
+| `handshakeTimeoutMillis` | 客户端默认 | AMQP 握手超时毫秒数 |
+| `requestedHeartbeatSeconds` | 客户端默认 | 心跳间隔秒数 |
+| `automaticRecoveryEnabled` | `true` | 是否开启断线自动恢复 |
+| `networkRecoveryIntervalMillis` | 客户端默认 | 自动重连间隔毫秒数 |
 | `autoDeclare` | `true` | 是否自动声明队列与 `.delay` 死信队列 |
 | `delayQueueSuffix` | `.delay` | 延迟队列后缀 |
 | `connection` | - | 直接传入已建立的 `com.rabbitmq.client.Connection` |

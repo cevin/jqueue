@@ -67,11 +67,54 @@ public class RabbitMqConnector implements QueueConnector {
     protected Connection createConnection(QueueConnectionConfig config) {
 
         ConnectionFactory factory = new ConnectionFactory();
-        factory.setHost(config.getString("host", "localhost"));
-        factory.setPort(config.getInt("port", 5672));
-        factory.setUsername(config.getString("username", "guest"));
-        factory.setPassword(config.getString("password", "guest"));
-        factory.setVirtualHost(config.getString("virtualHost", "/"));
+        String uri = config.getString("uri", null);
+
+        if (uri != null && !uri.isBlank()) {
+            try {
+                factory.setUri(uri);
+            } catch (Exception e) {
+                throw new QueueException("Invalid RabbitMQ URI: " + uri, e);
+            }
+        } else {
+            factory.setHost(config.getString("host", "localhost"));
+            factory.setPort(config.getInt("port", 5672));
+            factory.setUsername(config.getString("username", "guest"));
+            factory.setPassword(config.getString("password", "guest"));
+            factory.setVirtualHost(config.getString("virtualHost", "/"));
+        }
+
+        if (config.getBoolean("ssl", false)) {
+            try {
+                factory.useSslProtocol();
+            } catch (Exception e) {
+                throw new QueueException("Failed to enable SSL for RabbitMQ connection", e);
+            }
+        }
+
+        int connectionTimeoutMillis = config.getInt("connectionTimeoutMillis", 0);
+
+        if (connectionTimeoutMillis > 0) {
+            factory.setConnectionTimeout(connectionTimeoutMillis);
+        }
+
+        int handshakeTimeoutMillis = config.getInt("handshakeTimeoutMillis", 0);
+
+        if (handshakeTimeoutMillis > 0) {
+            factory.setHandshakeTimeout(handshakeTimeoutMillis);
+        }
+
+        int requestedHeartbeatSeconds = config.getInt("requestedHeartbeatSeconds", -1);
+
+        if (requestedHeartbeatSeconds >= 0) {
+            factory.setRequestedHeartbeat(requestedHeartbeatSeconds);
+        }
+
+        factory.setAutomaticRecoveryEnabled(config.getBoolean("automaticRecoveryEnabled", true));
+        long networkRecoveryIntervalMillis = config.getLong("networkRecoveryIntervalMillis", 0L);
+
+        if (networkRecoveryIntervalMillis > 0L) {
+            factory.setNetworkRecoveryInterval(networkRecoveryIntervalMillis);
+        }
 
         try {
             return factory.newConnection();

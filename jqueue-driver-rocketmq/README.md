@@ -21,11 +21,19 @@ implementation("io.github.cevin:jqueue-driver-rocketmq:0.0.1")
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `namesrvAddr` | `127.0.0.1:9876` | NameServer 地址 |
+| `namespace` | - | RocketMQ 命名空间 |
 | `producerGroup` | `jqueue-producer-group` | 生产者组 |
 | `consumerGroup` | `jqueue-consumer-group` | 消费者组 |
+| `instanceName` / `unitName` | - | 实例名 / 单元名 |
+| `vipChannelEnabled` | 客户端默认 | 是否开启 VIP 通道 |
+| `sendMsgTimeoutMillis` | 客户端默认 | 发送超时毫秒数 |
+| `retryTimesWhenSendFailed` | 客户端默认 | 同步发送重试次数 |
+| `retryTimesWhenSendAsyncFailed` | 客户端默认 | 异步发送重试次数 |
+| `maxMessageSize` | 客户端默认 | 单条消息最大字节数 |
 | `tag` | `*` | 订阅/发送 Tag |
 | `pollTimeoutMillis` | `200` | 拉取超时毫秒数 |
 | `pullBatchSize` | `10` | `DefaultLitePullConsumer` 单批拉取大小 |
+| `consumerPullThreadNums` | 客户端默认 | `DefaultLitePullConsumer` 拉取线程数 |
 | `producer` / `consumer` | - | 直接传入外部 `DefaultMQProducer` 与 `DefaultLitePullConsumer` |
 
 ## 纯 Java 基本用法

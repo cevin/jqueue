@@ -10,7 +10,7 @@ import java.util.Objects;
 
 /**
  * Default/reference JDBC implementation of {@link DatabaseJobStore} using Unix epoch seconds.
- * Corresponds to the reference DDL scripts under {@code resources/sql/{mysql,postgresql,h2}.sql}.
+ * See {@code README.md} for reference table schemas (MySQL 5.7/8.x, PostgreSQL, H2).
  * Users can replace this with their own MyBatis/JPA/jOOQ/custom-SQL {@link DatabaseJobStore}.
  */
 public class JdbcDatabaseJobStore implements DatabaseJobStore {
@@ -85,7 +85,12 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
 
             return connectionProvider.withConnection(conn -> {
                 boolean originalAutoCommit = conn.getAutoCommit();
-                conn.setAutoCommit(false);
+                boolean manageTx = originalAutoCommit;
+
+                if (manageTx) {
+                    conn.setAutoCommit(false);
+                }
+
                 try (PreparedStatement selectPs = conn.prepareStatement(selectSql);
                      PreparedStatement reservePs = conn.prepareStatement(reserveSql)) {
 
@@ -107,19 +112,28 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
                             reservePs.setLong(4, expiredReservedBeforeEpochSeconds);
 
                             if (reservePs.executeUpdate() == 1) {
-                                conn.commit();
+                                if (manageTx) {
+                                    conn.commit();
+                                }
                                 return new StoredJob(String.valueOf(id), rawPayload, currentAttempts + 1);
                             }
                         }
                     }
-                    conn.commit();
+
+                    if (manageTx) {
+                        conn.commit();
+                    }
+
                     return null;
                 } catch (Exception e) {
-                    conn.rollback();
+                    if (manageTx) {
+                        conn.rollback();
+                    }
                     throw e;
                 } finally {
-                    conn.setAutoCommit(originalAutoCommit);
-
+                    if (manageTx) {
+                        conn.setAutoCommit(originalAutoCommit);
+                    }
                 }
             });
         } catch (SQLException e) {

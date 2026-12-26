@@ -21,6 +21,7 @@ import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Pure Java Apache RocketMQ queue driver backed by {@link DefaultMQProducer}
@@ -48,6 +49,7 @@ public class RocketMqQueue extends AbstractQueue {
     private final int pullBatchSize;
     private final Set<String> subscribedTopics = ConcurrentHashMap.newKeySet();
     private final Map<String, BlockingQueue<MessageExt>> buffers = new ConcurrentHashMap<>();
+    private final ReentrantLock pollLock = new ReentrantLock();
 
     public RocketMqQueue(String connectionName,
                          String defaultQueue,
@@ -157,15 +159,26 @@ public class RocketMqQueue extends AbstractQueue {
         MessageExt ext = buffer.poll();
 
         if (ext == null) {
-            List<MessageExt> polled = consumer.poll(pollTimeoutMillis);
+            pollLock.lock();
 
-            if (polled != null) {
-                for (MessageExt item : polled) {
-                    buffers.computeIfAbsent(item.getTopic(), k -> new LinkedBlockingQueue<>()).offer(item);
+            try {
+
+                ext = buffer.poll();
+
+                if (ext == null) {
+                    List<MessageExt> polled = consumer.poll(pollTimeoutMillis);
+
+                    if (polled != null) {
+                        for (MessageExt item : polled) {
+                            buffers.computeIfAbsent(item.getTopic(), k -> new LinkedBlockingQueue<>()).offer(item);
+                        }
+                    }
+
+                    ext = buffer.poll();
                 }
+            } finally {
+                pollLock.unlock();
             }
-
-            ext = buffer.poll();
         }
 
         if (ext == null) {
