@@ -78,10 +78,14 @@ public class QueueWorkerLifecycle implements SmartLifecycle {
         running = true;
 
         if (properties.isAutoStartWorkers()) {
+            List<QueueWorker> snapshot;
+
             synchronized (workers) {
-                for (QueueWorker worker : workers) {
-                    worker.start();
-                }
+                snapshot = new ArrayList<>(workers);
+            }
+
+            for (QueueWorker worker : snapshot) {
+                worker.start();
             }
         }
 
@@ -91,10 +95,14 @@ public class QueueWorkerLifecycle implements SmartLifecycle {
     public void stop() {
 
         running = false;
+        List<QueueWorker> snapshot;
+
         synchronized (workers) {
-            for (QueueWorker worker : workers) {
-                worker.stop();
-            }
+            snapshot = new ArrayList<>(workers);
+        }
+
+        for (QueueWorker worker : snapshot) {
+            worker.stop();
         }
 
     }

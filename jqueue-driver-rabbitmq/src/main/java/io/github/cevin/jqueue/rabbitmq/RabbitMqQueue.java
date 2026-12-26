@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Pure Java RabbitMQ queue driver.
@@ -31,6 +32,7 @@ public class RabbitMqQueue extends AbstractQueue {
     private final boolean ownsConnection;
     private final boolean autoDeclare;
     private final String delayQueueSuffix;
+    private final ReentrantLock channelLock = new ReentrantLock();
     private Channel channel;
 
     public RabbitMqQueue(String connectionName,
@@ -49,13 +51,20 @@ public class RabbitMqQueue extends AbstractQueue {
 
     }
 
-    protected synchronized Channel channel() throws IOException {
+    protected Channel channel() throws IOException {
 
-        if (channel == null || !channel.isOpen()) {
-            channel = connection.createChannel();
+        channelLock.lock();
+
+        try {
+
+            if (channel == null || !channel.isOpen()) {
+                channel = connection.createChannel();
+            }
+
+            return channel;
+        } finally {
+            channelLock.unlock();
         }
-
-        return channel;
 
     }
 
@@ -107,7 +116,9 @@ public class RabbitMqQueue extends AbstractQueue {
 
     }
 
-    protected synchronized void publish(String queue, String rawPayload, int attempts, Duration delay) {
+    protected void publish(String queue, String rawPayload, int attempts, Duration delay) {
+
+        channelLock.lock();
 
         try {
 
@@ -131,12 +142,16 @@ public class RabbitMqQueue extends AbstractQueue {
             ch.basicPublish("", routingKey, props.build(), rawPayload.getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new QueueException("Failed to publish job to RabbitMQ queue: " + queue, e);
+        } finally {
+            channelLock.unlock();
         }
 
     }
 
     @Override
-    protected synchronized Job doPop(String queue) {
+    protected Job doPop(String queue) {
+
+        channelLock.lock();
 
         try {
 
@@ -162,6 +177,8 @@ public class RabbitMqQueue extends AbstractQueue {
             );
         } catch (IOException e) {
             throw new QueueException("Failed to pop job from RabbitMQ queue: " + queue, e);
+        } finally {
+            channelLock.unlock();
         }
 
     }
@@ -182,29 +199,41 @@ public class RabbitMqQueue extends AbstractQueue {
 
     }
 
-    protected synchronized void ack(long deliveryTag) {
+    protected void ack(long deliveryTag) {
+
+        channelLock.lock();
 
         try {
             channel().basicAck(deliveryTag, false);
         } catch (IOException e) {
             throw new QueueException("Failed to ack RabbitMQ deliveryTag: " + deliveryTag, e);
+        } finally {
+            channelLock.unlock();
         }
 
     }
 
-    protected synchronized void releaseMessage(String queue,
-                                               long deliveryTag,
-                                               String rawBody,
-                                               int currentAttempts,
-                                               Duration delay) {
+    protected void releaseMessage(String queue,
+                                  long deliveryTag,
+                                  String rawBody,
+                                  int currentAttempts,
+                                  Duration delay) {
 
-        publish(queue, rawBody, currentAttempts + 1, delay);
-        ack(deliveryTag);
+        channelLock.lock();
+
+        try {
+            publish(queue, rawBody, currentAttempts + 1, delay);
+            ack(deliveryTag);
+        } finally {
+            channelLock.unlock();
+        }
 
     }
 
     @Override
-    public synchronized long size(String queue) {
+    public long size(String queue) {
+
+        channelLock.lock();
 
         try {
 
@@ -214,29 +243,36 @@ public class RabbitMqQueue extends AbstractQueue {
             return ch.messageCount(target);
         } catch (IOException e) {
             throw new QueueException("Failed to get RabbitMQ queue size: " + queue, e);
+        } finally {
+            channelLock.unlock();
         }
 
     }
 
     @Override
-    public synchronized void close() {
+    public void close() {
+
+        channelLock.lock();
 
         try {
 
-            if (channel != null && channel.isOpen()) {
-                channel.close();
-            }
-        } catch (IOException | TimeoutException ignored) {
-        }
-
-        if (ownsConnection) {
             try {
-
-                if (connection.isOpen()) {
-                    connection.close();
+                if (channel != null && channel.isOpen()) {
+                    channel.close();
                 }
-            } catch (IOException ignored) {
+            } catch (IOException | TimeoutException ignored) {
             }
+
+            if (ownsConnection) {
+                try {
+                    if (connection.isOpen()) {
+                        connection.close();
+                    }
+                } catch (IOException ignored) {
+                }
+            }
+        } finally {
+            channelLock.unlock();
         }
 
     }

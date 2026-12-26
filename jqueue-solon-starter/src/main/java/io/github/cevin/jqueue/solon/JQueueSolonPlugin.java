@@ -224,12 +224,17 @@ public class JQueueSolonPlugin implements Plugin {
             });
 
             if (autoStart) {
+                List<QueueWorker> snapshot;
+
                 synchronized (workers) {
-                    for (QueueWorker worker : workers) {
-                        worker.start();
-                    }
+                    snapshot = new ArrayList<>(workers);
                 }
-                log.info("JQueue Solon plugin started {} worker(s)", workers.size());
+
+                for (QueueWorker worker : snapshot) {
+                    worker.start();
+                }
+
+                log.info("JQueue Solon plugin started {} worker(s)", snapshot.size());
             }
         });
 
