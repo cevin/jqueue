@@ -1,6 +1,6 @@
 package io.github.cevin.jqueue.core.serialization;
 
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.QueueException;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -25,7 +25,6 @@ public class JacksonJobSerializer implements JobSerializer {
     }
 
     public JacksonJobSerializer(ObjectMapper objectMapper) {
-
         this.objectMapper = objectMapper;
     }
 
@@ -39,12 +38,10 @@ public class JacksonJobSerializer implements JobSerializer {
     }
 
     protected void configureObjectMapper(ObjectMapper mapper) {
-
         // Extension point for subclasses
     }
 
     public ObjectMapper getObjectMapper() {
-
         return objectMapper;
     }
 

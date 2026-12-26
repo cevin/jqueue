@@ -1,5 +1,7 @@
 package io.github.cevin.jqueue.core.event;
 
+import io.github.cevin.jqueue.core.queue.Queue;
+
 /**
  * Snapshot of an internal JQueue log entry passed to {@link QueueInterceptor#onLog(QueueLogEvent)}
  * before writing to SLF4J, allowing callers to suppress, sample, rate-limit, or reroute logs
@@ -28,7 +30,6 @@ public record QueueLogEvent(
                                          String queue,
                                          String message,
                                          Throwable error) {
-
         return new QueueLogEvent(level, category, connection, queue, null, null, null, 0, message, error);
     }
 }

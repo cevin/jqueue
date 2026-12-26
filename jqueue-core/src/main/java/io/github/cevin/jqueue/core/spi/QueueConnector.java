@@ -1,4 +1,7 @@
-package io.github.cevin.jqueue.core;
+package io.github.cevin.jqueue.core.spi;
+
+import io.github.cevin.jqueue.core.queue.Queue;
+import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
 
 /**
  * Factory adapter that creates a {@link Queue} instance from a {@link QueueConnectionConfig}.

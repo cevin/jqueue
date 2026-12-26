@@ -106,9 +106,9 @@ dependencies {
 | Laravel | JQueue |
 | --- | --- |
 | `QueueManager` | `io.github.cevin.jqueue.core.QueueManager` |
-| `ConnectorInterface` | `io.github.cevin.jqueue.core.QueueConnector` |
-| `Contracts\Queue\Queue` | `io.github.cevin.jqueue.core.Queue` / `AbstractQueue` |
-| `Contracts\Queue\Job` | `io.github.cevin.jqueue.core.Job` / `AbstractJob` |
+| `ConnectorInterface` | `io.github.cevin.jqueue.core.spi.QueueConnector` |
+| `Contracts\Queue\Queue` | `io.github.cevin.jqueue.core.queue.Queue` / `AbstractQueue` |
+| `Contracts\Queue\Job` | `io.github.cevin.jqueue.core.job.Job` / `AbstractJob` |
 | `ShouldQueue` + `handle()` | `QueueConsumer<T>` / `@QueueListener` |
 | `dispatch(...)` | `QueueDispatcher` |
 | `Worker` | `QueueWorker` |
@@ -568,17 +568,20 @@ mvn -pl jqueue-example exec:java -Dexec.mainClass="io.github.cevin.jqueue.exampl
 
 ```text
 io.github.cevin.jqueue
-├── core                 核心入口与契约（Queue、Job、JobPayload、JobContext、QueueManager、QueueDispatcher、QueueConnector、QueueServiceProvider 等）
-├── core.consumer        消费者、自包含任务与中间件（QueueConsumer、QueueJob、ConsumerRegistry、JobMiddleware、WithoutOverlappingMiddleware）
-├── core.worker          消费引擎（QueueWorker、WorkerFactory、WorkerExecutorFactory、WorkerOptions、WorkerListener）
-├── core.event           生命周期事件、拦截器与日志拦截（QueueEvent、QueueInterceptor、QueueLogEvent）
-├── core.flow            任务链与批处理（JobChain、JobBatch、JobBatchDispatcher、JobBatchRepository、InMemoryJobBatchRepository）
-├── core.failed          失败任务存储（FailedJobProvider、FailedJobRecord、InMemoryFailedJobProvider、NoopFailedJobProvider）
+├── core                 顶层入口（QueueManager、QueueDispatcher、QueueServiceProvider、QueueException）
 ├── core.admin           监控与管理接口（QueueAdmin、DefaultQueueAdmin、QueueSizeSnapshot、WorkerSnapshot）
-├── core.lock            唯一任务锁（JobLockProvider、InMemoryJobLockProvider）
-├── core.serialization   载荷序列化（JobSerializer、JacksonJobSerializer）
+├── core.consumer        消费者、自包含任务与中间件（QueueConsumer、QueueJob、ConsumerRegistry、JobMiddleware、WithoutOverlappingMiddleware）
+├── core.event           生命周期事件、拦截器与日志拦截（QueueEvent、QueueInterceptor、QueueLogEvent）
+├── core.failed          失败任务存储（FailedJobProvider、FailedJobRecord、InMemoryFailedJobProvider、NoopFailedJobProvider）
+├── core.flow            任务链与批处理（JobChain、JobBatch、JobBatchDispatcher、JobBatchRepository、InMemoryJobBatchRepository）
 ├── core.http            可插拔 HTTP 契约（HttpTransport、JdkHttpTransport）
+├── core.job             任务契约与载荷（Job、AbstractJob、JobPayload、JobContext）
+├── core.lock            唯一任务锁（JobLockProvider、InMemoryJobLockProvider）
+├── core.queue           队列契约与连接配置（Queue、AbstractQueue、QueueConnectionConfig）
+├── core.serialization   载荷序列化（JobSerializer、JacksonJobSerializer）
+├── core.spi             驱动连接器 SPI（QueueConnector、NamedQueueConnector）
 ├── core.tx              事务提交后投递契约（DispatchTransactionSupport）
+├── core.worker          消费引擎（QueueWorker、WorkerFactory、WorkerExecutorFactory、WorkerOptions、WorkerListener）
 ├── memory               内置内存驱动
 └── sync                 内置同步驱动
 ```

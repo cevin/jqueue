@@ -34,47 +34,38 @@ public class WorkerOptions {
     }
 
     public static WorkerOptions defaults() {
-
         return builder().build();
     }
 
     public static Builder builder() {
-
         return new Builder();
     }
 
     public int getConcurrency() {
-
         return concurrency;
     }
 
     public Duration getSleep() {
-
         return sleep;
     }
 
     public int getMaxTries() {
-
         return maxTries;
     }
 
     public Duration getBackoff() {
-
         return backoff;
     }
 
     public boolean isExponentialBackoff() {
-
         return exponentialBackoff;
     }
 
     public int getMaxJobs() {
-
         return maxJobs;
     }
 
     public Duration getShutdownTimeout() {
-
         return shutdownTimeout;
     }
 

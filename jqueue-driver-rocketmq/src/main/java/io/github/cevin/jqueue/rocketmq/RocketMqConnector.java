@@ -1,8 +1,8 @@
 package io.github.cevin.jqueue.rocketmq;
 
-import io.github.cevin.jqueue.core.Queue;
-import io.github.cevin.jqueue.core.QueueConnectionConfig;
-import io.github.cevin.jqueue.core.QueueConnector;
+import io.github.cevin.jqueue.core.queue.Queue;
+import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
+import io.github.cevin.jqueue.core.spi.QueueConnector;
 import io.github.cevin.jqueue.core.QueueException;
 import io.github.cevin.jqueue.core.QueueManager;
 import org.apache.rocketmq.client.consumer.DefaultLitePullConsumer;
@@ -19,7 +19,6 @@ public class RocketMqConnector implements QueueConnector {
     private final DefaultLitePullConsumer defaultConsumer;
 
     public RocketMqConnector(QueueManager queueManager) {
-
         this(queueManager, null, null);
     }
 

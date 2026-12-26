@@ -1,5 +1,10 @@
 package io.github.cevin.jqueue.core;
 
+import io.github.cevin.jqueue.core.queue.Queue;
+import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
+import io.github.cevin.jqueue.core.spi.NamedQueueConnector;
+import io.github.cevin.jqueue.core.spi.QueueConnector;
+
 import io.github.cevin.jqueue.core.admin.DefaultQueueAdmin;
 import io.github.cevin.jqueue.core.admin.QueueAdmin;
 import io.github.cevin.jqueue.core.consumer.ConsumerRegistry;
@@ -82,7 +87,6 @@ public class QueueManager implements AutoCloseable {
     private boolean booted;
 
     public QueueManager() {
-
         this(new JacksonJobSerializer());
     }
 
@@ -236,12 +240,10 @@ public class QueueManager implements AutoCloseable {
      * Laravel-style alias for {@link #addConnector(String, QueueConnector)}.
      */
     public QueueManager extend(String driver, QueueConnector connector) {
-
         return addConnector(driver, connector);
     }
 
     public boolean hasConnector(String driver) {
-
         return driver != null && connectors.containsKey(driver.toLowerCase());
     }
 
@@ -271,17 +273,14 @@ public class QueueManager implements AutoCloseable {
     }
 
     public QueueConnectionConfig getConnectionConfig(String name) {
-
         return configs.get(name);
     }
 
     public Set<String> getConnectionNames() {
-
         return Collections.unmodifiableSet(configs.keySet());
     }
 
     public String getDefaultConnection() {
-
         return defaultConnection;
     }
 
@@ -292,7 +291,6 @@ public class QueueManager implements AutoCloseable {
     }
 
     public String getTraceIdKey() {
-
         return traceIdKey;
     }
 
@@ -303,7 +301,6 @@ public class QueueManager implements AutoCloseable {
     }
 
     public Queue connection() {
-
         return connection(defaultConnection);
     }
 
@@ -331,7 +328,6 @@ public class QueueManager implements AutoCloseable {
     }
 
     public JobSerializer getSerializer() {
-
         return serializer;
     }
 
@@ -343,7 +339,6 @@ public class QueueManager implements AutoCloseable {
     }
 
     public ConsumerRegistry getConsumerRegistry() {
-
         return consumerRegistry;
     }
 
@@ -359,7 +354,6 @@ public class QueueManager implements AutoCloseable {
     }
 
     public FailedJobProvider getFailedJobProvider() {
-
         return failedJobProvider;
     }
 
@@ -370,7 +364,6 @@ public class QueueManager implements AutoCloseable {
     }
 
     public JobLockProvider getJobLockProvider() {
-
         return jobLockProvider;
     }
 
@@ -381,7 +374,6 @@ public class QueueManager implements AutoCloseable {
     }
 
     public JobBatchRepository getBatchRepository() {
-
         return batchRepository;
     }
 
@@ -392,7 +384,6 @@ public class QueueManager implements AutoCloseable {
     }
 
     public DispatchTransactionSupport getTransactionSupport() {
-
         return transactionSupport;
     }
 
@@ -403,7 +394,6 @@ public class QueueManager implements AutoCloseable {
     }
 
     public HttpTransport getHttpTransport() {
-
         return httpTransport;
     }
 
@@ -415,7 +405,6 @@ public class QueueManager implements AutoCloseable {
     }
 
     public java.util.function.Consumer<QueueJob> getJobInitializer() {
-
         return jobInitializer;
     }
 
@@ -464,22 +453,18 @@ public class QueueManager implements AutoCloseable {
     }
 
     public QueueAdmin admin() {
-
         return new DefaultQueueAdmin(this);
     }
 
     public JobChain chain() {
-
         return JobChain.create(this);
     }
 
     public JobBatchDispatcher batch() {
-
         return JobBatchDispatcher.create(this);
     }
 
     public WorkerFactory getWorkerFactory() {
-
         return workerFactory;
     }
 
@@ -490,7 +475,6 @@ public class QueueManager implements AutoCloseable {
     }
 
     public WorkerExecutorFactory getWorkerExecutorFactory() {
-
         return workerExecutorFactory;
     }
 
@@ -508,7 +492,6 @@ public class QueueManager implements AutoCloseable {
     }
 
     public List<WorkerListener> getWorkerListeners() {
-
         return Collections.unmodifiableList(workerListeners);
     }
 
@@ -520,7 +503,6 @@ public class QueueManager implements AutoCloseable {
     }
 
     public List<QueueInterceptor> getInterceptors() {
-
         return Collections.unmodifiableList(interceptors);
     }
 
@@ -532,7 +514,6 @@ public class QueueManager implements AutoCloseable {
     }
 
     public List<QueueWorker> getManagedWorkers() {
-
         return Collections.unmodifiableList(managedWorkers);
     }
 
@@ -567,7 +548,6 @@ public class QueueManager implements AutoCloseable {
     }
 
     public QueueDispatcher dispatcher() {
-
         return new QueueDispatcher(this);
     }
 

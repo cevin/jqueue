@@ -14,28 +14,23 @@ public class RedisQueueServiceProvider implements QueueServiceProvider {
     private final RedisClientAdapter defaultAdapter;
 
     public RedisQueueServiceProvider() {
-
         this((RedisClientAdapter) null);
     }
 
     public RedisQueueServiceProvider(JedisPool defaultPool) {
-
         this(defaultPool == null ? null : new JedisClientAdapter(defaultPool, false));
     }
 
     public RedisQueueServiceProvider(RedisClientAdapter defaultAdapter) {
-
         this.defaultAdapter = defaultAdapter;
     }
 
     @Override
     public void register(QueueManager manager) {
-
         manager.addConnector("redis", createConnector(manager));
     }
 
     protected RedisConnector createConnector(QueueManager manager) {
-
         return new RedisConnector(manager, defaultAdapter);
     }
 }

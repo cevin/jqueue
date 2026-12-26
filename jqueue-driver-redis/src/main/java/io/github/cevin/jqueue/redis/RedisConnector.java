@@ -1,8 +1,8 @@
 package io.github.cevin.jqueue.redis;
 
-import io.github.cevin.jqueue.core.Queue;
-import io.github.cevin.jqueue.core.QueueConnectionConfig;
-import io.github.cevin.jqueue.core.QueueConnector;
+import io.github.cevin.jqueue.core.queue.Queue;
+import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
+import io.github.cevin.jqueue.core.spi.QueueConnector;
 import io.github.cevin.jqueue.core.QueueManager;
 import redis.clients.jedis.Jedis;
 import redis.clients.jedis.JedisPool;
@@ -26,12 +26,10 @@ public class RedisConnector implements QueueConnector {
     private final RedisClientAdapter defaultAdapter;
 
     public RedisConnector(QueueManager queueManager) {
-
         this(queueManager, (RedisClientAdapter) null);
     }
 
     public RedisConnector(QueueManager queueManager, JedisPool defaultPool) {
-
         this(queueManager, defaultPool == null ? null : new JedisClientAdapter(defaultPool, false));
     }
 

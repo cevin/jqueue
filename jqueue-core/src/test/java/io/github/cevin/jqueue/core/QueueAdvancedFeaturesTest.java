@@ -1,5 +1,8 @@
 package io.github.cevin.jqueue.core;
 
+import io.github.cevin.jqueue.core.job.JobContext;
+import io.github.cevin.jqueue.core.queue.Queue;
+
 import io.github.cevin.jqueue.core.admin.QueueAdmin;
 import io.github.cevin.jqueue.core.consumer.JobMiddleware;
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;

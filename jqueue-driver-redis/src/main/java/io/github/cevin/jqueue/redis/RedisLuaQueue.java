@@ -1,7 +1,7 @@
 package io.github.cevin.jqueue.redis;
 
-import io.github.cevin.jqueue.core.Job;
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 import redis.clients.jedis.JedisPool;
 
@@ -21,7 +21,6 @@ public class RedisLuaQueue extends AbstractRedisQueue {
                          JobSerializer serializer,
                          RedisClientAdapter client,
                          String keyPrefix) {
-
         super(connectionName, defaultQueue, retryAfter, serializer, client, keyPrefix);
     }
 
@@ -32,13 +31,11 @@ public class RedisLuaQueue extends AbstractRedisQueue {
                          JedisPool jedisPool,
                          boolean ownsPool,
                          String keyPrefix) {
-
         super(connectionName, defaultQueue, retryAfter, serializer, jedisPool, ownsPool, keyPrefix);
     }
 
     @Override
     public RedisMode getMode() {
-
         return RedisMode.LUA;
     }
 

@@ -21,7 +21,6 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
     private final String table;
 
     public JdbcDatabaseJobStore(JdbcConnectionProvider connectionProvider) {
-
         this(connectionProvider, DEFAULT_JOBS_TABLE);
     }
 
@@ -32,12 +31,10 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
     }
 
     public JdbcConnectionProvider getConnectionProvider() {
-
         return connectionProvider;
     }
 
     public String getTable() {
-
         return table;
     }
 

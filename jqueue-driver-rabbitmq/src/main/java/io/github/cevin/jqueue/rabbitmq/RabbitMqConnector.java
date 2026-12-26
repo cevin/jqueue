@@ -2,9 +2,9 @@ package io.github.cevin.jqueue.rabbitmq;
 
 import com.rabbitmq.client.Connection;
 import com.rabbitmq.client.ConnectionFactory;
-import io.github.cevin.jqueue.core.Queue;
-import io.github.cevin.jqueue.core.QueueConnectionConfig;
-import io.github.cevin.jqueue.core.QueueConnector;
+import io.github.cevin.jqueue.core.queue.Queue;
+import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
+import io.github.cevin.jqueue.core.spi.QueueConnector;
 import io.github.cevin.jqueue.core.QueueException;
 import io.github.cevin.jqueue.core.QueueManager;
 
@@ -20,7 +20,6 @@ public class RabbitMqConnector implements QueueConnector {
     private final Connection defaultConnection;
 
     public RabbitMqConnector(QueueManager queueManager) {
-
         this(queueManager, null);
     }
 

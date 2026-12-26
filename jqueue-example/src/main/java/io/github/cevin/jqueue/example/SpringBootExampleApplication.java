@@ -1,6 +1,6 @@
 package io.github.cevin.jqueue.example;
 
-import io.github.cevin.jqueue.core.JobContext;
+import io.github.cevin.jqueue.core.job.JobContext;
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.QueueDispatcher;
 import io.github.cevin.jqueue.spring.QueueListener;
@@ -30,7 +30,6 @@ public class SpringBootExampleApplication {
     }
 
     public static void main(String[] args) {
-
         SpringApplication.run(SpringBootExampleApplication.class, args);
     }
 
@@ -63,7 +62,6 @@ public class SpringBootExampleApplication {
 
     @Bean
     CountDownLatch exampleDoneLatch() {
-
         return new CountDownLatch(2);
     }
 
@@ -75,25 +73,21 @@ public class SpringBootExampleApplication {
         private final CountDownLatch doneLatch;
 
         public InvoiceConsumer(CountDownLatch doneLatch) {
-
             this.doneLatch = doneLatch;
         }
 
         @Override
         public String handlerName() {
-
             return "invoice";
         }
 
         @Override
         public String connection() {
-
             return "db";
         }
 
         @Override
         public String queue() {
-
             return "invoices";
         }
 
@@ -120,7 +114,6 @@ public class SpringBootExampleApplication {
         private final CountDownLatch doneLatch;
 
         public OrderNotificationListener(CountDownLatch doneLatch) {
-
             this.doneLatch = doneLatch;
         }
 

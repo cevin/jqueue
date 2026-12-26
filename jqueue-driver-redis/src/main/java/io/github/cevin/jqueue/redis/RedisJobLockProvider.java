@@ -15,7 +15,6 @@ public class RedisJobLockProvider implements JobLockProvider {
     private final String keyPrefix;
 
     public RedisJobLockProvider(RedisClientAdapter client) {
-
         this(client, "jqueue:lock:");
     }
 
@@ -26,7 +25,6 @@ public class RedisJobLockProvider implements JobLockProvider {
     }
 
     private String fullKey(String key) {
-
         return keyPrefix + key;
     }
 

@@ -1,6 +1,6 @@
 package io.github.cevin.jqueue.core.consumer;
 
-import io.github.cevin.jqueue.core.JobContext;
+import io.github.cevin.jqueue.core.job.JobContext;
 import io.github.cevin.jqueue.core.lock.JobLockProvider;
 
 import java.time.Duration;
@@ -39,14 +39,12 @@ public class WithoutOverlappingMiddleware implements JobMiddleware {
                                                                    Function<JobContext, String> keyExtractor,
                                                                    Duration lockTtl,
                                                                    Duration releaseDelay) {
-
         return new WithoutOverlappingMiddleware(lockProvider, keyExtractor, lockTtl, releaseDelay, false);
     }
 
     public static WithoutOverlappingMiddleware skipOnConflict(JobLockProvider lockProvider,
                                                                 Function<JobContext, String> keyExtractor,
                                                                 Duration lockTtl) {
-
         return new WithoutOverlappingMiddleware(lockProvider, keyExtractor, lockTtl, Duration.ZERO, true);
     }
 

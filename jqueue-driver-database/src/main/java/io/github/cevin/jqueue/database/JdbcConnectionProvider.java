@@ -65,13 +65,11 @@ public interface JdbcConnectionProvider {
         return new JdbcConnectionProvider() {
             @Override
             public Connection getConnection() {
-
                 return connection;
             }
 
             @Override
             public void releaseConnection(Connection conn) {
-
                 // Externally managed connection: caller owns its lifecycle
             }
         };

@@ -1,8 +1,8 @@
 package io.github.cevin.jqueue.database;
 
-import io.github.cevin.jqueue.core.AbstractQueue;
-import io.github.cevin.jqueue.core.Job;
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.queue.AbstractQueue;
+import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 
 import javax.sql.DataSource;
@@ -54,12 +54,10 @@ public class DatabaseQueue extends AbstractQueue {
     }
 
     public DatabaseJobStore getJobStore() {
-
         return jobStore;
     }
 
     public Duration getRetryAfter() {
-
         return retryAfter;
     }
 
@@ -104,7 +102,6 @@ public class DatabaseQueue extends AbstractQueue {
     }
 
     protected void deleteRecord(String recordId) {
-
         jobStore.delete(recordId);
     }
 
@@ -117,7 +114,6 @@ public class DatabaseQueue extends AbstractQueue {
 
     @Override
     public long size(String queue) {
-
         return jobStore.count(resolveQueue(queue));
     }
 }

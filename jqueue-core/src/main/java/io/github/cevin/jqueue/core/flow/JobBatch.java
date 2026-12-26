@@ -26,7 +26,6 @@ public record JobBatch(
 ) {
 
     public int processedJobs() {
-
         return Math.max(0, totalJobs - pendingJobs);
     }
 

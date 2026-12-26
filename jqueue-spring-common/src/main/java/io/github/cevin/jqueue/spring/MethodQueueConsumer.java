@@ -1,6 +1,6 @@
 package io.github.cevin.jqueue.spring;
 
-import io.github.cevin.jqueue.core.JobContext;
+import io.github.cevin.jqueue.core.job.JobContext;
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 
 import java.lang.reflect.InvocationTargetException;
@@ -43,19 +43,16 @@ public class MethodQueueConsumer implements QueueConsumer<Object> {
 
     @Override
     public String handlerName() {
-
         return handlerName;
     }
 
     @Override
     public String queue() {
-
         return queue;
     }
 
     @Override
     public String connection() {
-
         return connection;
     }
 
@@ -68,13 +65,11 @@ public class MethodQueueConsumer implements QueueConsumer<Object> {
 
     @Override
     public int maxTries() {
-
         return maxTries;
     }
 
     @Override
     public Duration backoff() {
-
         return backoff;
     }
 

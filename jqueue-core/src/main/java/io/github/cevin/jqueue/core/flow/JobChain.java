@@ -1,7 +1,7 @@
 package io.github.cevin.jqueue.core.flow;
 
-import io.github.cevin.jqueue.core.Job;
-import io.github.cevin.jqueue.core.Queue;
+import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.queue.Queue;
 import io.github.cevin.jqueue.core.QueueDispatcher;
 import io.github.cevin.jqueue.core.QueueException;
 import io.github.cevin.jqueue.core.QueueManager;
@@ -38,17 +38,14 @@ public final class JobChain {
     private Duration initialDelay = Duration.ZERO;
 
     private JobChain(QueueManager queueManager) {
-
         this.queueManager = Objects.requireNonNull(queueManager, "queueManager must not be null");
     }
 
     public static JobChain create(QueueManager queueManager) {
-
         return new JobChain(queueManager);
     }
 
     public JobChain then(String handler, Object data) {
-
         return then(handler, data, null, null);
     }
 

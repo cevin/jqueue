@@ -1,8 +1,8 @@
 package io.github.cevin.jqueue.rocketmq;
 
-import io.github.cevin.jqueue.core.AbstractQueue;
-import io.github.cevin.jqueue.core.Job;
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.queue.AbstractQueue;
+import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 import io.github.cevin.jqueue.core.QueueException;
 import org.apache.rocketmq.client.consumer.DefaultLitePullConsumer;
@@ -57,7 +57,6 @@ public class RocketMqQueue extends AbstractQueue {
                          boolean ownsClient,
                          String tag,
                          long pollTimeoutMillis) {
-
         this(connectionName, defaultQueue, serializer, producer, consumer, ownsClient, tag, pollTimeoutMillis, 10);
     }
 
@@ -81,35 +80,29 @@ public class RocketMqQueue extends AbstractQueue {
     }
 
     public int getPullBatchSize() {
-
         return pullBatchSize;
     }
 
     public long getPollTimeoutMillis() {
-
         return pollTimeoutMillis;
     }
 
     public String getTag() {
-
         return tag;
     }
 
     @Override
     protected String doPush(String queue, JobPayload payload) {
-
         return send(queue, serializePayload(payload), 1, Duration.ZERO);
     }
 
     @Override
     public String pushRaw(String queue, String rawPayload) {
-
         return send(resolveQueue(queue), rawPayload, 1, Duration.ZERO);
     }
 
     @Override
     protected String doLater(String queue, Duration delay, JobPayload payload) {
-
         return send(queue, serializePayload(payload), 1, delay);
     }
 
@@ -209,12 +202,10 @@ public class RocketMqQueue extends AbstractQueue {
     }
 
     protected void ackMessage(String queue, MessageExt message) {
-
         // DefaultLitePullConsumer commits offsets automatically or via commitSync()
     }
 
     protected void releaseMessage(String queue, String rawBody, int currentAttempts, Duration delay) {
-
         send(queue, rawBody, currentAttempts + 1, delay);
     }
 

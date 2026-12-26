@@ -1,7 +1,7 @@
 package io.github.cevin.jqueue.redis;
 
-import io.github.cevin.jqueue.core.Job;
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 import redis.clients.jedis.JedisPool;
 
@@ -65,28 +65,23 @@ public class RedisStreamQueue extends AbstractRedisQueue {
 
     @Override
     public RedisMode getMode() {
-
         return RedisMode.STREAM;
     }
 
     public String getConsumerGroup() {
-
         return consumerGroup;
     }
 
     public String getConsumerName() {
-
         return consumerName;
     }
 
     protected String streamKey(String queue) {
-
         return queueKey(queue) + ":stream";
     }
 
     @Override
     protected String doPush(String queue, JobPayload payload) {
-
         return pushRaw(queue, serializePayload(payload));
     }
 

@@ -1,7 +1,7 @@
 package io.github.cevin.jqueue.core.event;
 
-import io.github.cevin.jqueue.core.Job;
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.job.JobPayload;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -32,7 +32,6 @@ public record QueueEvent(
 ) {
 
     public String traceId() {
-
         return metadata == null ? null : metadata.get(JobPayload.META_TRACE_ID);
     }
 

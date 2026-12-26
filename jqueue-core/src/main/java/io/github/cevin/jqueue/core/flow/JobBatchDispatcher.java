@@ -1,7 +1,7 @@
 package io.github.cevin.jqueue.core.flow;
 
-import io.github.cevin.jqueue.core.Job;
-import io.github.cevin.jqueue.core.Queue;
+import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.queue.Queue;
 import io.github.cevin.jqueue.core.QueueManager;
 
 import java.util.ArrayList;
@@ -31,12 +31,10 @@ public final class JobBatchDispatcher {
     private String finallyHandler;
 
     private JobBatchDispatcher(QueueManager queueManager) {
-
         this.queueManager = Objects.requireNonNull(queueManager, "queueManager must not be null");
     }
 
     public static JobBatchDispatcher create(QueueManager queueManager) {
-
         return new JobBatchDispatcher(queueManager);
     }
 
@@ -47,7 +45,6 @@ public final class JobBatchDispatcher {
     }
 
     public JobBatchDispatcher add(String handler, Object data) {
-
         return add(handler, data, null, null);
     }
 

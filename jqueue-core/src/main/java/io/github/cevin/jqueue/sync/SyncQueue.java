@@ -1,9 +1,11 @@
 package io.github.cevin.jqueue.sync;
 
-import io.github.cevin.jqueue.core.AbstractQueue;
-import io.github.cevin.jqueue.core.Job;
-import io.github.cevin.jqueue.core.JobContext;
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.queue.Queue;
+
+import io.github.cevin.jqueue.core.queue.AbstractQueue;
+import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.job.JobContext;
+import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.QueueException;
 import io.github.cevin.jqueue.core.QueueManager;
@@ -45,20 +47,17 @@ public class SyncQueue extends AbstractQueue {
 
     @Override
     protected String doLater(String queue, Duration delay, JobPayload payload) {
-
         // Sync queue runs immediately without blocking the caller
         return doPush(queue, payload);
     }
 
     @Override
     protected Job doPop(String queue) {
-
         return null;
     }
 
     @Override
     public long size(String queue) {
-
         return 0L;
     }
 

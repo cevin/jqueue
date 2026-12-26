@@ -1,7 +1,7 @@
 package io.github.cevin.jqueue.rabbitmq;
 
-import io.github.cevin.jqueue.core.AbstractJob;
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.job.AbstractJob;
+import io.github.cevin.jqueue.core.job.JobPayload;
 
 import java.time.Duration;
 
@@ -29,25 +29,21 @@ public class RabbitMqJob extends AbstractJob {
     }
 
     public long getDeliveryTag() {
-
         return deliveryTag;
     }
 
     @Override
     public int attempts() {
-
         return attempts;
     }
 
     @Override
     protected void doDelete() {
-
         rabbitQueue.ack(deliveryTag);
     }
 
     @Override
     protected void doRelease(Duration delay) {
-
         rabbitQueue.releaseMessage(getQueue(), deliveryTag, getRawBody(), attempts, delay);
     }
 }

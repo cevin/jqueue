@@ -12,7 +12,6 @@ public interface QueueInterceptor {
      * Return {@code false} to cancel/suppress dispatching this job.
      */
     default boolean onDispatching(QueueEvent event) {
-
         return true;
     }
 
@@ -88,7 +87,6 @@ public interface QueueInterceptor {
      * sampling, deduplication, or routing to an external alerting system).
      */
     default boolean onLog(QueueLogEvent event) {
-
         return true;
     }
 }

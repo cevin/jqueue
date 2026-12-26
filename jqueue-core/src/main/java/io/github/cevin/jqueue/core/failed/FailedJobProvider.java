@@ -1,6 +1,6 @@
 package io.github.cevin.jqueue.core.failed;
 
-import io.github.cevin.jqueue.core.Queue;
+import io.github.cevin.jqueue.core.queue.Queue;
 
 import java.util.List;
 import java.util.Optional;

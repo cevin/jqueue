@@ -1,4 +1,6 @@
-package io.github.cevin.jqueue.core;
+package io.github.cevin.jqueue.core.job;
+
+import io.github.cevin.jqueue.core.queue.Queue;
 
 import java.time.Instant;
 import java.util.Collections;
@@ -39,122 +41,98 @@ public class JobPayload {
     }
 
     public static Builder builder() {
-
         return new Builder();
     }
 
     public String getId() {
-
         return id;
     }
 
     public void setId(String id) {
-
         this.id = id;
     }
 
     public String getHandler() {
-
         return handler;
     }
 
     public void setHandler(String handler) {
-
         this.handler = handler;
     }
 
     public String getData() {
-
         return data;
     }
 
     public void setData(String data) {
-
         this.data = data;
     }
 
     public String getDataType() {
-
         return dataType;
     }
 
     public void setDataType(String dataType) {
-
         this.dataType = dataType;
     }
 
     public String getQueue() {
-
         return queue;
     }
 
     public void setQueue(String queue) {
-
         this.queue = queue;
     }
 
     public int getMaxTries() {
-
         return maxTries;
     }
 
     public void setMaxTries(int maxTries) {
-
         this.maxTries = maxTries;
     }
 
     public long getBackoffSeconds() {
-
         return backoffSeconds;
     }
 
     public void setBackoffSeconds(long backoffSeconds) {
-
         this.backoffSeconds = backoffSeconds;
     }
 
     public long getTimeoutSeconds() {
-
         return timeoutSeconds;
     }
 
     public void setTimeoutSeconds(long timeoutSeconds) {
-
         this.timeoutSeconds = timeoutSeconds;
     }
 
     public Instant getPushedAt() {
-
         return pushedAt;
     }
 
     public void setPushedAt(Instant pushedAt) {
-
         this.pushedAt = pushedAt;
     }
 
     public Instant getAvailableAt() {
-
         return availableAt;
     }
 
     public void setAvailableAt(Instant availableAt) {
-
         this.availableAt = availableAt;
     }
 
     public String getTraceId() {
-
         return getMetadata().get(META_TRACE_ID);
     }
 
     public Map<String, String> getMetadata() {
-
         return metadata == null ? Collections.emptyMap() : metadata;
     }
 
     public void setMetadata(Map<String, String> metadata) {
-
         this.metadata = metadata == null ? new LinkedHashMap<>() : new LinkedHashMap<>(metadata);
     }
 

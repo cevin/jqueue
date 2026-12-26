@@ -1,8 +1,10 @@
 package io.github.cevin.jqueue.memory;
 
-import io.github.cevin.jqueue.core.AbstractQueue;
-import io.github.cevin.jqueue.core.Job;
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.queue.Queue;
+
+import io.github.cevin.jqueue.core.queue.AbstractQueue;
+import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 
 import java.time.Duration;
@@ -36,12 +38,10 @@ public class MemoryQueue extends AbstractQueue {
     }
 
     public Duration getRetryAfter() {
-
         return retryAfter;
     }
 
     private QueueBucket bucket(String queue) {
-
         return buckets.computeIfAbsent(resolveQueue(queue), k -> new QueueBucket());
     }
 
@@ -166,7 +166,6 @@ public class MemoryQueue extends AbstractQueue {
     }
 
     public void clearAll() {
-
         buckets.clear();
     }
 

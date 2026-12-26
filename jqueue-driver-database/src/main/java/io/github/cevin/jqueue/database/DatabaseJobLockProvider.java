@@ -23,12 +23,10 @@ public class DatabaseJobLockProvider implements JobLockProvider {
     private final String table;
 
     public DatabaseJobLockProvider(DataSource dataSource) {
-
         this(JdbcConnectionProvider.fromDataSource(dataSource), DEFAULT_LOCKS_TABLE);
     }
 
     public DatabaseJobLockProvider(JdbcConnectionProvider connectionProvider) {
-
         this(connectionProvider, DEFAULT_LOCKS_TABLE);
     }
 

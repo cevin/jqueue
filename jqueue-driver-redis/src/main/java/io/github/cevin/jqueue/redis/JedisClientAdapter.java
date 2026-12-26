@@ -41,7 +41,6 @@ public class JedisClientAdapter implements RedisClientAdapter {
     }
 
     public JedisPool getPool() {
-
         return pool;
     }
 
@@ -58,19 +57,16 @@ public class JedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public long rpush(String key, String value) {
-
         return execute(j -> j.rpush(key, value));
     }
 
     @Override
     public long zadd(String key, double score, String member) {
-
         return execute(j -> j.zadd(key, score, member));
     }
 
     @Override
     public long zcard(String key) {
-
         return execute(j -> j.zcard(key));
     }
 
@@ -105,7 +101,6 @@ public class JedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public long hincrBy(String key, String field, long delta) {
-
         return execute(j -> j.hincrBy(key, field, delta));
     }
 
@@ -172,19 +167,16 @@ public class JedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public long xack(String key, String group, String id) {
-
         return execute(j -> j.xack(key, group, new StreamEntryID(id)));
     }
 
     @Override
     public long xdel(String key, String id) {
-
         return execute(j -> j.xdel(key, new StreamEntryID(id)));
     }
 
     @Override
     public long xlen(String key) {
-
         return execute(j -> j.xlen(key));
     }
 
@@ -199,13 +191,11 @@ public class JedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public boolean exists(String key) {
-
         return execute(j -> j.exists(key));
     }
 
     @Override
     public long deleteKey(String key) {
-
         return execute(j -> j.del(key));
     }
 

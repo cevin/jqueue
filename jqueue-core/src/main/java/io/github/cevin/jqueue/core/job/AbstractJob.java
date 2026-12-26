@@ -1,4 +1,6 @@
-package io.github.cevin.jqueue.core;
+package io.github.cevin.jqueue.core.job;
+
+import io.github.cevin.jqueue.core.queue.Queue;
 
 import java.time.Duration;
 import java.util.Objects;
@@ -32,49 +34,41 @@ public abstract class AbstractJob implements Job {
 
     @Override
     public String getJobId() {
-
         return jobId;
     }
 
     @Override
     public String getQueue() {
-
         return queue;
     }
 
     @Override
     public String getConnectionName() {
-
         return connectionName;
     }
 
     @Override
     public String getRawBody() {
-
         return rawBody;
     }
 
     @Override
     public JobPayload getPayload() {
-
         return payload;
     }
 
     @Override
     public int maxTries() {
-
         return payload.getMaxTries();
     }
 
     @Override
     public long backoffSeconds() {
-
         return payload.getBackoffSeconds();
     }
 
     @Override
     public long timeoutSeconds() {
-
         return payload.getTimeoutSeconds();
     }
 
@@ -110,19 +104,16 @@ public abstract class AbstractJob implements Job {
 
     @Override
     public boolean isDeleted() {
-
         return deleted;
     }
 
     @Override
     public boolean isReleased() {
-
         return released;
     }
 
     @Override
     public boolean hasFailed() {
-
         return failed;
     }
 
@@ -131,7 +122,6 @@ public abstract class AbstractJob implements Job {
     protected abstract void doRelease(Duration delay);
 
     protected void doFail(Throwable exception) {
-
         // Hook for driver-specific failure handling before deletion
     }
 }

@@ -1,8 +1,8 @@
 package io.github.cevin.jqueue.database;
 
-import io.github.cevin.jqueue.core.Queue;
-import io.github.cevin.jqueue.core.QueueConnectionConfig;
-import io.github.cevin.jqueue.core.QueueConnector;
+import io.github.cevin.jqueue.core.queue.Queue;
+import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
+import io.github.cevin.jqueue.core.spi.QueueConnector;
 import io.github.cevin.jqueue.core.QueueException;
 import io.github.cevin.jqueue.core.QueueManager;
 
@@ -20,22 +20,18 @@ public class DatabaseConnector implements QueueConnector {
     private final DatabaseJobStore defaultJobStore;
 
     public DatabaseConnector(QueueManager queueManager) {
-
         this(queueManager, (JdbcConnectionProvider) null, null);
     }
 
     public DatabaseConnector(QueueManager queueManager, DataSource defaultDataSource) {
-
         this(queueManager, defaultDataSource == null ? null : JdbcConnectionProvider.fromDataSource(defaultDataSource), null);
     }
 
     public DatabaseConnector(QueueManager queueManager, Connection defaultConnection) {
-
         this(queueManager, defaultConnection == null ? null : JdbcConnectionProvider.fromConnection(defaultConnection), null);
     }
 
     public DatabaseConnector(QueueManager queueManager, JdbcConnectionProvider defaultConnectionProvider) {
-
         this(queueManager, defaultConnectionProvider, null);
     }
 

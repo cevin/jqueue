@@ -1,7 +1,7 @@
 package io.github.cevin.jqueue.example;
 
-import io.github.cevin.jqueue.core.JobContext;
-import io.github.cevin.jqueue.core.QueueConnectionConfig;
+import io.github.cevin.jqueue.core.job.JobContext;
+import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.QueueManager;
 import io.github.cevin.jqueue.core.QueueServiceProvider;
@@ -40,7 +40,7 @@ public class PureJavaExample {
                     m.addWorkerListener(new WorkerListener() {
 
                         @Override
-                        public void afterProcess(io.github.cevin.jqueue.core.Job job) {
+                        public void afterProcess(io.github.cevin.jqueue.core.job.Job job) {
 
                             System.out.println("[Hook] Processed job=" + job.getJobId()
                                     + " queue=" + job.getQueue()
@@ -80,13 +80,11 @@ public class PureJavaExample {
             QueueConsumer<EmailTask> emailConsumer = new QueueConsumer<>() {
                 @Override
                 public String queue() {
-
                     return "emails";
                 }
 
                 @Override
                 public String connection() {
-
                     return "h2db";
                 }
 

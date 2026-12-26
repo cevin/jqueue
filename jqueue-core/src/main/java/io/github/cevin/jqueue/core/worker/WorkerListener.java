@@ -1,6 +1,6 @@
 package io.github.cevin.jqueue.core.worker;
 
-import io.github.cevin.jqueue.core.Job;
+import io.github.cevin.jqueue.core.job.Job;
 
 /**
  * Lifecycle listener mirroring Laravel's Queue::before / after / failing / exceptionOccurred hooks.

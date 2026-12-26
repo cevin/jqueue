@@ -1,7 +1,7 @@
 package io.github.cevin.jqueue.core.consumer;
 
-import io.github.cevin.jqueue.core.JobContext;
-import io.github.cevin.jqueue.core.Queue;
+import io.github.cevin.jqueue.core.job.JobContext;
+import io.github.cevin.jqueue.core.queue.Queue;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -22,7 +22,6 @@ public interface QueueConsumer<T> {
      * Logical handler name used for routing jobs. Defaults to the class name.
      */
     default String handlerName() {
-
         return getClass().getName();
     }
 
@@ -30,7 +29,6 @@ public interface QueueConsumer<T> {
      * Default queue name associated with this consumer.
      */
     default String queue() {
-
         return "default";
     }
 
@@ -38,7 +36,6 @@ public interface QueueConsumer<T> {
      * Default connection name associated with this consumer. Null means use manager default.
      */
     default String connection() {
-
         return null;
     }
 
@@ -55,7 +52,6 @@ public interface QueueConsumer<T> {
      * Max delivery attempts before moving to the failed job provider.
      */
     default int maxTries() {
-
         return 3;
     }
 
@@ -63,7 +59,6 @@ public interface QueueConsumer<T> {
      * Base backoff delay between retries.
      */
     default Duration backoff() {
-
         return Duration.ZERO;
     }
 
@@ -72,7 +67,6 @@ public interface QueueConsumer<T> {
      * If empty, falls back to {@link #backoff()}.
      */
     default List<Duration> backoffSchedule() {
-
         return List.of();
     }
 
@@ -96,7 +90,6 @@ public interface QueueConsumer<T> {
      * Optional deadline after which the job should no longer be retried (mirrors Laravel {@code retryUntil()}).
      */
     default Instant retryUntil(JobContext context) {
-
         return null;
     }
 
@@ -105,7 +98,6 @@ public interface QueueConsumer<T> {
      * Return {@code false} to fail fast immediately without consuming remaining retries.
      */
     default boolean shouldRetry(Throwable exception, int attempt) {
-
         return true;
     }
 
@@ -113,7 +105,6 @@ public interface QueueConsumer<T> {
      * Execution timeout hint in seconds.
      */
     default long timeoutSeconds() {
-
         return 60L;
     }
 
@@ -121,7 +112,6 @@ public interface QueueConsumer<T> {
      * Per-consumer middleware pipeline (runs after global registry middleware).
      */
     default List<JobMiddleware> middleware() {
-
         return List.of();
     }
 
@@ -130,7 +120,6 @@ public interface QueueConsumer<T> {
      * Calling {@code context.delete()} or {@code context.release()} skips {@link #handle}.
      */
     default void onBefore(T payload, JobContext context) throws Exception {
-
         // Extension point
     }
 
@@ -138,7 +127,6 @@ public interface QueueConsumer<T> {
      * Called after {@link #handle(Object, JobContext)} completes normally (and wasn't deleted/released as failed).
      */
     default void onSuccess(T payload, JobContext context) {
-
         // Extension point
     }
 
@@ -148,7 +136,6 @@ public interface QueueConsumer<T> {
      * or {@code context.release(delay)} (custom retry delay) to override default worker retry behavior.
      */
     default void onException(T payload, JobContext context, Throwable exception) {
-
         // Extension point
     }
 
@@ -156,7 +143,6 @@ public interface QueueConsumer<T> {
      * Called when all retry attempts are exhausted (or fast-failed) and the job permanently fails.
      */
     default void onFailed(T payload, JobContext context, Throwable exception) {
-
         // Extension point
     }
 }

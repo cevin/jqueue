@@ -1,6 +1,6 @@
 [
   {
-    "name": "io.github.cevin.jqueue.core.JobPayload",
+    "name": "io.github.cevin.jqueue.core.job.JobPayload",
     "allDeclaredFields": true,
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true

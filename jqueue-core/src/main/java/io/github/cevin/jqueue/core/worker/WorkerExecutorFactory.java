@@ -30,7 +30,6 @@ public interface WorkerExecutorFactory {
      * {@code false} when reusing a shared application-wide executor pool.
      */
     default boolean isShutdownManaged() {
-
         return true;
     }
 

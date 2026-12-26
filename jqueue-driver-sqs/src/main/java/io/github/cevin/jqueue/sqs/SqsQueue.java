@@ -1,8 +1,8 @@
 package io.github.cevin.jqueue.sqs;
 
-import io.github.cevin.jqueue.core.AbstractQueue;
-import io.github.cevin.jqueue.core.Job;
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.queue.AbstractQueue;
+import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 import software.amazon.awssdk.services.sqs.SqsClient;
 
@@ -55,7 +55,6 @@ public class SqsQueue extends AbstractQueue {
     }
 
     public SqsOperations getSqsOperations() {
-
         return sqsOperations;
     }
 
@@ -80,13 +79,11 @@ public class SqsQueue extends AbstractQueue {
 
     @Override
     protected String doPush(String queue, JobPayload payload) {
-
         return pushRaw(queue, serializePayload(payload));
     }
 
     @Override
     public String pushRaw(String queue, String rawPayload) {
-
         return sqsOperations.sendMessage(resolveQueueUrl(queue), rawPayload, 0);
     }
 
@@ -113,24 +110,20 @@ public class SqsQueue extends AbstractQueue {
     }
 
     protected void deleteMessage(String queueUrl, String receiptHandle) {
-
         sqsOperations.deleteMessage(queueUrl, receiptHandle);
     }
 
     protected void releaseMessage(String queueUrl, String receiptHandle, Duration delay) {
-
         sqsOperations.changeMessageVisibility(queueUrl, receiptHandle, delay);
     }
 
     @Override
     public long size(String queue) {
-
         return sqsOperations.getQueueSize(resolveQueueUrl(queue));
     }
 
     @Override
     public void close() {
-
         sqsOperations.close();
     }
 }

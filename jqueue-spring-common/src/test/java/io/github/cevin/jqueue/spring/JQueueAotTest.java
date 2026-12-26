@@ -2,8 +2,8 @@ package io.github.cevin.jqueue.spring;
 
 import io.github.cevin.jqueue.core.flow.JobBatch;
 import io.github.cevin.jqueue.core.flow.JobChain;
-import io.github.cevin.jqueue.core.JobContext;
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.job.JobContext;
+import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.consumer.QueueJob;
 import org.junit.jupiter.api.Test;

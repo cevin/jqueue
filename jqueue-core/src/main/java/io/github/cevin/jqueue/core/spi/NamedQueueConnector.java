@@ -1,4 +1,4 @@
-package io.github.cevin.jqueue.core;
+package io.github.cevin.jqueue.core.spi;
 
 /**
  * Optional extension of {@link QueueConnector} that declares its own driver name,

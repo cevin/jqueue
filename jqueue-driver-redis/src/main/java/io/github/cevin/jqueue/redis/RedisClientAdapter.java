@@ -47,7 +47,6 @@ public interface RedisClientAdapter extends AutoCloseable {
      * Atomically sets {@code key} to {@code value} with TTL in milliseconds if the key does not exist.
      */
     default boolean setIfAbsent(String key, String value, long ttlMillis) {
-
         throw new UnsupportedOperationException("setIfAbsent is not implemented by " + getClass().getName());
     }
 
@@ -55,7 +54,6 @@ public interface RedisClientAdapter extends AutoCloseable {
      * Returns {@code true} if {@code key} currently exists.
      */
     default boolean exists(String key) {
-
         throw new UnsupportedOperationException("exists is not implemented by " + getClass().getName());
     }
 
@@ -63,7 +61,6 @@ public interface RedisClientAdapter extends AutoCloseable {
      * Deletes {@code key}.
      */
     default long deleteKey(String key) {
-
         throw new UnsupportedOperationException("deleteKey is not implemented by " + getClass().getName());
     }
 
@@ -80,7 +77,6 @@ public interface RedisClientAdapter extends AutoCloseable {
 
     @Override
     default void close() {
-
         // Default no-op for externally managed connections
     }
 }

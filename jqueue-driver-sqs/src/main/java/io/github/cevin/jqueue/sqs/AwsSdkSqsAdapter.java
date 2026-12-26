@@ -33,13 +33,11 @@ public class AwsSdkSqsAdapter implements SqsOperations {
     }
 
     public SqsClient getSqsClient() {
-
         return sqsClient;
     }
 
     @Override
     public String getQueueUrl(String queueName) {
-
         return sqsClient.getQueueUrl(GetQueueUrlRequest.builder().queueName(queueName).build()).queueUrl();
     }
 

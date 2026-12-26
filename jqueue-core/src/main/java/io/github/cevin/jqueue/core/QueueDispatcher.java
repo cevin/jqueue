@@ -1,5 +1,9 @@
 package io.github.cevin.jqueue.core;
 
+import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.job.JobPayload;
+import io.github.cevin.jqueue.core.queue.Queue;
+
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.consumer.QueueJob;
 import io.github.cevin.jqueue.core.event.QueueEvent;
@@ -28,12 +32,10 @@ public class QueueDispatcher {
     private final QueueManager queueManager;
 
     public QueueDispatcher(QueueManager queueManager) {
-
         this.queueManager = Objects.requireNonNull(queueManager, "queueManager must not be null");
     }
 
     public String dispatchNow(String handlerName, Object data) {
-
         return dispatch(handlerName, data).send();
     }
 
@@ -47,7 +49,6 @@ public class QueueDispatcher {
      * {@code dispatcher.dispatch(new SendEmailJob("a@b.com"))}.
      */
     public String dispatch(QueueJob job) {
-
         return dispatchJob(job).send();
     }
 
@@ -81,7 +82,6 @@ public class QueueDispatcher {
     }
 
     public PendingDispatch dispatch(String handlerName, Object data) {
-
         return new PendingDispatch(queueManager, handlerName, data);
     }
 

@@ -7,9 +7,9 @@ import io.github.cevin.jqueue.core.event.QueueInterceptor;
 import io.github.cevin.jqueue.core.event.QueueLogEvent;
 import io.github.cevin.jqueue.core.flow.JobBatchDispatcher;
 import io.github.cevin.jqueue.core.flow.JobChain;
-import io.github.cevin.jqueue.core.Job;
-import io.github.cevin.jqueue.core.JobContext;
-import io.github.cevin.jqueue.core.Queue;
+import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.job.JobContext;
+import io.github.cevin.jqueue.core.queue.Queue;
 import io.github.cevin.jqueue.core.QueueException;
 import io.github.cevin.jqueue.core.QueueManager;
 
@@ -72,57 +72,46 @@ public class QueueWorker implements AutoCloseable {
     }
 
     public QueueManager getQueueManager() {
-
         return queueManager;
     }
 
     public String getConnectionName() {
-
         return connectionName;
     }
 
     public String getQueueName() {
-
         return queueName;
     }
 
     public WorkerOptions getOptions() {
-
         return options;
     }
 
     public boolean isRunning() {
-
         return running.get();
     }
 
     public boolean isPaused() {
-
         return paused.get();
     }
 
     public void pause() {
-
         paused.set(true);
     }
 
     public void resume() {
-
         paused.set(false);
     }
 
     public int getActiveJobs() {
-
         return activeJobs.get();
     }
 
     public int getProcessedJobs() {
-
         return processedJobs.get();
     }
 
     public int getFailedJobs() {
-
         return failedJobs.get();
     }
 
@@ -276,12 +265,10 @@ public class QueueWorker implements AutoCloseable {
     }
 
     protected String resolveQueueName(Queue queue) {
-
         return (queueName == null || queueName.isBlank()) ? queue.getDefaultQueue() : queueName;
     }
 
     protected Job popNextJob(Queue queue, String targetQueue) {
-
         return queue.pop(targetQueue);
     }
 
@@ -370,12 +357,10 @@ public class QueueWorker implements AutoCloseable {
     }
 
     protected JobContext createJobContext(Job job) {
-
         return new JobContext(job, queueManager);
     }
 
     protected Optional<QueueConsumer<?>> resolveConsumer(Job job) {
-
         return queueManager.getConsumerRegistry().resolve(job.getPayload());
     }
 
@@ -389,7 +374,6 @@ public class QueueWorker implements AutoCloseable {
     }
 
     protected void handleJobException(Job job, QueueConsumer<?> consumer, JobContext context, Throwable ex) {
-
         handleJobException(job, consumer, context, ex, Duration.ZERO);
     }
 
@@ -471,7 +455,6 @@ public class QueueWorker implements AutoCloseable {
     }
 
     protected Duration calculateRetryDelay(Job job, QueueConsumer<?> consumer) {
-
         return calculateRetryDelay(job, consumer, null);
     }
 
@@ -791,7 +774,6 @@ public class QueueWorker implements AutoCloseable {
 
     @Override
     public void close() {
-
         stop();
     }
 }

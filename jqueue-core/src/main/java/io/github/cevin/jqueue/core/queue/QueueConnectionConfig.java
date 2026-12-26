@@ -1,4 +1,4 @@
-package io.github.cevin.jqueue.core;
+package io.github.cevin.jqueue.core.queue;
 
 import java.time.Duration;
 import java.util.Collections;
@@ -31,37 +31,30 @@ public class QueueConnectionConfig {
     }
 
     public static Builder builder(String name, String driver) {
-
         return new Builder(name, driver);
     }
 
     public String getName() {
-
         return name;
     }
 
     public String getDriver() {
-
         return driver;
     }
 
     public String getDefaultQueue() {
-
         return defaultQueue;
     }
 
     public Duration getRetryAfter() {
-
         return retryAfter;
     }
 
     public Map<String, Object> getOptions() {
-
         return Collections.unmodifiableMap(options);
     }
 
     public Object getOption(String key) {
-
         return options.get(key);
     }
 
@@ -194,7 +187,6 @@ public class QueueConnectionConfig {
         }
 
         public QueueConnectionConfig build() {
-
             return new QueueConnectionConfig(name, driver, defaultQueue, retryAfter, options);
         }
     }

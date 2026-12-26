@@ -1,9 +1,9 @@
 package io.github.cevin.jqueue.redis;
 
-import io.github.cevin.jqueue.core.Job;
-import io.github.cevin.jqueue.core.JobPayload;
-import io.github.cevin.jqueue.core.Queue;
-import io.github.cevin.jqueue.core.QueueConnectionConfig;
+import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.job.JobPayload;
+import io.github.cevin.jqueue.core.queue.Queue;
+import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
 import io.github.cevin.jqueue.core.QueueManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

@@ -1,8 +1,8 @@
 package io.github.cevin.jqueue.cloudflare;
 
-import io.github.cevin.jqueue.core.AbstractQueue;
-import io.github.cevin.jqueue.core.Job;
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.queue.AbstractQueue;
+import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 
 import java.time.Duration;
@@ -39,7 +39,6 @@ public class CloudflareQueue extends AbstractQueue {
     }
 
     public CloudflareQueueClient getClient() {
-
         return client;
     }
 
@@ -105,25 +104,21 @@ public class CloudflareQueue extends AbstractQueue {
     }
 
     protected void ackMessage(String queueId, String leaseId) {
-
         client.ack(queueId, leaseId);
     }
 
     protected void retryMessage(String queueId, String leaseId, Duration delay) {
-
         client.retry(queueId, leaseId, delay);
     }
 
     @Override
     public long size(String queue) {
-
         // Cloudflare Queues REST API does not expose an approximate queue depth counter
         return -1L;
     }
 
     @Override
     public void close() {
-
         client.close();
     }
 }

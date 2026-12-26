@@ -1,5 +1,12 @@
 package io.github.cevin.jqueue.core;
 
+import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.job.JobContext;
+import io.github.cevin.jqueue.core.job.JobPayload;
+import io.github.cevin.jqueue.core.queue.Queue;
+import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
+import io.github.cevin.jqueue.core.spi.NamedQueueConnector;
+
 import io.github.cevin.jqueue.core.consumer.JobMiddleware;
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.consumer.QueueJob;

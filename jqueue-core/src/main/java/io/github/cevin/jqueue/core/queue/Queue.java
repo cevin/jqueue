@@ -1,4 +1,7 @@
-package io.github.cevin.jqueue.core;
+package io.github.cevin.jqueue.core.queue;
+
+import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.job.JobPayload;
 
 import java.time.Duration;
 import java.util.List;
@@ -16,7 +19,6 @@ public interface Queue extends AutoCloseable {
     String push(String queue, JobPayload payload);
 
     default String push(JobPayload payload) {
-
         return push(payload.getQueue() != null ? payload.getQueue() : getDefaultQueue(), payload);
     }
 
@@ -25,7 +27,6 @@ public interface Queue extends AutoCloseable {
     String later(String queue, Duration delay, JobPayload payload);
 
     default String later(Duration delay, JobPayload payload) {
-
         return later(payload.getQueue() != null ? payload.getQueue() : getDefaultQueue(), delay, payload);
     }
 
@@ -43,14 +44,12 @@ public interface Queue extends AutoCloseable {
     Job pop(String queue);
 
     default Job pop() {
-
         return pop(getDefaultQueue());
     }
 
     long size(String queue);
 
     default long size() {
-
         return size(getDefaultQueue());
     }
 
@@ -71,7 +70,6 @@ public interface Queue extends AutoCloseable {
 
     @Override
     default void close() {
-
         // Default no-op
     }
 }

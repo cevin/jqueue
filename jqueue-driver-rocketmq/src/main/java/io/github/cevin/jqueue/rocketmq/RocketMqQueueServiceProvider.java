@@ -14,7 +14,6 @@ public class RocketMqQueueServiceProvider implements QueueServiceProvider {
     private final DefaultLitePullConsumer defaultConsumer;
 
     public RocketMqQueueServiceProvider() {
-
         this(null, null);
     }
 
@@ -27,12 +26,10 @@ public class RocketMqQueueServiceProvider implements QueueServiceProvider {
 
     @Override
     public void register(QueueManager manager) {
-
         manager.addConnector("rocketmq", createConnector(manager));
     }
 
     protected RocketMqConnector createConnector(QueueManager manager) {
-
         return new RocketMqConnector(manager, defaultProducer, defaultConsumer);
     }
 }

@@ -1,8 +1,8 @@
 package io.github.cevin.jqueue.sqs;
 
-import io.github.cevin.jqueue.core.Queue;
-import io.github.cevin.jqueue.core.QueueConnectionConfig;
-import io.github.cevin.jqueue.core.QueueConnector;
+import io.github.cevin.jqueue.core.queue.Queue;
+import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
+import io.github.cevin.jqueue.core.spi.QueueConnector;
 import io.github.cevin.jqueue.core.QueueException;
 import io.github.cevin.jqueue.core.QueueManager;
 import software.amazon.awssdk.services.sqs.SqsClient;
@@ -26,7 +26,6 @@ public class SqsConnector implements QueueConnector {
     private final SqsOperations defaultOperations;
 
     public SqsConnector(QueueManager queueManager) {
-
         this(queueManager, (SqsOperations) null);
     }
 
@@ -37,7 +36,6 @@ public class SqsConnector implements QueueConnector {
     }
 
     public SqsConnector(QueueManager queueManager, SqsClient defaultClient) {
-
         this(queueManager, defaultClient == null ? null : new AwsSdkSqsAdapter(defaultClient, false));
     }
 

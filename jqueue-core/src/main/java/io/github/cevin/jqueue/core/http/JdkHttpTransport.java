@@ -15,7 +15,6 @@ public class JdkHttpTransport implements HttpTransport {
     private final HttpClient client;
 
     public JdkHttpTransport() {
-
         this(Duration.ofSeconds(30));
     }
 
@@ -29,7 +28,6 @@ public class JdkHttpTransport implements HttpTransport {
     }
 
     public JdkHttpTransport(HttpClient client) {
-
         this.client = client;
     }
 

@@ -1,9 +1,9 @@
 package io.github.cevin.jqueue.core.consumer;
 
-import io.github.cevin.jqueue.core.Job;
-import io.github.cevin.jqueue.core.JobContext;
-import io.github.cevin.jqueue.core.JobPayload;
-import io.github.cevin.jqueue.core.Queue;
+import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.job.JobContext;
+import io.github.cevin.jqueue.core.job.JobPayload;
+import io.github.cevin.jqueue.core.queue.Queue;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 
 import java.util.ArrayList;
@@ -28,22 +28,18 @@ public class ConsumerRegistry {
     private java.util.function.Consumer<QueueJob> jobInitializer;
 
     public ConsumerRegistry(JobSerializer serializer) {
-
         this.serializer = Objects.requireNonNull(serializer, "serializer must not be null");
     }
 
     public void setJobInitializer(java.util.function.Consumer<QueueJob> jobInitializer) {
-
         this.jobInitializer = jobInitializer;
     }
 
     public void setSerializer(JobSerializer serializer) {
-
         this.serializer = Objects.requireNonNull(serializer, "serializer must not be null");
     }
 
     public JobSerializer getSerializer() {
-
         return serializer;
     }
 
@@ -55,7 +51,6 @@ public class ConsumerRegistry {
     }
 
     public List<JobMiddleware> getGlobalMiddleware() {
-
         return Collections.unmodifiableList(globalMiddleware);
     }
 
@@ -155,19 +150,16 @@ public class ConsumerRegistry {
 
         @Override
         public String handlerName() {
-
             return QueueJob.HANDLER_PREFIX + jobClass.getName();
         }
 
         @Override
         public String queue() {
-
             return prototype.queue();
         }
 
         @Override
         public String connection() {
-
             return prototype.connection();
         }
 
@@ -179,84 +171,70 @@ public class ConsumerRegistry {
 
         @Override
         public int maxTries() {
-
             return prototype.maxTries();
         }
 
         @Override
         public java.time.Duration backoff() {
-
             return prototype.backoff();
         }
 
         @Override
         public List<java.time.Duration> backoffSchedule() {
-
             return prototype.backoffSchedule();
         }
 
         @Override
         public java.time.Instant retryUntil(JobContext context) {
-
             return prototype.retryUntil(context);
         }
 
         @Override
         public boolean shouldRetry(Throwable exception, int attempt) {
-
             return prototype.shouldRetry(exception, attempt);
         }
 
         @Override
         public long timeoutSeconds() {
-
             return prototype.timeoutSeconds();
         }
 
         @Override
         public List<JobMiddleware> middleware() {
-
             return prototype.middleware();
         }
 
         @Override
         public void onBefore(QueueJob payload, JobContext context) throws Exception {
-
             payload.onBefore(context);
         }
 
         @Override
         public void handle(QueueJob payload, JobContext context) throws Exception {
-
             payload.handle(context);
         }
 
         @Override
         public void onSuccess(QueueJob payload, JobContext context) {
-
             payload.onSuccess(context);
         }
 
         @Override
         public void onException(QueueJob payload, JobContext context, Throwable exception) {
-
             payload.onException(context, exception);
         }
 
         @Override
         public void onFailed(QueueJob payload, JobContext context, Throwable exception) {
-
             payload.onFailed(context, exception);
         }
     }
 
     public Map<String, QueueConsumer<?>> all() {
-
         return Collections.unmodifiableMap(handlers);
     }
 
     public boolean unregister(String handlerName) {
-
         return handlers.remove(handlerName) != null;
     }
 

@@ -2,8 +2,8 @@ package io.github.cevin.jqueue.core.admin;
 
 import io.github.cevin.jqueue.core.failed.FailedJobRecord;
 import io.github.cevin.jqueue.core.flow.JobBatch;
-import io.github.cevin.jqueue.core.Queue;
-import io.github.cevin.jqueue.core.QueueConnectionConfig;
+import io.github.cevin.jqueue.core.queue.Queue;
+import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
 import io.github.cevin.jqueue.core.QueueManager;
 import io.github.cevin.jqueue.core.worker.QueueWorker;
 
@@ -22,25 +22,21 @@ public class DefaultQueueAdmin implements QueueAdmin {
     private final QueueManager queueManager;
 
     public DefaultQueueAdmin(QueueManager queueManager) {
-
         this.queueManager = Objects.requireNonNull(queueManager, "queueManager must not be null");
     }
 
     @Override
     public String getDefaultConnection() {
-
         return queueManager.getDefaultConnection();
     }
 
     @Override
     public Set<String> listConnections() {
-
         return queueManager.getConnectionNames();
     }
 
     @Override
     public Set<String> listConsumers() {
-
         return queueManager.getConsumerRegistry().all().keySet();
     }
 
@@ -117,13 +113,11 @@ public class DefaultQueueAdmin implements QueueAdmin {
 
     @Override
     public List<FailedJobRecord> listFailedJobs() {
-
         return queueManager.getFailedJobProvider().all();
     }
 
     @Override
     public Optional<FailedJobRecord> findFailedJob(String failedJobId) {
-
         return queueManager.getFailedJobProvider().find(failedJobId);
     }
 
@@ -159,31 +153,26 @@ public class DefaultQueueAdmin implements QueueAdmin {
 
     @Override
     public boolean forgetFailedJob(String failedJobId) {
-
         return queueManager.getFailedJobProvider().forget(failedJobId);
     }
 
     @Override
     public void flushFailedJobs() {
-
         queueManager.getFailedJobProvider().flush();
     }
 
     @Override
     public List<JobBatch> listBatches() {
-
         return queueManager.getBatchRepository().all();
     }
 
     @Override
     public Optional<JobBatch> findBatch(String batchId) {
-
         return queueManager.getBatchRepository().find(batchId);
     }
 
     @Override
     public Optional<JobBatch> cancelBatch(String batchId) {
-
         return Optional.ofNullable(queueManager.getBatchRepository().cancel(batchId));
     }
 }

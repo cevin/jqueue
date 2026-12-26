@@ -1,7 +1,9 @@
 package io.github.cevin.jqueue.memory;
 
-import io.github.cevin.jqueue.core.AbstractJob;
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.queue.Queue;
+
+import io.github.cevin.jqueue.core.job.AbstractJob;
+import io.github.cevin.jqueue.core.job.JobPayload;
 
 import java.time.Duration;
 
@@ -26,19 +28,16 @@ public class MemoryJob extends AbstractJob {
 
     @Override
     public int attempts() {
-
         return entry.attempts;
     }
 
     @Override
     protected void doDelete() {
-
         memoryQueue.deleteEntry(getQueue(), entry);
     }
 
     @Override
     protected void doRelease(Duration delay) {
-
         memoryQueue.releaseEntry(getQueue(), entry, delay);
     }
 }

@@ -15,7 +15,7 @@ import io.github.cevin.jqueue.core.http.JdkHttpTransport;
 import io.github.cevin.jqueue.core.flow.JobBatchRepository;
 import io.github.cevin.jqueue.core.lock.JobLockProvider;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
-import io.github.cevin.jqueue.core.NamedQueueConnector;
+import io.github.cevin.jqueue.core.spi.NamedQueueConnector;
 import io.github.cevin.jqueue.core.admin.QueueAdmin;
 import io.github.cevin.jqueue.core.QueueDispatcher;
 import io.github.cevin.jqueue.core.event.QueueInterceptor;
@@ -59,49 +59,42 @@ public class JQueueAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public JobSerializer jqueueJobSerializer() {
-
         return new JacksonJobSerializer();
     }
 
     @Bean
     @ConditionalOnMissingBean
     public FailedJobProvider jqueueFailedJobProvider() {
-
         return new InMemoryFailedJobProvider();
     }
 
     @Bean
     @ConditionalOnMissingBean
     public JobLockProvider jqueueJobLockProvider() {
-
         return new InMemoryJobLockProvider();
     }
 
     @Bean
     @ConditionalOnMissingBean
     public JobBatchRepository jqueueBatchRepository() {
-
         return new InMemoryJobBatchRepository();
     }
 
     @Bean
     @ConditionalOnMissingBean
     public DispatchTransactionSupport jqueueTransactionSupport() {
-
         return SpringTxSupportBridge.create();
     }
 
     @Bean
     @ConditionalOnMissingBean
     public HttpTransport jqueueHttpTransport() {
-
         return new JdkHttpTransport();
     }
 
     @Bean
     @ConditionalOnMissingBean
     public ConsumerRegistry jqueueConsumerRegistry(JobSerializer serializer) {
-
         return new ConsumerRegistry(serializer);
     }
 
@@ -191,14 +184,12 @@ public class JQueueAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public QueueDispatcher jqueueDispatcher(QueueManager queueManager) {
-
         return new QueueDispatcher(queueManager);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public QueueAdmin jqueueAdmin(QueueManager queueManager) {
-
         return new DefaultQueueAdmin(queueManager);
     }
 
@@ -240,7 +231,6 @@ public class JQueueAutoConfiguration {
                         new org.springframework.transaction.support.TransactionSynchronization() {
                             @Override
                             public void afterCommit() {
-
                                 action.run();
                             }
                         }
@@ -254,7 +244,6 @@ public class JQueueAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public QueueWorkerLifecycle jqueueWorkerLifecycle(QueueManager queueManager, JQueueProperties properties) {
-
         return new QueueWorkerLifecycle(queueManager, properties);
     }
 
@@ -264,7 +253,6 @@ public class JQueueAutoConfiguration {
                                                             QueueManager queueManager,
                                                             QueueWorkerLifecycle workerLifecycle,
                                                             JQueueProperties properties) {
-
         return new QueueConsumerRegistrar(applicationContext, queueManager, workerLifecycle, properties);
     }
 
@@ -338,13 +326,11 @@ public class JQueueAutoConfiguration {
             return new JdbcConnectionProvider() {
                 @Override
                 public Connection getConnection() {
-
                     return org.springframework.jdbc.datasource.DataSourceUtils.getConnection(dataSource);
                 }
 
                 @Override
                 public void releaseConnection(Connection connection) {
-
                     org.springframework.jdbc.datasource.DataSourceUtils.releaseConnection(connection, dataSource);
                 }
             };
@@ -449,7 +435,6 @@ public class JQueueAutoConfiguration {
         public QueueServiceProvider rocketMqQueueServiceProvider(
                 ObjectProvider<org.apache.rocketmq.client.producer.DefaultMQProducer> producer,
                 ObjectProvider<org.apache.rocketmq.client.consumer.DefaultLitePullConsumer> consumer) {
-
             return new RocketMqQueueServiceProvider(producer.getIfAvailable(), consumer.getIfAvailable());
         }
     }
@@ -521,7 +506,6 @@ public class JQueueAutoConfiguration {
         @ConditionalOnMissingBean(name = "cloudflareQueueServiceProvider")
         public QueueServiceProvider cloudflareQueueServiceProvider(
                 ObjectProvider<CloudflareQueueClient> cloudflareClient) {
-
             return new CloudflareQueueServiceProvider(cloudflareClient.getIfAvailable());
         }
     }

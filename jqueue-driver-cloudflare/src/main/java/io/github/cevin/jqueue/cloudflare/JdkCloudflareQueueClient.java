@@ -30,12 +30,10 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public JdkCloudflareQueueClient(String accountId, String apiToken) {
-
         this(DEFAULT_BASE_URL, accountId, apiToken, Duration.ofSeconds(30), null);
     }
 
     public JdkCloudflareQueueClient(String baseUrl, String accountId, String apiToken, Duration timeout) {
-
         this(baseUrl, accountId, apiToken, timeout, null);
     }
 
@@ -56,12 +54,10 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
     }
 
     public HttpTransport getHttpTransport() {
-
         return httpTransport;
     }
 
     private String queueUrl(String queueId, String suffix) {
-
         return baseUrl + "/client/v4/accounts/" + accountId + "/queues/" + queueId + suffix;
     }
 

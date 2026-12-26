@@ -1,4 +1,4 @@
-package io.github.cevin.jqueue.core;
+package io.github.cevin.jqueue.core.job;
 
 import java.time.Duration;
 
@@ -31,7 +31,6 @@ public interface Job {
     void release(Duration delay);
 
     default void release() {
-
         release(Duration.ZERO);
     }
 

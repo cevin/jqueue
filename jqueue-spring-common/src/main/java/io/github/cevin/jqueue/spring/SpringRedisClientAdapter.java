@@ -38,12 +38,10 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
     private final RedisConnectionFactory connectionFactory;
 
     public SpringRedisClientAdapter(RedisConnectionFactory connectionFactory) {
-
         this.connectionFactory = Objects.requireNonNull(connectionFactory, "connectionFactory must not be null");
     }
 
     public RedisConnectionFactory getConnectionFactory() {
-
         return connectionFactory;
     }
 
@@ -59,12 +57,10 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
     }
 
     private static byte[] bytes(String value) {
-
         return value.getBytes(StandardCharsets.UTF_8);
     }
 
     private static String str(byte[] value) {
-
         return value == null ? null : new String(value, StandardCharsets.UTF_8);
     }
 
@@ -95,7 +91,6 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public long zadd(String key, double score, String member) {
-
         return execute(conn -> Boolean.TRUE.equals(conn.zSetCommands().zAdd(bytes(key), score, bytes(member))) ? 1L : 0L);
     }
 
@@ -268,7 +263,6 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public boolean exists(String key) {
-
         return execute(conn -> Boolean.TRUE.equals(conn.keyCommands().exists(bytes(key))));
     }
 

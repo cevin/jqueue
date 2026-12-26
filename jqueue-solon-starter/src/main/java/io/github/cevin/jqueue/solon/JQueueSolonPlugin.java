@@ -7,12 +7,12 @@ import io.github.cevin.jqueue.core.failed.FailedJobProvider;
 import io.github.cevin.jqueue.core.failed.InMemoryFailedJobProvider;
 import io.github.cevin.jqueue.core.serialization.JacksonJobSerializer;
 import io.github.cevin.jqueue.core.flow.JobBatchRepository;
-import io.github.cevin.jqueue.core.JobContext;
+import io.github.cevin.jqueue.core.job.JobContext;
 import io.github.cevin.jqueue.core.lock.JobLockProvider;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
-import io.github.cevin.jqueue.core.NamedQueueConnector;
+import io.github.cevin.jqueue.core.spi.NamedQueueConnector;
 import io.github.cevin.jqueue.core.admin.QueueAdmin;
-import io.github.cevin.jqueue.core.QueueConnectionConfig;
+import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.QueueDispatcher;
 import io.github.cevin.jqueue.core.event.QueueInterceptor;
@@ -256,19 +256,16 @@ public class JQueueSolonPlugin implements Plugin {
         QueueConsumer<Object> consumer = new QueueConsumer<>() {
             @Override
             public String handlerName() {
-
                 return handlerName;
             }
 
             @Override
             public String queue() {
-
                 return ann.queue();
             }
 
             @Override
             public String connection() {
-
                 return connection;
             }
 
@@ -281,13 +278,11 @@ public class JQueueSolonPlugin implements Plugin {
 
             @Override
             public int maxTries() {
-
                 return maxTries;
             }
 
             @Override
             public Duration backoff() {
-
                 return backoff;
             }
 

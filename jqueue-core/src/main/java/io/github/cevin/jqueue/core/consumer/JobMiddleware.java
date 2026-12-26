@@ -1,6 +1,6 @@
 package io.github.cevin.jqueue.core.consumer;
 
-import io.github.cevin.jqueue.core.JobContext;
+import io.github.cevin.jqueue.core.job.JobContext;
 
 /**
  * Laravel-style job middleware allowing cross-cutting concerns (logging, MDC tracing,

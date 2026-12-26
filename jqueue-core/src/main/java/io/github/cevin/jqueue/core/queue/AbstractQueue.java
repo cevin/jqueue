@@ -1,4 +1,7 @@
-package io.github.cevin.jqueue.core;
+package io.github.cevin.jqueue.core.queue;
+
+import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.job.JobPayload;
 
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 
@@ -27,23 +30,19 @@ public abstract class AbstractQueue implements Queue {
 
     @Override
     public String getConnectionName() {
-
         return connectionName;
     }
 
     @Override
     public String getDefaultQueue() {
-
         return defaultQueue;
     }
 
     public JobSerializer getSerializer() {
-
         return serializer;
     }
 
     protected String resolveQueue(String queue) {
-
         return (queue == null || queue.isBlank()) ? defaultQueue : queue;
     }
 
@@ -67,32 +66,26 @@ public abstract class AbstractQueue implements Queue {
     }
 
     protected String serializePayload(JobPayload payload) {
-
         return serializer.serializePayload(payload);
     }
 
     protected JobPayload deserializePayload(String rawBody) {
-
         return serializer.deserializePayload(rawBody);
     }
 
     protected void beforePush(String queue, JobPayload payload, Duration delay) {
-
         // Extension point for subclasses
     }
 
     protected void afterPush(String queue, JobPayload payload, String jobId, Duration delay) {
-
         // Extension point for subclasses
     }
 
     protected void beforePop(String queue) {
-
         // Extension point for subclasses
     }
 
     protected void afterPop(String queue, Job job) {
-
         // Extension point for subclasses
     }
 

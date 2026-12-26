@@ -26,7 +26,6 @@ public interface SqsOperations extends AutoCloseable {
 
     @Override
     default void close() {
-
         // Default no-op
     }
 }

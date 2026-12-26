@@ -1,7 +1,9 @@
 package io.github.cevin.jqueue.sync;
 
-import io.github.cevin.jqueue.core.AbstractJob;
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.queue.Queue;
+
+import io.github.cevin.jqueue.core.job.AbstractJob;
+import io.github.cevin.jqueue.core.job.JobPayload;
 
 import java.time.Duration;
 
@@ -25,24 +27,20 @@ public class SyncJob extends AbstractJob {
 
     @Override
     public int attempts() {
-
         return attempts;
     }
 
     public void incrementAttempts() {
-
         this.attempts++;
     }
 
     @Override
     protected void doDelete() {
-
         // Nothing persisted for sync jobs
     }
 
     @Override
     protected void doRelease(Duration delay) {
-
         // Handled inline by SyncQueue retry loop
     }
 }

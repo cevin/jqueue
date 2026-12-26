@@ -46,7 +46,6 @@ public class SimpleSqsHttpClient implements SqsOperations {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public SimpleSqsHttpClient(String accessKey, String secretKey, String region) {
-
         this(accessKey, secretKey, null, region, null, null, null);
     }
 
@@ -56,7 +55,6 @@ public class SimpleSqsHttpClient implements SqsOperations {
                                String region,
                                String endpointOverride,
                                Duration timeout) {
-
         this(accessKey, secretKey, sessionToken, region, endpointOverride, timeout, null);
     }
 
@@ -82,7 +80,6 @@ public class SimpleSqsHttpClient implements SqsOperations {
     }
 
     public HttpTransport getHttpTransport() {
-
         return httpTransport;
     }
 

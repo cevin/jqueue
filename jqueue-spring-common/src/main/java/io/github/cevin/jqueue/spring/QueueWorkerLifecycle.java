@@ -94,13 +94,11 @@ public class QueueWorkerLifecycle implements SmartLifecycle {
 
     @Override
     public boolean isRunning() {
-
         return running;
     }
 
     @Override
     public int getPhase() {
-
         return Integer.MAX_VALUE - 100;
     }
 }

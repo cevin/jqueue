@@ -1,6 +1,6 @@
 package io.github.cevin.jqueue.redis;
 
-import io.github.cevin.jqueue.core.AbstractQueue;
+import io.github.cevin.jqueue.core.queue.AbstractQueue;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 import redis.clients.jedis.JedisPool;
 
@@ -44,37 +44,30 @@ public abstract class AbstractRedisQueue extends AbstractQueue {
     }
 
     public RedisClientAdapter getClient() {
-
         return client;
     }
 
     public String getKeyPrefix() {
-
         return keyPrefix;
     }
 
     public Duration getRetryAfter() {
-
         return retryAfter;
     }
 
     protected String queueKey(String queue) {
-
         return keyPrefix + resolveQueue(queue);
     }
 
     protected String delayedKey(String queue) {
-
         return queueKey(queue) + ":delayed";
     }
 
     protected String reservedKey(String queue) {
-
         return queueKey(queue) + ":reserved";
     }
 
     protected String attemptsKey(String queue) {
-
         return queueKey(queue) + ":attempts";
     }
 
@@ -82,7 +75,6 @@ public abstract class AbstractRedisQueue extends AbstractQueue {
 
     @Override
     public void close() {
-
         client.close();
     }
 }

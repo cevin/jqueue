@@ -1,6 +1,6 @@
 package io.github.cevin.jqueue.core.failed;
 
-import io.github.cevin.jqueue.core.Queue;
+import io.github.cevin.jqueue.core.queue.Queue;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -36,25 +36,21 @@ public class InMemoryFailedJobProvider implements FailedJobProvider {
 
     @Override
     public List<FailedJobRecord> all() {
-
         return new ArrayList<>(records.values());
     }
 
     @Override
     public Optional<FailedJobRecord> find(String id) {
-
         return Optional.ofNullable(records.get(id));
     }
 
     @Override
     public boolean forget(String id) {
-
         return records.remove(id) != null;
     }
 
     @Override
     public void flush() {
-
         records.clear();
     }
 

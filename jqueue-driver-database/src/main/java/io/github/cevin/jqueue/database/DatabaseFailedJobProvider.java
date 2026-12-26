@@ -27,17 +27,14 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
     private final String table;
 
     public DatabaseFailedJobProvider(DataSource dataSource) {
-
         this(JdbcConnectionProvider.fromDataSource(dataSource), DEFAULT_FAILED_JOBS_TABLE);
     }
 
     public DatabaseFailedJobProvider(JdbcConnectionProvider connectionProvider) {
-
         this(connectionProvider, DEFAULT_FAILED_JOBS_TABLE);
     }
 
     public DatabaseFailedJobProvider(DataSource dataSource, String table) {
-
         this(JdbcConnectionProvider.fromDataSource(dataSource), table);
     }
 

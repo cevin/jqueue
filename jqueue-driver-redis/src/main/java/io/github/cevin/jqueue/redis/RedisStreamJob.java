@@ -1,7 +1,7 @@
 package io.github.cevin.jqueue.redis;
 
-import io.github.cevin.jqueue.core.AbstractJob;
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.job.AbstractJob;
+import io.github.cevin.jqueue.core.job.JobPayload;
 
 import java.time.Duration;
 
@@ -29,25 +29,21 @@ public class RedisStreamJob extends AbstractJob {
     }
 
     public String getEntryId() {
-
         return entryId;
     }
 
     @Override
     public int attempts() {
-
         return attempts;
     }
 
     @Override
     protected void doDelete() {
-
         streamQueue.ackAndDelete(getQueue(), entryId);
     }
 
     @Override
     protected void doRelease(Duration delay) {
-
         streamQueue.releaseEntry(getQueue(), entryId, getRawBody(), delay);
     }
 }

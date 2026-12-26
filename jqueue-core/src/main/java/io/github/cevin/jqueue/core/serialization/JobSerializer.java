@@ -1,6 +1,6 @@
 package io.github.cevin.jqueue.core.serialization;
 
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.job.JobPayload;
 
 /**
  * Serialization contract for job envelopes and user payloads.

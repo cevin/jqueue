@@ -1,7 +1,7 @@
 package io.github.cevin.jqueue.rocketmq;
 
-import io.github.cevin.jqueue.core.AbstractJob;
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.job.AbstractJob;
+import io.github.cevin.jqueue.core.job.JobPayload;
 import org.apache.rocketmq.common.message.MessageExt;
 
 import java.time.Duration;
@@ -31,26 +31,22 @@ public class RocketMqJob extends AbstractJob {
     }
 
     public MessageExt getMessage() {
-
         return message;
     }
 
     @Override
     public int attempts() {
-
         return attempts;
     }
 
     @Override
     protected void doDelete() {
-
         // Message offset is committed upon successful pop/ack handling in the consumer buffer
         rocketQueue.ackMessage(getQueue(), message);
     }
 
     @Override
     protected void doRelease(Duration delay) {
-
         rocketQueue.releaseMessage(getQueue(), getRawBody(), attempts, delay);
     }
 }

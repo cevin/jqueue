@@ -1,7 +1,7 @@
 package io.github.cevin.jqueue.database;
 
-import io.github.cevin.jqueue.core.AbstractJob;
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.job.AbstractJob;
+import io.github.cevin.jqueue.core.job.JobPayload;
 
 import java.time.Duration;
 
@@ -29,25 +29,21 @@ public class DatabaseJob extends AbstractJob {
     }
 
     public String getRecordId() {
-
         return recordId;
     }
 
     @Override
     public int attempts() {
-
         return attempts;
     }
 
     @Override
     protected void doDelete() {
-
         databaseQueue.deleteRecord(recordId);
     }
 
     @Override
     protected void doRelease(Duration delay) {
-
         databaseQueue.releaseRecord(recordId, delay);
     }
 }

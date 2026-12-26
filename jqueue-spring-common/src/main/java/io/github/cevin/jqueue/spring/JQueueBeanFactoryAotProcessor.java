@@ -1,6 +1,6 @@
 package io.github.cevin.jqueue.spring;
 
-import io.github.cevin.jqueue.core.JobContext;
+import io.github.cevin.jqueue.core.job.JobContext;
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.consumer.QueueJob;
 import org.springframework.aot.hint.BindingReflectionHintsRegistrar;

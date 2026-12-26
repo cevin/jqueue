@@ -1,7 +1,7 @@
 package io.github.cevin.jqueue.cloudflare;
 
-import io.github.cevin.jqueue.core.AbstractJob;
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.job.AbstractJob;
+import io.github.cevin.jqueue.core.job.JobPayload;
 
 import java.time.Duration;
 
@@ -34,25 +34,21 @@ public class CloudflareJob extends AbstractJob {
     }
 
     public String getLeaseId() {
-
         return leaseId;
     }
 
     @Override
     public int attempts() {
-
         return attempts;
     }
 
     @Override
     protected void doDelete() {
-
         cloudflareQueue.ackMessage(queueId, leaseId);
     }
 
     @Override
     protected void doRelease(Duration delay) {
-
         cloudflareQueue.retryMessage(queueId, leaseId, delay);
     }
 }

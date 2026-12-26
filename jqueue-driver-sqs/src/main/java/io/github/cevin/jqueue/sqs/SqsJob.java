@@ -1,7 +1,7 @@
 package io.github.cevin.jqueue.sqs;
 
-import io.github.cevin.jqueue.core.AbstractJob;
-import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.job.AbstractJob;
+import io.github.cevin.jqueue.core.job.JobPayload;
 
 import java.time.Duration;
 
@@ -33,25 +33,21 @@ public class SqsJob extends AbstractJob {
     }
 
     public String getReceiptHandle() {
-
         return receiptHandle;
     }
 
     @Override
     public int attempts() {
-
         return attempts;
     }
 
     @Override
     protected void doDelete() {
-
         sqsQueue.deleteMessage(queueUrl, receiptHandle);
     }
 
     @Override
     protected void doRelease(Duration delay) {
-
         sqsQueue.releaseMessage(queueUrl, receiptHandle, delay);
     }
 }

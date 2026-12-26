@@ -1,6 +1,6 @@
 package io.github.cevin.jqueue.spring;
 
-import io.github.cevin.jqueue.core.QueueConnectionConfig;
+import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
 import io.github.cevin.jqueue.core.worker.WorkerOptions;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -23,72 +23,58 @@ public class JQueueProperties {
     private Map<String, ConnectionProperties> connections = new LinkedHashMap<>();
 
     public boolean isEnabled() {
-
         return enabled;
     }
 
     public void setEnabled(boolean enabled) {
-
         this.enabled = enabled;
     }
 
     public String getDefaultConnection() {
-
         return defaultConnection;
     }
 
     public void setDefaultConnection(String defaultConnection) {
-
         this.defaultConnection = defaultConnection;
     }
 
     public boolean isAutoStartWorkers() {
-
         return autoStartWorkers;
     }
 
     public void setAutoStartWorkers(boolean autoStartWorkers) {
-
         this.autoStartWorkers = autoStartWorkers;
     }
 
     public String getHttpTransport() {
-
         return httpTransport;
     }
 
     public void setHttpTransport(String httpTransport) {
-
         this.httpTransport = httpTransport;
     }
 
     public WorkerProperties getWorker() {
-
         return worker;
     }
 
     public void setWorker(WorkerProperties worker) {
-
         this.worker = worker;
     }
 
     public Map<String, String> getDrivers() {
-
         return drivers;
     }
 
     public void setDrivers(Map<String, String> drivers) {
-
         this.drivers = drivers;
     }
 
     public Map<String, ConnectionProperties> getConnections() {
-
         return connections;
     }
 
     public void setConnections(Map<String, ConnectionProperties> connections) {
-
         this.connections = connections;
     }
 
@@ -113,62 +99,50 @@ public class JQueueProperties {
         }
 
         public int getConcurrency() {
-
             return concurrency;
         }
 
         public void setConcurrency(int concurrency) {
-
             this.concurrency = concurrency;
         }
 
         public long getSleepMillis() {
-
             return sleepMillis;
         }
 
         public void setSleepMillis(long sleepMillis) {
-
             this.sleepMillis = sleepMillis;
         }
 
         public int getMaxTries() {
-
             return maxTries;
         }
 
         public void setMaxTries(int maxTries) {
-
             this.maxTries = maxTries;
         }
 
         public long getBackoffSeconds() {
-
             return backoffSeconds;
         }
 
         public void setBackoffSeconds(long backoffSeconds) {
-
             this.backoffSeconds = backoffSeconds;
         }
 
         public boolean isExponentialBackoff() {
-
             return exponentialBackoff;
         }
 
         public void setExponentialBackoff(boolean exponentialBackoff) {
-
             this.exponentialBackoff = exponentialBackoff;
         }
 
         public long getShutdownTimeoutSeconds() {
-
             return shutdownTimeoutSeconds;
         }
 
         public void setShutdownTimeoutSeconds(long shutdownTimeoutSeconds) {
-
             this.shutdownTimeoutSeconds = shutdownTimeoutSeconds;
         }
     }
@@ -189,42 +163,34 @@ public class JQueueProperties {
         }
 
         public String getDriver() {
-
             return driver;
         }
 
         public void setDriver(String driver) {
-
             this.driver = driver;
         }
 
         public String getDefaultQueue() {
-
             return defaultQueue;
         }
 
         public void setDefaultQueue(String defaultQueue) {
-
             this.defaultQueue = defaultQueue;
         }
 
         public long getRetryAfterSeconds() {
-
             return retryAfterSeconds;
         }
 
         public void setRetryAfterSeconds(long retryAfterSeconds) {
-
             this.retryAfterSeconds = retryAfterSeconds;
         }
 
         public Map<String, Object> getOptions() {
-
             return options;
         }
 
         public void setOptions(Map<String, Object> options) {
-
             this.options = options;
         }
     }
