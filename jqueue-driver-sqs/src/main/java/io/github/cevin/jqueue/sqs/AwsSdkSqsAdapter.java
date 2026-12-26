@@ -49,9 +49,11 @@ public class AwsSdkSqsAdapter implements SqsOperations {
         SendMessageRequest.Builder builder = SendMessageRequest.builder()
                 .queueUrl(queueUrl)
                 .messageBody(messageBody);
+
         if (delaySeconds > 0) {
             builder.delaySeconds(delaySeconds);
         }
+
         SendMessageResponse response = sqsClient.sendMessage(builder.build());
         return response.messageId();
     }
@@ -65,19 +67,22 @@ public class AwsSdkSqsAdapter implements SqsOperations {
                 .waitTimeSeconds(waitTimeSeconds)
                 .messageSystemAttributeNames(MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT)
                 .build());
+
         if (response == null || !response.hasMessages() || response.messages().isEmpty()) {
             return null;
         }
+
         Message msg = response.messages().get(0);
         int attempts = 1;
         String count = msg.attributes().get(MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT);
+
         if (count != null && !count.isBlank()) {
             try {
-
                 attempts = Math.max(1, Integer.parseInt(count.trim()));
             } catch (NumberFormatException ignored) {
             }
         }
+
         return new ReceivedMessage(msg.messageId(), msg.receiptHandle(), msg.body(), attempts);
     }
 
@@ -123,6 +128,7 @@ public class AwsSdkSqsAdapter implements SqsOperations {
         if (value == null || value.isBlank()) {
             return 0L;
         }
+
         return Long.parseLong(value.trim());
     }
 

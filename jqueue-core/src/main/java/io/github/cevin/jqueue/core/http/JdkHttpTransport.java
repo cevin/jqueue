@@ -37,12 +37,15 @@ public class JdkHttpTransport implements HttpTransport {
     public HttpResponseData execute(HttpRequestData request) throws Exception {
 
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(request.url()));
+
         if (request.timeout() != null && !request.timeout().isNegative() && !request.timeout().isZero()) {
             builder.timeout(request.timeout());
         }
+
         if (request.headers() != null) {
             request.headers().forEach(builder::header);
         }
+
         HttpRequest.BodyPublisher publisher = request.body() == null
                 ? HttpRequest.BodyPublishers.noBody()
                 : HttpRequest.BodyPublishers.ofString(request.body(), StandardCharsets.UTF_8);

@@ -70,9 +70,11 @@ public class ConsumerRegistry {
         Objects.requireNonNull(handlerName, "handlerName must not be null");
         Objects.requireNonNull(consumer, "consumer must not be null");
         handlers.put(handlerName, consumer);
+
         if (consumer.queue() != null && !consumer.queue().isBlank()) {
             queueDefaults.putIfAbsent(consumer.queue(), consumer);
         }
+
         return this;
     }
 
@@ -90,6 +92,7 @@ public class ConsumerRegistry {
         if (handlerName == null) {
             return Optional.empty();
         }
+
         return Optional.ofNullable(handlers.get(handlerName));
     }
 
@@ -98,14 +101,18 @@ public class ConsumerRegistry {
         if (payload == null) {
             return Optional.empty();
         }
+
         String handler = payload.getHandler();
         QueueConsumer<?> consumer = handlers.get(handler);
+
         if (consumer == null && payload.getQueue() != null) {
             consumer = queueDefaults.get(payload.getQueue());
         }
+
         if (consumer == null && handler != null && handler.startsWith(QueueJob.HANDLER_PREFIX)) {
             consumer = resolveSelfContainedJobConsumer(payload);
         }
+
         return Optional.ofNullable(consumer);
     }
 
@@ -117,14 +124,18 @@ public class ConsumerRegistry {
         try {
 
             Class<?> clazz = Class.forName(className);
+
             if (!QueueJob.class.isAssignableFrom(clazz)) {
                 return null;
             }
+
             Class<? extends QueueJob> jobClass = (Class<? extends QueueJob>) clazz;
             QueueJob instance = serializer.deserializeData(payload.getData(), jobClass);
+
             if (instance != null && jobInitializer != null) {
                 jobInitializer.accept(instance);
             }
+
             return new SelfContainedJobConsumer(instance, jobClass);
         } catch (ClassNotFoundException e) {
             return null;
@@ -261,15 +272,18 @@ public class ConsumerRegistry {
         Object data = deserializeData(job.getPayload(), consumer);
         List<JobMiddleware> chain = new ArrayList<>(globalMiddleware);
         List<JobMiddleware> consumerMw = consumer.middleware();
+
         if (consumerMw != null && !consumerMw.isEmpty()) {
             chain.addAll(consumerMw);
         }
 
         JobMiddleware.Next terminal = () -> {
             consumer.onBefore(data, context);
+
             if (job.isDeleted() || job.isReleased() || job.hasFailed()) {
                 return;
             }
+
             consumer.handle(data, context);
         };
 
@@ -286,6 +300,7 @@ public class ConsumerRegistry {
             terminal.proceed();
             return;
         }
+
         JobMiddleware current = chain.get(index);
         current.handle(data, context, () -> executeChain(chain, index + 1, data, context, terminal));
     }
@@ -314,7 +329,6 @@ public class ConsumerRegistry {
     private Object safeDeserialize(Job job, QueueConsumer<?> consumer) {
 
         try {
-
             return deserializeData(job.getPayload(), consumer);
         } catch (Exception ignored) {
             return null;
@@ -326,13 +340,17 @@ public class ConsumerRegistry {
         if (consumer instanceof SelfContainedJobConsumer self) {
             return self.prototype;
         }
+
         Class<?> targetType = consumer.payloadType();
+
         if (targetType == null || targetType == Void.class) {
             return null;
         }
+
         if (targetType == JobPayload.class) {
             return payload;
         }
+
         return serializer.deserializeData(payload.getData(), targetType);
     }
 }

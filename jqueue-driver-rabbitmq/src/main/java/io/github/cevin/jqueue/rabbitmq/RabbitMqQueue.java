@@ -53,6 +53,7 @@ public class RabbitMqQueue extends AbstractQueue {
         if (channel == null || !channel.isOpen()) {
             channel = connection.createChannel();
         }
+
         return channel;
     }
 
@@ -66,12 +67,14 @@ public class RabbitMqQueue extends AbstractQueue {
     protected String ensureDelayQueue(Channel ch, String targetQueue) throws IOException {
 
         String delayQueue = targetQueue + delayQueueSuffix;
+
         if (autoDeclare) {
             Map<String, Object> args = new HashMap<>();
             args.put("x-dead-letter-exchange", "");
             args.put("x-dead-letter-routing-key", targetQueue);
             ch.queueDeclare(delayQueue, true, false, false, args);
         }
+
         return delayQueue;
     }
 
@@ -112,10 +115,12 @@ public class RabbitMqQueue extends AbstractQueue {
                     .headers(headers);
 
             String routingKey = queue;
+
             if (delay != null && !delay.isZero() && !delay.isNegative()) {
                 routingKey = ensureDelayQueue(ch, queue);
                 props.expiration(String.valueOf(delay.toMillis()));
             }
+
             ch.basicPublish("", routingKey, props.build(), rawPayload.getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new QueueException("Failed to publish job to RabbitMQ queue: " + queue, e);
@@ -130,9 +135,11 @@ public class RabbitMqQueue extends AbstractQueue {
             Channel ch = channel();
             ensureQueue(ch, queue);
             GetResponse response = ch.basicGet(queue, false);
+
             if (response == null) {
                 return null;
             }
+
             String raw = new String(response.getBody(), StandardCharsets.UTF_8);
             JobPayload payload = deserializePayload(raw);
             int attempts = extractAttempts(response.getProps());
@@ -155,17 +162,19 @@ public class RabbitMqQueue extends AbstractQueue {
         if (props == null || props.getHeaders() == null) {
             return 1;
         }
+
         Object val = props.getHeaders().get(ATTEMPTS_HEADER);
+
         if (val instanceof Number n) {
             return Math.max(1, n.intValue());
         }
+
         return 1;
     }
 
     protected synchronized void ack(long deliveryTag) {
 
         try {
-
             channel().basicAck(deliveryTag, false);
         } catch (IOException e) {
             throw new QueueException("Failed to ack RabbitMQ deliveryTag: " + deliveryTag, e);
@@ -206,6 +215,7 @@ public class RabbitMqQueue extends AbstractQueue {
             }
         } catch (IOException | TimeoutException ignored) {
         }
+
         if (ownsConnection) {
             try {
 

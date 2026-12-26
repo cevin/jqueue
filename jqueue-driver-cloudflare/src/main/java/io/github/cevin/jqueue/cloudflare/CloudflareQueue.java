@@ -77,12 +77,15 @@ public class CloudflareQueue extends AbstractQueue {
         if (payloads == null || payloads.isEmpty()) {
             return;
         }
+
         String target = resolveQueue(queue);
         List<String> bodies = new ArrayList<>(payloads.size());
+
         for (JobPayload payload : payloads) {
             JobPayload prepared = preparePayload(target, payload, Duration.ZERO);
             bodies.add(serializePayload(prepared));
         }
+
         client.sendBatch(resolveQueueId(target), bodies);
     }
 
@@ -91,9 +94,11 @@ public class CloudflareQueue extends AbstractQueue {
 
         String queueId = resolveQueueId(queue);
         CloudflareQueueClient.PulledMessage msg = client.pullOne(queueId, visibilityTimeout);
+
         if (msg == null) {
             return null;
         }
+
         JobPayload payload = deserializePayload(msg.body());
         return new CloudflareJob(this, queue, queueId, getConnectionName(),
                 msg.id(), msg.leaseId(), msg.body(), payload, msg.attempts());

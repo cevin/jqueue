@@ -83,9 +83,11 @@ public class RedisLuaQueue extends AbstractRedisQueue {
                 List.of(readyKey, reserved, attempts),
                 List.of(String.valueOf(reservedUntil))
         );
+
         if (list == null || list.size() < 2) {
             return null;
         }
+
         String rawJob = list.get(0);
         int attemptCount = Integer.parseInt(list.get(1));
         JobPayload payload = deserializePayload(rawJob);

@@ -35,6 +35,7 @@ public record JobBatch(
         if (totalJobs <= 0) {
             return 100;
         }
+
         return Math.min(100, (int) Math.round(processedJobs() * 100.0 / totalJobs));
     }
 }

@@ -90,6 +90,7 @@ public final class JobChain {
         if (steps.isEmpty()) {
             throw new IllegalArgumentException("JobChain must contain at least one step");
         }
+
         String stepsJson = serializeSteps(steps, queueManager.getSerializer());
         return dispatchStep(queueManager, steps, stepsJson, 0, connectionName, queueName, catchHandler, initialDelay);
     }
@@ -97,15 +98,19 @@ public final class JobChain {
     public static void advanceOnSuccess(QueueManager manager, Job job) {
 
         String stepsJson = job.getPayload().getMetadata().get(META_CHAIN_STEPS);
+
         if (stepsJson == null || stepsJson.isBlank()) {
             return;
         }
+
         int currentIndex = parseIndex(job.getPayload().getMetadata().get(META_CHAIN_INDEX));
         List<ChainStep> steps = deserializeSteps(stepsJson, manager.getSerializer());
         int nextIndex = currentIndex + 1;
+
         if (nextIndex >= steps.size()) {
             return;
         }
+
         String defaultConn = job.getPayload().getMetadata().get(META_CHAIN_CONNECTION);
         String defaultQueue = job.getPayload().getMetadata().get(META_CHAIN_QUEUE);
         String catchHandler = job.getPayload().getMetadata().get(META_CHAIN_CATCH);
@@ -115,9 +120,11 @@ public final class JobChain {
     public static void notifyCatchOnFailure(QueueManager manager, Job job, Throwable exception) {
 
         String catchHandler = job.getPayload().getMetadata().get(META_CHAIN_CATCH);
+
         if (catchHandler == null || catchHandler.isBlank()) {
             return;
         }
+
         String conn = job.getPayload().getMetadata().get(META_CHAIN_CONNECTION);
         String queue = job.getPayload().getMetadata().get(META_CHAIN_QUEUE);
         String msg = exception == null ? "" : String.valueOf(exception.getMessage());
@@ -150,22 +157,25 @@ public final class JobChain {
                 .delay(delay)
                 .metadata(META_CHAIN_STEPS, stepsJson)
                 .metadata(META_CHAIN_INDEX, String.valueOf(index));
+
         if (defaultConn != null && !defaultConn.isBlank()) {
             pending.metadata(META_CHAIN_CONNECTION, defaultConn);
         }
+
         if (defaultQueue != null && !defaultQueue.isBlank()) {
             pending.metadata(META_CHAIN_QUEUE, defaultQueue);
         }
+
         if (catchHandler != null && !catchHandler.isBlank()) {
             pending.metadata(META_CHAIN_CATCH, catchHandler);
         }
+
         return pending.send();
     }
 
     private static int parseIndex(String value) {
 
         try {
-
             return value == null ? 0 : Integer.parseInt(value.trim());
         } catch (NumberFormatException e) {
             return 0;
@@ -176,12 +186,12 @@ public final class JobChain {
 
         if (serializer instanceof JacksonJobSerializer jackson) {
             try {
-
                 return jackson.getObjectMapper().writeValueAsString(steps);
             } catch (Exception e) {
                 throw new QueueException("Failed to serialize JobChain steps", e);
             }
         }
+
         return serializer.serializeData(steps);
     }
 
@@ -196,6 +206,7 @@ public final class JobChain {
                 throw new QueueException("Failed to deserialize JobChain steps", e);
             }
         }
+
         return List.of(serializer.deserializeData(json, ChainStep[].class));
     }
 }

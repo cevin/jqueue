@@ -47,6 +47,7 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
     protected void registerConsumerBeans() {
 
         Map<String, QueueConsumer> consumers = applicationContext.getBeansOfType(QueueConsumer.class);
+
         for (QueueConsumer<?> consumer : consumers.values()) {
             queueManager.getConsumerRegistry().register(consumer);
             WorkerOptions options = WorkerOptions.builder()
@@ -66,10 +67,12 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
     protected void registerAnnotatedListeners() {
 
         String[] beanNames = applicationContext.getBeanNamesForType(Object.class);
+
         for (String beanName : beanNames) {
             if (beanName.startsWith("org.springframework.")) {
                 continue;
             }
+
             Object bean = applicationContext.getBean(beanName);
             Class<?> targetClass = AopUtils.getTargetClass(bean);
             Map<Method, QueueListener> methods = MethodIntrospector.selectMethods(
@@ -77,6 +80,7 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
                     (MethodIntrospector.MetadataLookup<QueueListener>) method ->
                             AnnotatedElementUtils.findMergedAnnotation(method, QueueListener.class)
             );
+
             for (Map.Entry<Method, QueueListener> entry : methods.entrySet()) {
                 Method method = entry.getKey();
                 QueueListener ann = entry.getValue();
@@ -119,12 +123,15 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
     private Class<?> resolvePayloadType(Method method) {
 
         Class<?>[] params = method.getParameterTypes();
+
         if (params.length == 0) {
             return Void.class;
         }
+
         if (params.length == 1) {
             return JobContext.class.isAssignableFrom(params[0]) ? Void.class : params[0];
         }
+
         return JobContext.class.isAssignableFrom(params[0]) ? params[1] : params[0];
     }
 }

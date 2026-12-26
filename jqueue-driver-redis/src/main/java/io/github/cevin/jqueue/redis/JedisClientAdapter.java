@@ -52,7 +52,6 @@ public class JedisClientAdapter implements RedisClientAdapter {
         }
 
         try (Jedis jedis = pool.getResource()) {
-
             return fn.apply(jedis);
         }
     }
@@ -80,13 +79,17 @@ public class JedisClientAdapter implements RedisClientAdapter {
 
         return execute(j -> {
             Object res = j.eval(script, keys, args);
+
             if (!(res instanceof List<?> list) || list.isEmpty()) {
                 return null;
             }
+
             List<String> out = new ArrayList<>(list.size());
+
             for (Object item : list) {
                 out.add(String.valueOf(item));
             }
+
             return out;
         });
     }
@@ -120,7 +123,6 @@ public class JedisClientAdapter implements RedisClientAdapter {
 
         execute(j -> {
             try {
-
                 j.xgroupCreate(key, group, new StreamEntryID(startId), mkStream);
             } catch (JedisDataException ex) {
                 if (ex.getMessage() == null || !ex.getMessage().contains("BUSYGROUP")) {
@@ -136,26 +138,34 @@ public class JedisClientAdapter implements RedisClientAdapter {
 
         return execute(j -> {
             XReadGroupParams params = XReadGroupParams.xReadGroupParams().count(count);
+
             if (blockMillis > 0) {
                 params.block((int) blockMillis);
             }
+
             List<Map.Entry<String, List<StreamEntry>>> results = j.xreadGroup(
                     group,
                     consumer,
                     params,
                     Collections.singletonMap(key, StreamEntryID.UNRECEIVED_ENTRY)
             );
+
             if (results == null || results.isEmpty()) {
                 return List.of();
             }
+
             List<StreamEntry> entries = results.get(0).getValue();
+
             if (entries == null || entries.isEmpty()) {
                 return List.of();
             }
+
             List<StreamMessage> messages = new ArrayList<>(entries.size());
+
             for (StreamEntry entry : entries) {
                 messages.add(new StreamMessage(entry.getID().toString(), entry.getFields()));
             }
+
             return messages;
         });
     }
@@ -205,14 +215,17 @@ public class JedisClientAdapter implements RedisClientAdapter {
         if (minIdleMillis <= 0) {
             return null;
         }
+
         return execute(j -> {
             XAutoClaimParams params = XAutoClaimParams.xAutoClaimParams().count(1);
             Map.Entry<StreamEntryID, List<StreamEntry>> claimed = j.xautoclaim(
                     key, group, consumer, minIdleMillis, new StreamEntryID("0-0"), params
             );
+
             if (claimed == null || claimed.getValue() == null || claimed.getValue().isEmpty()) {
                 return null;
             }
+
             StreamEntry entry = claimed.getValue().get(0);
             return new StreamMessage(entry.getID().toString(), entry.getFields());
         });
@@ -234,6 +247,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
                                 .count(1)
                                 .consumer(consumer)
                 );
+
                 if (pending != null && !pending.isEmpty()) {
                     return Math.max(1L, pending.get(0).getDeliveredTimes());
                 }

@@ -52,7 +52,6 @@ public class JacksonJobSerializer implements JobSerializer {
     public String serializePayload(JobPayload payload) {
 
         try {
-
             return objectMapper.writeValueAsString(payload);
         } catch (JsonProcessingException e) {
             throw new QueueException("Failed to serialize job payload: " + payload.getId(), e);
@@ -63,7 +62,6 @@ public class JacksonJobSerializer implements JobSerializer {
     public JobPayload deserializePayload(String rawBody) {
 
         try {
-
             return objectMapper.readValue(rawBody, JobPayload.class);
         } catch (JsonProcessingException e) {
             throw new QueueException("Failed to deserialize job payload", e);
@@ -76,12 +74,12 @@ public class JacksonJobSerializer implements JobSerializer {
         if (data == null) {
             return null;
         }
+
         if (data instanceof String s) {
             return s;
         }
 
         try {
-
             return objectMapper.writeValueAsString(data);
         } catch (JsonProcessingException e) {
             throw new QueueException("Failed to serialize job data of type " + data.getClass().getName(), e);
@@ -95,12 +93,12 @@ public class JacksonJobSerializer implements JobSerializer {
         if (rawData == null) {
             return null;
         }
+
         if (type == String.class) {
             return (T) rawData;
         }
 
         try {
-
             return objectMapper.readValue(rawData, type);
         } catch (JsonProcessingException e) {
             throw new QueueException("Failed to deserialize job data into " + type.getName(), e);

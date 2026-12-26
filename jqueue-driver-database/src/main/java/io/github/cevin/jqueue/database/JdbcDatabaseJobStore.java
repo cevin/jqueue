@@ -106,6 +106,7 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
                             reservePs.setLong(2, id);
                             reservePs.setLong(3, nowEpochSeconds);
                             reservePs.setLong(4, expiredReservedBeforeEpochSeconds);
+
                             if (reservePs.executeUpdate() == 1) {
                                 conn.commit();
                                 return new StoredJob(String.valueOf(id), rawPayload, currentAttempts + 1);
@@ -180,7 +181,6 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
                     ps.setString(1, queue);
 
                     try (ResultSet rs = ps.executeQuery()) {
-
                         return rs.next() ? rs.getLong(1) : 0L;
                     }
                 }

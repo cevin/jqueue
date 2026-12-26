@@ -69,9 +69,11 @@ public class QueueConnectionConfig {
     public <T> T getOption(String key, Class<T> type) {
 
         Object value = options.get(key);
+
         if (value != null && type.isInstance(value)) {
             return (T) value;
         }
+
         return null;
     }
 
@@ -84,55 +86,70 @@ public class QueueConnectionConfig {
     public int getInt(String key, int defaultValue) {
 
         Object value = options.get(key);
+
         if (value instanceof Number number) {
             return number.intValue();
         }
+
         if (value instanceof String s && !s.isBlank()) {
             return Integer.parseInt(s.trim());
         }
+
         return defaultValue;
     }
 
     public long getLong(String key, long defaultValue) {
 
         Object value = options.get(key);
+
         if (value instanceof Number number) {
             return number.longValue();
         }
+
         if (value instanceof String s && !s.isBlank()) {
             return Long.parseLong(s.trim());
         }
+
         return defaultValue;
     }
 
     public boolean getBoolean(String key, boolean defaultValue) {
 
         Object value = options.get(key);
+
         if (value instanceof Boolean b) {
             return b;
         }
+
         if (value instanceof String s && !s.isBlank()) {
             return Boolean.parseBoolean(s.trim());
         }
+
         return defaultValue;
     }
 
     public Duration getDuration(String key, Duration defaultValue) {
 
         Object value = options.get(key);
+
         if (value instanceof Duration d) {
             return d;
         }
+
         if (value instanceof Number n) {
             return Duration.ofSeconds(n.longValue());
         }
+
         if (value instanceof String s && !s.isBlank()) {
             String trimmed = s.trim();
+
             if (trimmed.startsWith("PT") || trimmed.startsWith("P")) {
                 return Duration.parse(trimmed);
             }
+
             return Duration.ofSeconds(Long.parseLong(trimmed));
         }
+
         return defaultValue;
     }
 
@@ -172,6 +189,7 @@ public class QueueConnectionConfig {
             if (map != null) {
                 this.options.putAll(map);
             }
+
             return this;
         }
 

@@ -67,6 +67,7 @@ public class SyncQueue extends AbstractQueue {
         SyncJob job = new SyncJob(payload.getId(), queue, getConnectionName(), rawBody, payload, 1);
         JobContext context = new JobContext(job, queueManager);
         Optional<QueueConsumer<?>> consumerOpt = queueManager.getConsumerRegistry().resolve(payload);
+
         if (consumerOpt.isEmpty()) {
             QueueException ex = new QueueException("No consumer registered for handler: " + payload.getHandler());
             queueManager.getFailedJobProvider().log(getConnectionName(), queue, rawBody, ex);
@@ -74,32 +75,40 @@ public class SyncQueue extends AbstractQueue {
             notifyFailed(job, ex);
             throw ex;
         }
+
         QueueConsumer<?> consumer = consumerOpt.get();
         notifyBefore(job);
 
         try {
 
             queueManager.getConsumerRegistry().invoke(consumer, job, context);
+
             if (!job.isDeleted() && !job.isReleased() && !job.hasFailed()) {
                 job.delete();
             }
+
             if (!job.isReleased() && !job.hasFailed()) {
                 queueManager.getConsumerRegistry().notifySuccess(consumer, job, context);
             }
+
             notifyAfter(job);
         } catch (Throwable ex) {
             queueManager.getConsumerRegistry().notifyException(consumer, job, context, ex);
             notifyException(job, ex);
+
             if (job.isDeleted() && !job.hasFailed()) {
                 return;
             }
+
             queueManager.getFailedJobProvider().log(getConnectionName(), queue, rawBody, ex);
             queueManager.getConsumerRegistry().notifyFailed(consumer, job, context, ex);
             job.fail(ex);
             notifyFailed(job, ex);
+
             if (ex instanceof RuntimeException re) {
                 throw re;
             }
+
             throw new QueueException("Sync job execution failed: " + payload.getId(), ex);
         }
     }

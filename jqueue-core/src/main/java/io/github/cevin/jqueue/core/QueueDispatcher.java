@@ -61,15 +61,19 @@ public class QueueDispatcher {
         PendingDispatch pending = new PendingDispatch(
                 queueManager, QueueJob.HANDLER_PREFIX + job.getClass().getName(), job
         );
+
         if (job.connection() != null && !job.connection().isBlank()) {
             pending.onConnection(job.connection());
         }
+
         if (job.queue() != null && !job.queue().isBlank()) {
             pending.onQueue(job.queue());
         }
+
         if (job.delay() != null && !job.delay().isZero() && !job.delay().isNegative()) {
             pending.delay(job.delay());
         }
+
         pending.maxTries(job.maxTries());
         pending.backoff(job.backoff());
         pending.timeoutSeconds(job.timeoutSeconds());
@@ -89,12 +93,15 @@ public class QueueDispatcher {
     public PendingDispatch dispatch(QueueConsumer<?> consumer, Object data) {
 
         PendingDispatch pending = new PendingDispatch(queueManager, consumer.handlerName(), data);
+
         if (consumer.connection() != null && !consumer.connection().isBlank()) {
             pending.onConnection(consumer.connection());
         }
+
         if (consumer.queue() != null && !consumer.queue().isBlank()) {
             pending.onQueue(consumer.queue());
         }
+
         pending.maxTries(consumer.maxTries());
         pending.backoff(consumer.backoff());
         pending.timeoutSeconds(consumer.timeoutSeconds());
@@ -180,6 +187,7 @@ public class QueueDispatcher {
             if (values != null) {
                 this.metadata.putAll(values);
             }
+
             return this;
         }
 
@@ -215,10 +223,12 @@ public class QueueDispatcher {
             // Capture caller MDC traceId on the dispatching thread before any afterCommit deferral
             if ((traceId == null || traceId.isBlank()) && !metadata.containsKey(JobPayload.META_TRACE_ID)) {
                 String mdcTraceId = org.slf4j.MDC.get(queueManager.getTraceIdKey());
+
                 if (mdcTraceId != null && !mdcTraceId.isBlank()) {
                     traceId = mdcTraceId;
                 }
             }
+
             if (traceId != null && !traceId.isBlank()) {
                 metadata.put(JobPayload.META_TRACE_ID, traceId);
             }
@@ -236,9 +246,11 @@ public class QueueDispatcher {
 
             if (uniqueKey != null && !uniqueKey.isBlank()) {
                 String lockKey = "unique:" + uniqueKey;
+
                 if (!queueManager.getJobLockProvider().acquire(lockKey, uniqueTtl)) {
                     return null;
                 }
+
                 metadata.put("_jqueue_unique_lock", lockKey);
             }
 
@@ -273,6 +285,7 @@ public class QueueDispatcher {
                     java.time.Duration.ZERO,
                     null
             );
+
             for (QueueInterceptor interceptor : queueManager.getInterceptors()) {
                 if (!interceptor.onDispatching(dispatchingEvent)) {
                     return null;
@@ -296,14 +309,15 @@ public class QueueDispatcher {
                     java.time.Duration.ofNanos(System.nanoTime() - startNanos),
                     null
             );
+
             for (QueueInterceptor interceptor : queueManager.getInterceptors()) {
                 try {
-
                     interceptor.onDispatched(dispatchedEvent);
                 } catch (Throwable ignored) {
                     // Interceptors must never fail an already-dispatched job
                 }
             }
+
             return jobId;
         }
     }

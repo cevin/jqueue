@@ -20,14 +20,18 @@ public class InMemoryJobLockProvider implements JobLockProvider {
         if (key == null || key.isBlank()) {
             return false;
         }
+
         Instant expiry = locks.get(key);
+
         if (expiry == null) {
             return false;
         }
+
         if (!expiry.isAfter(Instant.now())) {
             locks.remove(key, expiry);
             return false;
         }
+
         return true;
     }
 
@@ -37,6 +41,7 @@ public class InMemoryJobLockProvider implements JobLockProvider {
         if (key == null || key.isBlank()) {
             return true;
         }
+
         Instant now = Instant.now();
         Instant expiresAt = now.plus((ttl == null || ttl.isNegative() || ttl.isZero())
                 ? Duration.ofMinutes(5) : ttl);
@@ -47,6 +52,7 @@ public class InMemoryJobLockProvider implements JobLockProvider {
                 acquired[0] = true;
                 return expiresAt;
             }
+
             return currentExpiry;
         });
         return acquired[0];

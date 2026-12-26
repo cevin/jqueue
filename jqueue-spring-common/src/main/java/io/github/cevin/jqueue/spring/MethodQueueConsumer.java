@@ -105,12 +105,15 @@ public class MethodQueueConsumer implements QueueConsumer<Object> {
             }
         } catch (InvocationTargetException e) {
             Throwable target = e.getTargetException();
+
             if (target instanceof Exception ex) {
                 throw ex;
             }
+
             if (target instanceof Error err) {
                 throw err;
             }
+
             throw new RuntimeException(target);
         }
     }

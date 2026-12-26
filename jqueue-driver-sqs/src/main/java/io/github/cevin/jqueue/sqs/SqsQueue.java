@@ -62,14 +62,18 @@ public class SqsQueue extends AbstractQueue {
     protected String resolveQueueUrl(String queue) {
 
         String target = resolveQueue(queue);
+
         if (target.startsWith("http://") || target.startsWith("https://")) {
             return target;
         }
+
         return queueUrlCache.computeIfAbsent(target, name -> {
             String fullName = name + suffix;
+
             if (!prefix.isBlank()) {
                 return prefix.endsWith("/") ? prefix + fullName : prefix + "/" + fullName;
             }
+
             return sqsOperations.getQueueUrl(fullName);
         });
     }
@@ -98,9 +102,11 @@ public class SqsQueue extends AbstractQueue {
 
         String url = resolveQueueUrl(queue);
         SqsOperations.ReceivedMessage msg = sqsOperations.receiveOne(url, waitTimeSeconds);
+
         if (msg == null) {
             return null;
         }
+
         JobPayload payload = deserializePayload(msg.body());
         return new SqsJob(this, queue, url, getConnectionName(),
                 msg.messageId(), msg.receiptHandle(), msg.body(), payload, msg.approximateReceiveCount());

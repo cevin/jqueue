@@ -99,9 +99,11 @@ public class SimpleSqsHttpClient implements SqsOperations {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("QueueUrl", queueUrl);
         body.put("MessageBody", messageBody);
+
         if (delaySeconds > 0) {
             body.put("DelaySeconds", delaySeconds);
         }
+
         JsonNode root = call("AmazonSQS.SendMessage", body);
         return root.path("MessageId").asText();
     }
@@ -117,19 +119,22 @@ public class SimpleSqsHttpClient implements SqsOperations {
 
         JsonNode root = call("AmazonSQS.ReceiveMessage", body);
         JsonNode messages = root.path("Messages");
+
         if (!messages.isArray() || messages.isEmpty()) {
             return null;
         }
+
         JsonNode m = messages.get(0);
         int attempts = 1;
         String countStr = m.path("Attributes").path("ApproximateReceiveCount").asText("");
+
         if (!countStr.isBlank()) {
             try {
-
                 attempts = Math.max(1, Integer.parseInt(countStr.trim()));
             } catch (NumberFormatException ignored) {
             }
         }
+
         return new ReceivedMessage(
                 m.path("MessageId").asText(),
                 m.path("ReceiptHandle").asText(),
@@ -215,10 +220,12 @@ public class SimpleSqsHttpClient implements SqsOperations {
         signedHeaders.append(";host");
         canonicalHeaders.append("x-amz-date:").append(amzDate).append('\n');
         signedHeaders.append(";x-amz-date");
+
         if (sessionToken != null && !sessionToken.isBlank()) {
             canonicalHeaders.append("x-amz-security-token:").append(sessionToken).append('\n');
             signedHeaders.append(";x-amz-security-token");
         }
+
         canonicalHeaders.append("x-amz-target:").append(target).append('\n');
         signedHeaders.append(";x-amz-target");
 
@@ -241,6 +248,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
         headers.put("X-Amz-Date", amzDate);
         headers.put("X-Amz-Target", target);
         headers.put("Authorization", authorization);
+
         if (sessionToken != null && !sessionToken.isBlank()) {
             headers.put("X-Amz-Security-Token", sessionToken);
         }
@@ -248,9 +256,11 @@ public class SimpleSqsHttpClient implements SqsOperations {
         HttpTransport.HttpResponseData response = httpTransport.execute(
                 new HttpTransport.HttpRequestData("POST", endpoint.toString(), headers, jsonBody, timeout)
         );
+
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             throw new QueueException("SQS HTTP " + response.statusCode() + " on " + target + ": " + response.body());
         }
+
         return response.body();
     }
 

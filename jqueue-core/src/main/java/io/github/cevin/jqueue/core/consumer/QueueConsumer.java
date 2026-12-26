@@ -83,10 +83,12 @@ public interface QueueConsumer<T> {
     default Duration retryBackoff(int attempt, Throwable exception) {
 
         List<Duration> schedule = backoffSchedule();
+
         if (schedule != null && !schedule.isEmpty()) {
             int index = Math.min(schedule.size() - 1, Math.max(0, attempt - 1));
             return schedule.get(index);
         }
+
         return backoff();
     }
 

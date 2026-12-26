@@ -61,24 +61,31 @@ public class JQueueSolonPlugin implements Plugin {
     public void start(AppContext context) {
 
         Props cfg = context.cfg();
+
         if (!cfg.getBool("jqueue.enabled", true)) {
             return;
         }
 
         JobSerializer serializer = context.getBean(JobSerializer.class);
+
         if (serializer == null) {
             serializer = new JacksonJobSerializer();
         }
+
         FailedJobProvider failedJobProvider = context.getBean(FailedJobProvider.class);
+
         if (failedJobProvider == null) {
             failedJobProvider = new InMemoryFailedJobProvider();
         }
+
         ConsumerRegistry consumerRegistry = context.getBean(ConsumerRegistry.class);
+
         if (consumerRegistry == null) {
             consumerRegistry = new ConsumerRegistry(serializer);
         }
 
         queueManager = context.getBean(QueueManager.class);
+
         if (queueManager == null) {
             queueManager = new QueueManager(serializer);
             queueManager.setConsumerRegistry(consumerRegistry);
@@ -86,34 +93,48 @@ public class JQueueSolonPlugin implements Plugin {
             queueManager.setDefaultConnection(cfg.get("jqueue.default-connection", "sync"));
 
             WorkerFactory workerFactory = context.getBean(WorkerFactory.class);
+
             if (workerFactory != null) {
                 queueManager.setWorkerFactory(workerFactory);
             }
+
             WorkerExecutorFactory executorFactory = context.getBean(WorkerExecutorFactory.class);
+
             if (executorFactory != null) {
                 queueManager.setWorkerExecutorFactory(executorFactory);
             }
+
             JobLockProvider lockProvider = context.getBean(JobLockProvider.class);
+
             if (lockProvider != null) {
                 queueManager.setJobLockProvider(lockProvider);
             }
+
             JobBatchRepository batchRepo = context.getBean(JobBatchRepository.class);
+
             if (batchRepo != null) {
                 queueManager.setBatchRepository(batchRepo);
             }
+
             DispatchTransactionSupport txSupport = context.getBean(DispatchTransactionSupport.class);
+
             if (txSupport != null) {
                 queueManager.setTransactionSupport(txSupport);
             }
+
             io.github.cevin.jqueue.core.http.HttpTransport httpTransport =
                     context.getBean(io.github.cevin.jqueue.core.http.HttpTransport.class);
+
             if (httpTransport != null) {
                 queueManager.setHttpTransport(httpTransport);
             }
+
             String httpTransportClass = cfg.get("jqueue.http-transport", null);
+
             if (httpTransportClass != null && !httpTransportClass.isBlank()) {
                 queueManager.registerHttpTransportClass(httpTransportClass);
             }
+
             queueManager.setJobInitializer(context::beanInject);
             queueManager.setBeanResolver(context::getBean);
 
@@ -123,12 +144,14 @@ public class JQueueSolonPlugin implements Plugin {
         }
 
         QueueDispatcher dispatcher = context.getBean(QueueDispatcher.class);
+
         if (dispatcher == null) {
             dispatcher = new QueueDispatcher(queueManager);
             context.wrapAndPut(QueueDispatcher.class, dispatcher);
         }
 
         QueueAdmin admin = context.getBean(QueueAdmin.class);
+
         if (admin == null) {
             admin = new DefaultQueueAdmin(queueManager);
             context.wrapAndPut(QueueAdmin.class, admin);
@@ -147,12 +170,15 @@ public class JQueueSolonPlugin implements Plugin {
             for (QueueServiceProvider provider : context.getBeansOfType(QueueServiceProvider.class)) {
                 queueManager.registerProvider(provider);
             }
+
             for (NamedQueueConnector connector : context.getBeansOfType(NamedQueueConnector.class)) {
                 queueManager.addConnector(connector);
             }
+
             for (WorkerListener listener : context.getBeansOfType(WorkerListener.class)) {
                 queueManager.addWorkerListener(listener);
             }
+
             for (QueueInterceptor interceptor : context.getBeansOfType(QueueInterceptor.class)) {
                 queueManager.addInterceptor(interceptor);
             }
@@ -177,15 +203,20 @@ public class JQueueSolonPlugin implements Plugin {
             // Register @QueueListener methods
             context.beanForeach(wrap -> {
                 Object bean = wrap.get(true);
+
                 if (bean == null) {
                     return;
                 }
+
                 Class<?> clz = wrap.clz();
+
                 for (Method method : clz.getDeclaredMethods()) {
                     QueueListener ann = method.getAnnotation(QueueListener.class);
+
                     if (ann == null) {
                         continue;
                     }
+
                     registerMethodListener(bean, clz, method, ann,
                             defaultConcurrency, defaultSleepMillis, defaultMaxTries,
                             defaultBackoffSeconds, exponentialBackoff, shutdownTimeoutSeconds);
@@ -284,15 +315,18 @@ public class JQueueSolonPlugin implements Plugin {
                     }
                 } catch (InvocationTargetException e) {
                     Throwable target = e.getTargetException();
+
                     if (target instanceof Exception ex) {
                         throw ex;
                     }
+
                     throw new RuntimeException(target);
                 }
             }
         };
 
         queueManager.getConsumerRegistry().register(consumer);
+
         if (ann.autoStart()) {
             WorkerOptions options = WorkerOptions.builder()
                     .concurrency(ann.concurrency() > 0 ? ann.concurrency() : defaultConcurrency)
@@ -311,9 +345,11 @@ public class JQueueSolonPlugin implements Plugin {
         if (params.length == 0) {
             return Void.class;
         }
+
         if (params.length == 1) {
             return JobContext.class.isAssignableFrom(params[0]) ? Void.class : params[0];
         }
+
         return JobContext.class.isAssignableFrom(params[0]) ? params[1] : params[0];
     }
 
@@ -325,14 +361,17 @@ public class JQueueSolonPlugin implements Plugin {
 
         QueueConnectionConfig cfg = queueManager.getConnectionConfig(resolvedConnection);
         String driver = cfg != null ? cfg.getDriver() : resolvedConnection;
+
         if ("sync".equalsIgnoreCase(driver)) {
             return;
         }
 
         String key = resolvedConnection + "::" + resolvedQueue;
+
         if (!registeredTargets.add(key)) {
             return;
         }
+
         workers.add(queueManager.createWorker(resolvedConnection, resolvedQueue, options));
     }
 
@@ -344,26 +383,32 @@ public class JQueueSolonPlugin implements Plugin {
                             context.getBean(io.github.cevin.jqueue.database.DatabaseJobStore.class);
                     io.github.cevin.jqueue.database.JdbcConnectionProvider cp =
                             context.getBean(io.github.cevin.jqueue.database.JdbcConnectionProvider.class);
+
                     if (cp == null) {
                         DataSource ds = context.getBean(DataSource.class);
+
                         if (ds != null) {
                             cp = io.github.cevin.jqueue.database.JdbcConnectionProvider.fromDataSource(ds);
                         } else {
                             java.sql.Connection conn = context.getBean(java.sql.Connection.class);
+
                             if (conn != null) {
                                 cp = io.github.cevin.jqueue.database.JdbcConnectionProvider.fromConnection(conn);
                             }
                         }
                     }
+
                     return new io.github.cevin.jqueue.database.DatabaseQueueServiceProvider(cp, store, false);
                 });
         tryRegisterProvider(manager, "io.github.cevin.jqueue.redis.RedisQueueServiceProvider",
                 () -> {
                     io.github.cevin.jqueue.redis.RedisClientAdapter adapter =
                             context.getBean(io.github.cevin.jqueue.redis.RedisClientAdapter.class);
+
                     if (adapter != null) {
                         return new io.github.cevin.jqueue.redis.RedisQueueServiceProvider(adapter);
                     }
+
                     redis.clients.jedis.JedisPool pool = context.getBean(redis.clients.jedis.JedisPool.class);
                     return pool != null
                             ? new io.github.cevin.jqueue.redis.RedisQueueServiceProvider(pool)
@@ -388,6 +433,7 @@ public class JQueueSolonPlugin implements Plugin {
                 () -> {
                     io.github.cevin.jqueue.sqs.SqsOperations ops =
                             context.getBean(io.github.cevin.jqueue.sqs.SqsOperations.class);
+
                     if (ops != null) {
                         return new io.github.cevin.jqueue.sqs.SqsQueueServiceProvider(ops);
                     }
@@ -396,6 +442,7 @@ public class JQueueSolonPlugin implements Plugin {
 
                         Class<?> sqsClientClass = Class.forName("software.amazon.awssdk.services.sqs.SqsClient");
                         Object client = context.getBean(sqsClientClass);
+
                         if (client != null) {
                             Class<?> adapterClass = Class.forName("io.github.cevin.jqueue.sqs.AwsSdkSqsAdapter");
                             io.github.cevin.jqueue.sqs.SqsOperations adapted = (io.github.cevin.jqueue.sqs.SqsOperations)
@@ -430,6 +477,7 @@ public class JQueueSolonPlugin implements Plugin {
 
             Class<?> clz = Class.forName(className);
             Object instance = clz.getDeclaredConstructor().newInstance();
+
             if (instance instanceof QueueServiceProvider provider) {
                 manager.registerProvider(provider);
             }
@@ -442,9 +490,11 @@ public class JQueueSolonPlugin implements Plugin {
     private void registerCustomDriversFromConfig(Props cfg, QueueManager manager) {
 
         Props driversProps = cfg.getProp("jqueue.drivers");
+
         if (driversProps == null || driversProps.isEmpty()) {
             return;
         }
+
         for (Map.Entry<Object, Object> entry : driversProps.entrySet()) {
             String driverName = String.valueOf(entry.getKey());
             String className = String.valueOf(entry.getValue());
@@ -455,18 +505,24 @@ public class JQueueSolonPlugin implements Plugin {
     private void registerConnectionsFromConfig(Props cfg, QueueManager manager) {
 
         Props connections = cfg.getProp("jqueue.connections");
+
         if (connections == null || connections.isEmpty()) {
             return;
         }
+
         Map<String, Props> grouped = new LinkedHashMap<>();
+
         for (String key : connections.stringPropertyNames()) {
             int dot = key.indexOf('.');
+
             if (dot <= 0) {
                 continue;
             }
+
             String connName = key.substring(0, dot);
             grouped.computeIfAbsent(connName, name -> connections.getProp(name));
         }
+
         for (Map.Entry<String, Props> entry : grouped.entrySet()) {
             String name = entry.getKey();
             Props p = entry.getValue();
@@ -475,9 +531,11 @@ public class JQueueSolonPlugin implements Plugin {
             long retryAfter = p.getLong("retry-after-seconds", p.getLong("retryAfterSeconds", 90L));
             Props optionsProps = p.getProp("options");
             Map<String, Object> options = new LinkedHashMap<>();
+
             if (optionsProps != null) {
                 optionsProps.forEach((k, v) -> options.put(String.valueOf(k), v));
             }
+
             manager.addConnectionConfig(QueueConnectionConfig.builder(name, driver)
                     .defaultQueue(defaultQueue)
                     .retryAfter(Duration.ofSeconds(retryAfter))

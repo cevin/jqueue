@@ -75,6 +75,7 @@ public class MemoryQueue extends AbstractQueue {
         QueueBucket b = bucket(queue);
         synchronized (b) {
             Entry entry = new Entry(id, rawBody, availableAt, 0, sequence.incrementAndGet());
+
             if (!availableAt.isAfter(Instant.now())) {
                 b.ready.addLast(entry);
             } else {
@@ -91,9 +92,11 @@ public class MemoryQueue extends AbstractQueue {
         synchronized (b) {
             migrateExpired(b, now);
             Entry entry = b.ready.pollFirst();
+
             if (entry == null) {
                 return null;
             }
+
             entry.attempts++;
             entry.reservedUntil = now.plus(retryAfter);
             b.reserved.add(entry);
@@ -120,6 +123,7 @@ public class MemoryQueue extends AbstractQueue {
             b.reserved.remove(entry);
             entry.reservedUntil = null;
             entry.availableAt = now.plus(delay);
+
             if (!entry.availableAt.isAfter(now)) {
                 b.ready.addLast(entry);
             } else {
@@ -133,6 +137,7 @@ public class MemoryQueue extends AbstractQueue {
         while (!b.delayed.isEmpty() && !b.delayed.peek().availableAt.isAfter(now)) {
             b.ready.addLast(b.delayed.poll());
         }
+
         while (!b.reserved.isEmpty() && b.reserved.peek().reservedUntil != null
                 && !b.reserved.peek().reservedUntil.isAfter(now)) {
             Entry expired = b.reserved.poll();

@@ -54,6 +54,7 @@ public class DatabaseQueueServiceProvider implements QueueServiceProvider {
     public void register(QueueManager manager) {
 
         manager.addConnector("database", createConnector(manager));
+
         if (useAsFailedJobProvider && connectionProvider != null) {
             manager.setFailedJobProvider(new DatabaseFailedJobProvider(connectionProvider));
         }

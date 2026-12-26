@@ -34,6 +34,7 @@ public interface Queue extends AutoCloseable {
         if (payloads == null || payloads.isEmpty()) {
             return;
         }
+
         for (JobPayload payload : payloads) {
             push(queue, payload);
         }
@@ -63,6 +64,7 @@ public interface Queue extends AutoCloseable {
         if (driverType.isInstance(this)) {
             return (T) this;
         }
+
         throw new ClassCastException("Queue of type " + getClass().getName()
                 + " cannot be unwrapped to " + driverType.getName());
     }

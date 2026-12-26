@@ -93,6 +93,7 @@ public final class JobBatchDispatcher {
         JobBatch batch = queueManager.getBatchRepository().create(
                 batchId, name, items.size(), thenHandler, catchHandler, finallyHandler, connectionName, queueName
         );
+
         for (BatchItem item : items) {
             String conn = item.connection() != null && !item.connection().isBlank() ? item.connection() : connectionName;
             String queue = item.queue() != null && !item.queue().isBlank() ? item.queue() : queueName;
@@ -103,25 +104,31 @@ public final class JobBatchDispatcher {
                     .metadata(META_BATCH_ID, batchId)
                     .send();
         }
+
         return batch;
     }
 
     public static void recordSuccess(QueueManager manager, Job job) {
 
         String batchId = job.getPayload().getMetadata().get(META_BATCH_ID);
+
         if (batchId == null || batchId.isBlank()) {
             return;
         }
+
         JobBatch batch = manager.getBatchRepository().recordSuccess(batchId);
+
         if (batch == null || !batch.finished()) {
             return;
         }
+
         if (batch.failedJobs() == 0 && batch.thenHandler() != null && !batch.thenHandler().isBlank()) {
             manager.dispatcher().dispatch(batch.thenHandler(), batchId)
                     .onConnection(batch.callbackConnection())
                     .onQueue(batch.callbackQueue())
                     .send();
         }
+
         if (batch.finallyHandler() != null && !batch.finallyHandler().isBlank()) {
             manager.dispatcher().dispatch(batch.finallyHandler(), batchId)
                     .onConnection(batch.callbackConnection())
@@ -133,19 +140,24 @@ public final class JobBatchDispatcher {
     public static void recordFailure(QueueManager manager, Job job) {
 
         String batchId = job.getPayload().getMetadata().get(META_BATCH_ID);
+
         if (batchId == null || batchId.isBlank()) {
             return;
         }
+
         JobBatch batch = manager.getBatchRepository().recordFailure(batchId, job.getJobId());
+
         if (batch == null) {
             return;
         }
+
         if (batch.failedJobs() == 1 && batch.catchHandler() != null && !batch.catchHandler().isBlank()) {
             manager.dispatcher().dispatch(batch.catchHandler(), batchId)
                     .onConnection(batch.callbackConnection())
                     .onQueue(batch.callbackQueue())
                     .send();
         }
+
         if (batch.finished() && batch.finallyHandler() != null && !batch.finallyHandler().isBlank()) {
             manager.dispatcher().dispatch(batch.finallyHandler(), batchId)
                     .onConnection(batch.callbackConnection())

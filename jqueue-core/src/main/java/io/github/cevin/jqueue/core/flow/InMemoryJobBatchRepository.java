@@ -41,9 +41,11 @@ public class InMemoryJobBatchRepository implements JobBatchRepository {
     public List<JobBatch> all() {
 
         List<JobBatch> out = new ArrayList<>();
+
         for (MutableBatch b : batches.values()) {
             out.add(b.snapshot());
         }
+
         return out;
     }
 
@@ -51,16 +53,20 @@ public class InMemoryJobBatchRepository implements JobBatchRepository {
     public JobBatch recordSuccess(String batchId) {
 
         MutableBatch b = batches.get(batchId);
+
         if (b == null) {
             return null;
         }
+
         synchronized (b) {
             if (b.pendingJobs > 0) {
                 b.pendingJobs--;
             }
+
             if (b.pendingJobs == 0 && b.finishedAt == null) {
                 b.finishedAt = Instant.now();
             }
+
             return b.snapshot();
         }
     }
@@ -69,20 +75,26 @@ public class InMemoryJobBatchRepository implements JobBatchRepository {
     public JobBatch recordFailure(String batchId, String jobId) {
 
         MutableBatch b = batches.get(batchId);
+
         if (b == null) {
             return null;
         }
+
         synchronized (b) {
             if (b.pendingJobs > 0) {
                 b.pendingJobs--;
             }
+
             b.failedJobs++;
+
             if (jobId != null) {
                 b.failedJobIds.add(jobId);
             }
+
             if (b.pendingJobs == 0 && b.finishedAt == null) {
                 b.finishedAt = Instant.now();
             }
+
             return b.snapshot();
         }
     }
@@ -91,14 +103,18 @@ public class InMemoryJobBatchRepository implements JobBatchRepository {
     public JobBatch cancel(String batchId) {
 
         MutableBatch b = batches.get(batchId);
+
         if (b == null) {
             return null;
         }
+
         synchronized (b) {
             b.cancelled = true;
+
             if (b.finishedAt == null) {
                 b.finishedAt = Instant.now();
             }
+
             return b.snapshot();
         }
     }

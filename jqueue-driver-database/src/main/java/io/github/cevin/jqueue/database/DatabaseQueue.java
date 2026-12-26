@@ -93,9 +93,11 @@ public class DatabaseQueue extends AbstractQueue {
         long nowSec = Instant.now().getEpochSecond();
         long expiredReservationSec = nowSec - Math.max(0L, retryAfter.toSeconds());
         DatabaseJobStore.StoredJob stored = jobStore.reserveNext(queue, nowSec, expiredReservationSec);
+
         if (stored == null) {
             return null;
         }
+
         JobPayload payload = deserializePayload(stored.payload());
         return new DatabaseJob(this, stored.id(), queue, getConnectionName(),
                 stored.payload(), payload, stored.attempts());

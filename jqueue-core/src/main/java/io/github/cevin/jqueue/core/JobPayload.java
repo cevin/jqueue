@@ -238,12 +238,15 @@ public class JobPayload {
             if (payload.handler == null || payload.handler.isBlank()) {
                 throw new IllegalArgumentException("JobPayload handler must not be blank");
             }
+
             if (payload.pushedAt == null) {
                 payload.pushedAt = Instant.now();
             }
+
             if (payload.availableAt == null) {
                 payload.availableAt = payload.pushedAt;
             }
+
             return payload;
         }
     }

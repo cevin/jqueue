@@ -32,7 +32,6 @@ public interface JdbcConnectionProvider {
         }
 
         try {
-
             connection.close();
         } catch (SQLException ignored) {
             // Best effort close
@@ -47,7 +46,6 @@ public interface JdbcConnectionProvider {
         Connection conn = getConnection();
 
         try {
-
             return callback.apply(conn);
         } finally {
             releaseConnection(conn);
@@ -93,15 +91,19 @@ public interface JdbcConnectionProvider {
         if (source == null) {
             return null;
         }
+
         if (source instanceof JdbcConnectionProvider provider) {
             return provider;
         }
+
         if (source instanceof DataSource ds) {
             return fromDataSource(ds);
         }
+
         if (source instanceof Connection conn) {
             return fromConnection(conn);
         }
+
         throw new IllegalArgumentException(
                 "Unsupported JDBC connection source: " + source.getClass().getName()
                         + " (expected JdbcConnectionProvider, javax.sql.DataSource, or java.sql.Connection)"

@@ -36,6 +36,7 @@ public class RedisJobLockProvider implements JobLockProvider {
         if (key == null || key.isBlank()) {
             return false;
         }
+
         return client.exists(fullKey(key));
     }
 
@@ -45,6 +46,7 @@ public class RedisJobLockProvider implements JobLockProvider {
         if (key == null || key.isBlank()) {
             return true;
         }
+
         long ttlMillis = (ttl == null || ttl.isNegative() || ttl.isZero())
                 ? Duration.ofMinutes(5).toMillis() : ttl.toMillis();
         return client.setIfAbsent(fullKey(key), "1", ttlMillis);

@@ -45,17 +45,22 @@ public class CloudflareConnector implements QueueConnector {
     protected CloudflareQueueClient resolveClient(QueueConnectionConfig config) {
 
         CloudflareQueueClient optionClient = config.getOption("client", CloudflareQueueClient.class);
+
         if (optionClient != null) {
             return optionClient;
         }
+
         String accountId = config.getString("accountId", null);
         String apiToken = config.getString("apiToken", null);
+
         if (accountId != null && !accountId.isBlank() && apiToken != null && !apiToken.isBlank()) {
             return createHttpClient(config, accountId, apiToken);
         }
+
         if (defaultClient != null) {
             return defaultClient;
         }
+
         throw new QueueException("Cloudflare queue requires either 'client' or 'accountId'+'apiToken' options");
     }
 
@@ -63,9 +68,11 @@ public class CloudflareConnector implements QueueConnector {
 
         io.github.cevin.jqueue.core.http.HttpTransport transport =
                 config.getOption("httpTransport", io.github.cevin.jqueue.core.http.HttpTransport.class);
+
         if (transport == null) {
             transport = queueManager.getHttpTransport();
         }
+
         return new JdkCloudflareQueueClient(
                 config.getString("endpoint", JdkCloudflareQueueClient.DEFAULT_BASE_URL),
                 accountId,
@@ -79,13 +86,17 @@ public class CloudflareConnector implements QueueConnector {
 
         Map<String, String> queueIds = new LinkedHashMap<>();
         Object mapOpt = config.getOption("queueIds");
+
         if (mapOpt instanceof Map<?, ?> rawMap) {
             rawMap.forEach((k, v) -> queueIds.put(String.valueOf(k), String.valueOf(v)));
         }
+
         String singleQueueId = config.getString("queueId", null);
+
         if (singleQueueId != null && !singleQueueId.isBlank()) {
             queueIds.putIfAbsent(config.getDefaultQueue(), singleQueueId);
         }
+
         return new CloudflareQueue(
                 config.getName(),
                 config.getDefaultQueue(),

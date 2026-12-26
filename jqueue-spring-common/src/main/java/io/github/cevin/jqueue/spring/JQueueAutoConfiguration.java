@@ -132,47 +132,59 @@ public class JQueueAutoConfiguration {
         manager.setHttpTransport(httpTransport);
         manager.setJobInitializer(applicationContext.getAutowireCapableBeanFactory()::autowireBean);
         manager.setBeanResolver(type -> applicationContext.getBeanProvider(type).getIfAvailable());
+
         if (properties.getHttpTransport() != null && !properties.getHttpTransport().isBlank()) {
             manager.registerHttpTransportClass(properties.getHttpTransport());
         }
+
         manager.setDefaultConnection(properties.getDefaultConnection());
 
         WorkerFactory customFactory = workerFactoryProvider.getIfAvailable();
+
         if (customFactory != null) {
             manager.setWorkerFactory(customFactory);
         }
 
         WorkerExecutorFactory customExecutorFactory = workerExecutorFactoryProvider.getIfAvailable();
+
         if (customExecutorFactory != null) {
             manager.setWorkerExecutorFactory(customExecutorFactory);
         }
 
         List<WorkerListener> listenerList = listeners.getIfAvailable();
+
         if (listenerList != null) {
             listenerList.forEach(manager::addWorkerListener);
         }
 
         List<QueueInterceptor> interceptorList = interceptors.getIfAvailable();
+
         if (interceptorList != null) {
             interceptorList.forEach(manager::addInterceptor);
         }
 
         List<QueueServiceProvider> providerList = providers.getIfAvailable();
+
         if (providerList != null) {
             providerList.forEach(manager::registerProvider);
         }
+
         List<NamedQueueConnector> connectorList = namedConnectors.getIfAvailable();
+
         if (connectorList != null) {
             connectorList.forEach(manager::addConnector);
         }
+
         for (Map.Entry<String, String> entry : properties.getDrivers().entrySet()) {
             manager.registerDriverClass(entry.getKey(), entry.getValue());
         }
+
         manager.boot();
 
         for (Map.Entry<String, JQueueProperties.ConnectionProperties> entry : properties.getConnections().entrySet()) {
             manager.addConnectionConfig(entry.getValue().toConfig(entry.getKey()));
         }
+
         return manager;
     }
 
@@ -212,6 +224,7 @@ public class JQueueAutoConfiguration {
             if (!SPRING_TX_PRESENT) {
                 return DispatchTransactionSupport.immediate();
             }
+
             return SpringTxAfterCommitSupport.INSTANCE;
         }
     }
@@ -268,17 +281,21 @@ public class JQueueAutoConfiguration {
 
             io.github.cevin.jqueue.database.DatabaseJobStore customStore = jobStore.getIfAvailable();
             JdbcConnectionProvider resolved = connectionProvider.getIfAvailable();
+
             if (resolved == null) {
                 DataSource ds = dataSource.getIfAvailable();
+
                 if (ds != null) {
                     resolved = SpringJdbcConnectionAdapter.wrap(ds);
                 } else {
                     Connection conn = connection.getIfAvailable();
+
                     if (conn != null) {
                         resolved = JdbcConnectionProvider.fromConnection(conn);
                     }
                 }
             }
+
             return new DatabaseQueueServiceProvider(resolved, customStore, false);
         }
     }
@@ -308,6 +325,7 @@ public class JQueueAutoConfiguration {
             if (SPRING_JDBC_PRESENT) {
                 return SpringTxAwareJdbcConnectionProvider.of(dataSource);
             }
+
             return JdbcConnectionProvider.fromDataSource(dataSource);
         }
     }
@@ -343,9 +361,11 @@ public class JQueueAutoConfiguration {
                 ApplicationContext applicationContext) {
 
             RedisClientAdapter adapter = redisClientAdapter.getIfAvailable();
+
             if (adapter == null) {
                 adapter = SpringRedisConnectionBridge.resolveFromContext(applicationContext);
             }
+
             return new RedisQueueServiceProvider(adapter);
         }
     }
@@ -376,6 +396,7 @@ public class JQueueAutoConfiguration {
             if (!SPRING_DATA_REDIS_PRESENT) {
                 return null;
             }
+
             return SpringRedisFactoryLookup.lookup(context);
         }
     }
@@ -402,11 +423,12 @@ public class JQueueAutoConfiguration {
                 ObjectProvider<com.rabbitmq.client.ConnectionFactory> rabbitConnectionFactory) {
 
             com.rabbitmq.client.Connection conn = rabbitConnection.getIfAvailable();
+
             if (conn == null) {
                 com.rabbitmq.client.ConnectionFactory factory = rabbitConnectionFactory.getIfAvailable();
+
                 if (factory != null) {
                     try {
-
                         conn = factory.newConnection();
                     } catch (Exception e) {
                         throw new io.github.cevin.jqueue.core.QueueException(
@@ -414,6 +436,7 @@ public class JQueueAutoConfiguration {
                     }
                 }
             }
+
             return new RabbitMqQueueServiceProvider(conn);
         }
     }
@@ -441,9 +464,11 @@ public class JQueueAutoConfiguration {
                 ApplicationContext applicationContext) {
 
             io.github.cevin.jqueue.sqs.SqsOperations ops = sqsOperations.getIfAvailable();
+
             if (ops != null) {
                 return new SqsQueueServiceProvider(ops);
             }
+
             return AwsSdkClientLookup.createProvider(applicationContext);
         }
     }
@@ -475,6 +500,7 @@ public class JQueueAutoConfiguration {
 
                 Class<?> sqsClientClass = Class.forName("software.amazon.awssdk.services.sqs.SqsClient");
                 Object client = context.getBeanProvider(sqsClientClass).getIfAvailable();
+
                 if (client != null) {
                     Class<?> adapterClass = Class.forName("io.github.cevin.jqueue.sqs.AwsSdkSqsAdapter");
                     io.github.cevin.jqueue.sqs.SqsOperations ops = (io.github.cevin.jqueue.sqs.SqsOperations)

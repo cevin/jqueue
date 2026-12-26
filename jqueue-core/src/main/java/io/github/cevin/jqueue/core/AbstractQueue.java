@@ -52,14 +52,17 @@ public abstract class AbstractQueue implements Queue {
         String targetQueue = resolveQueue(queue);
         payload.setQueue(targetQueue);
         Instant now = Instant.now();
+
         if (payload.getPushedAt() == null) {
             payload.setPushedAt(now);
         }
+
         if (delay != null && !delay.isZero() && !delay.isNegative()) {
             payload.setAvailableAt(now.plus(delay));
         } else if (payload.getAvailableAt() == null) {
             payload.setAvailableAt(now);
         }
+
         return payload;
     }
 
@@ -108,9 +111,11 @@ public abstract class AbstractQueue implements Queue {
     public String later(String queue, Duration delay, JobPayload payload) {
 
         Duration effectiveDelay = (delay == null || delay.isNegative()) ? Duration.ZERO : delay;
+
         if (effectiveDelay.isZero()) {
             return push(queue, payload);
         }
+
         String targetQueue = resolveQueue(queue);
         JobPayload prepared = preparePayload(targetQueue, payload, effectiveDelay);
         beforePush(targetQueue, prepared, effectiveDelay);

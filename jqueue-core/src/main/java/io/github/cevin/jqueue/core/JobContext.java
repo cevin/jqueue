@@ -95,6 +95,7 @@ public class JobContext {
         if (queueManager == null) {
             return null;
         }
+
         return queueManager.resolveBean(type);
     }
 }

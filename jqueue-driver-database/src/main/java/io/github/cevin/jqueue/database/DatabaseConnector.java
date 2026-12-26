@@ -58,12 +58,15 @@ public class DatabaseConnector implements QueueConnector {
     protected DatabaseJobStore resolveJobStore(QueueConnectionConfig config) {
 
         DatabaseJobStore optionStore = config.getOption("jobStore", DatabaseJobStore.class);
+
         if (optionStore != null) {
             return optionStore;
         }
+
         if (defaultJobStore != null) {
             return defaultJobStore;
         }
+
         JdbcConnectionProvider provider = resolveConnectionProvider(config);
         String table = config.getString("table", JdbcDatabaseJobStore.DEFAULT_JOBS_TABLE);
         return new JdbcDatabaseJobStore(provider, table);
@@ -83,26 +86,35 @@ public class DatabaseConnector implements QueueConnector {
     protected JdbcConnectionProvider resolveConnectionProvider(QueueConnectionConfig config) {
 
         Object providerOpt = config.getOption("connectionProvider");
+
         if (providerOpt != null) {
             return JdbcConnectionProvider.adapt(providerOpt);
         }
+
         Object connOpt = config.getOption("connection");
+
         if (connOpt != null) {
             return JdbcConnectionProvider.adapt(connOpt);
         }
+
         Object dsOpt = config.getOption("dataSource");
+
         if (dsOpt != null) {
             return JdbcConnectionProvider.adapt(dsOpt);
         }
+
         String url = config.getString("url", null);
+
         if (url != null && !url.isBlank()) {
             String username = config.getString("username", null);
             String password = config.getString("password", null);
             return JdbcConnectionProvider.fromJdbcUrl(url, username, password);
         }
+
         if (defaultConnectionProvider != null) {
             return defaultConnectionProvider;
         }
+
         throw new QueueException(
                 "Database queue requires 'jobStore', 'connectionProvider', 'connection', 'dataSource', or 'url' option"
         );

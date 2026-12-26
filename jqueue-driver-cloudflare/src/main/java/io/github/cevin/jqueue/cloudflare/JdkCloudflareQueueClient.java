@@ -70,9 +70,11 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
 
         Map<String, Object> req = new LinkedHashMap<>();
         req.put("body", body);
+
         if (delaySeconds > 0) {
             req.put("delay_seconds", delaySeconds);
         }
+
         JsonNode root = post(queueUrl(queueId, "/messages"), req);
         String msgId = root.path("result").path("message_id").asText("");
         return msgId.isBlank() ? null : msgId;
@@ -84,10 +86,13 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
         if (bodies == null || bodies.isEmpty()) {
             return;
         }
+
         List<Map<String, Object>> messages = new ArrayList<>(bodies.size());
+
         for (String b : bodies) {
             messages.add(Map.of("body", b));
         }
+
         post(queueUrl(queueId, "/messages/batch"), Map.of("messages", messages));
     }
 
@@ -102,9 +107,11 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
 
         JsonNode root = post(queueUrl(queueId, "/messages/pull"), req);
         JsonNode messages = root.path("result").path("messages");
+
         if (!messages.isArray() || messages.isEmpty()) {
             return null;
         }
+
         JsonNode m = messages.get(0);
         JsonNode bodyNode = m.path("body");
         String bodyStr = bodyNode.isTextual() ? bodyNode.asText() : bodyNode.toString();
@@ -130,9 +137,11 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
 
         Map<String, Object> retryEntry = new LinkedHashMap<>();
         retryEntry.put("lease_id", leaseId);
+
         if (delay != null && !delay.isZero() && !delay.isNegative()) {
             retryEntry.put("delay_seconds", delay.toSeconds());
         }
+
         post(queueUrl(queueId, "/messages/ack"), Map.of(
                 "retries", List.of(retryEntry)
         ));
@@ -155,15 +164,19 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
                             timeout
                     )
             );
+
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 throw new QueueException("Cloudflare Queues HTTP " + response.statusCode() + ": " + response.body());
             }
+
             JsonNode root = response.body() == null || response.body().isBlank()
                     ? objectMapper.createObjectNode()
                     : objectMapper.readTree(response.body());
+
             if (root.has("success") && !root.path("success").asBoolean(true)) {
                 throw new QueueException("Cloudflare Queues API error: " + response.body());
             }
+
             return root;
         } catch (QueueException e) {
             throw e;

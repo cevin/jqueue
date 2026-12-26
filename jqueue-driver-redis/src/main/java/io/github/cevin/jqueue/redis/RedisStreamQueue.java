@@ -119,6 +119,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
         RedisClientAdapter.StreamMessage reclaimed = getClient().claimExpired(
                 key, consumerGroup, consumerName, getRetryAfter().toMillis()
         );
+
         if (reclaimed != null) {
             return toStreamJob(queue, key, reclaimed);
         }
@@ -126,9 +127,11 @@ public class RedisStreamQueue extends AbstractRedisQueue {
         List<RedisClientAdapter.StreamMessage> entries = getClient().xreadGroup(
                 consumerGroup, consumerName, key, 1, blockMillis
         );
+
         if (entries == null || entries.isEmpty()) {
             return null;
         }
+
         return toStreamJob(queue, key, entries.get(0));
     }
 
@@ -137,6 +140,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
         if (initializedGroups.contains(streamKey)) {
             return;
         }
+
         getClient().xgroupCreate(streamKey, consumerGroup, "0-0", true);
         initializedGroups.add(streamKey);
     }
@@ -165,6 +169,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
 
         String key = streamKey(queue);
         getClient().xack(key, consumerGroup, entryId);
+
         if (deleteOnAck) {
             getClient().xdel(key, entryId);
         }
@@ -174,9 +179,11 @@ public class RedisStreamQueue extends AbstractRedisQueue {
 
         String key = streamKey(queue);
         getClient().xack(key, consumerGroup, entryId);
+
         if (deleteOnAck) {
             getClient().xdel(key, entryId);
         }
+
         if (delay == null || delay.isZero() || delay.isNegative()) {
             getClient().xadd(key, PAYLOAD_FIELD, rawBody);
         } else {

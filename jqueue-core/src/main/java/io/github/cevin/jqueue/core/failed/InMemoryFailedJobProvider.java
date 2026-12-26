@@ -63,6 +63,7 @@ public class InMemoryFailedJobProvider implements FailedJobProvider {
         if (exception == null) {
             return "";
         }
+
         StringWriter sw = new StringWriter();
         exception.printStackTrace(new PrintWriter(sw));
         return sw.toString();

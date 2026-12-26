@@ -51,24 +51,32 @@ public class SqsConnector implements QueueConnector {
     protected SqsOperations resolveOperations(QueueConnectionConfig config) {
 
         SqsOperations opsOpt = config.getOption("sqsOperations", SqsOperations.class);
+
         if (opsOpt != null) {
             return opsOpt;
         }
+
         Object clientOpt = config.getOption("sqsClient");
+
         if (clientOpt != null) {
             return AwsSdkFactoryBridge.wrapClient(clientOpt);
         }
+
         String accessKey = config.getString("accessKey", null);
         String secretKey = config.getString("secretKey", null);
+
         if (accessKey != null && !accessKey.isBlank() && secretKey != null && !secretKey.isBlank()) {
             return createSimpleHttpClient(config, accessKey, secretKey);
         }
+
         if (defaultOperations != null) {
             return defaultOperations;
         }
+
         if (AwsSdkFactoryBridge.isAwsSdkPresent()) {
             return AwsSdkFactoryBridge.createDefault(config);
         }
+
         throw new QueueException(
                 "SQS queue requires either 'sqsOperations', 'sqsClient', 'accessKey'/'secretKey' (for SimpleSqsHttpClient), "
                         + "or AWS SDK v2 on the classpath"
@@ -79,9 +87,11 @@ public class SqsConnector implements QueueConnector {
 
         io.github.cevin.jqueue.core.http.HttpTransport transport =
                 config.getOption("httpTransport", io.github.cevin.jqueue.core.http.HttpTransport.class);
+
         if (transport == null) {
             transport = queueManager.getHttpTransport();
         }
+
         return new SimpleSqsHttpClient(
                 accessKey,
                 secretKey,
@@ -135,13 +145,17 @@ public class SqsConnector implements QueueConnector {
         static SqsOperations createDefault(QueueConnectionConfig config) {
             var builder = SqsClient.builder();
             String region = config.getString("region", null);
+
             if (region != null && !region.isBlank()) {
                 builder.region(software.amazon.awssdk.regions.Region.of(region));
             }
+
             String endpoint = config.getString("endpoint", null);
+
             if (endpoint != null && !endpoint.isBlank()) {
                 builder.endpointOverride(java.net.URI.create(endpoint));
             }
+
             return new AwsSdkSqsAdapter(builder.build(), true);
         }
     }

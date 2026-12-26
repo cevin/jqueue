@@ -44,6 +44,7 @@ public class DatabaseJobLockProvider implements JobLockProvider {
         if (key == null || key.isBlank()) {
             return false;
         }
+
         long nowSec = Instant.now().getEpochSecond();
         String sql = "SELECT expires_at FROM " + table + " WHERE lock_key = ?";
 
@@ -55,7 +56,6 @@ public class DatabaseJobLockProvider implements JobLockProvider {
                     ps.setString(1, key);
 
                     try (ResultSet rs = ps.executeQuery()) {
-
                         return rs.next() && rs.getLong(1) > nowSec;
                     }
                 }
@@ -71,6 +71,7 @@ public class DatabaseJobLockProvider implements JobLockProvider {
         if (key == null || key.isBlank()) {
             return true;
         }
+
         long nowSec = Instant.now().getEpochSecond();
         long ttlSec = (ttl == null || ttl.isNegative() || ttl.isZero())
                 ? Duration.ofMinutes(5).toSeconds() : Math.max(1L, ttl.toSeconds());
@@ -110,6 +111,7 @@ public class DatabaseJobLockProvider implements JobLockProvider {
         if (key == null || key.isBlank()) {
             return;
         }
+
         String sql = "DELETE FROM " + table + " WHERE lock_key = ?";
 
         try {

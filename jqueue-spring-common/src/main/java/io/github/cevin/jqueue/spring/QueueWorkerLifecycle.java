@@ -37,17 +37,20 @@ public class QueueWorkerLifecycle implements SmartLifecycle {
         // Skip background polling workers for synchronous driver
         var config = queueManager.getConnectionConfig(resolvedConnection);
         String driver = config != null ? config.getDriver() : resolvedConnection;
+
         if ("sync".equalsIgnoreCase(driver)) {
             return;
         }
 
         String key = resolvedConnection + "::" + resolvedQueue;
+
         if (!registeredTargets.add(key)) {
             return;
         }
 
         QueueWorker worker = queueManager.createWorker(resolvedConnection, resolvedQueue, options);
         workers.add(worker);
+
         if (running && properties.isAutoStartWorkers()) {
             worker.start();
         }
@@ -66,7 +69,9 @@ public class QueueWorkerLifecycle implements SmartLifecycle {
         if (running) {
             return;
         }
+
         running = true;
+
         if (properties.isAutoStartWorkers()) {
             synchronized (workers) {
                 for (QueueWorker worker : workers) {

@@ -117,10 +117,12 @@ public class QueueManager implements AutoCloseable {
 
         Objects.requireNonNull(provider, "provider must not be null");
         providers.add(provider);
+
         if (booted) {
             provider.register(this);
             provider.boot(this);
         }
+
         return this;
     }
 
@@ -129,15 +131,19 @@ public class QueueManager implements AutoCloseable {
         if (booted) {
             return this;
         }
+
         loadServiceProviders();
         List<QueueServiceProvider> ordered = new ArrayList<>(providers);
         ordered.sort(Comparator.comparingInt(QueueServiceProvider::order));
+
         for (QueueServiceProvider provider : ordered) {
             provider.register(this);
         }
+
         for (QueueServiceProvider provider : ordered) {
             provider.boot(this);
         }
+
         booted = true;
         return this;
     }
@@ -149,9 +155,11 @@ public class QueueManager implements AutoCloseable {
     protected void loadServiceProviders() {
 
         ServiceLoader<QueueServiceProvider> loader = ServiceLoader.load(QueueServiceProvider.class);
+
         for (QueueServiceProvider discovered : loader) {
             boolean alreadyRegistered = providers.stream()
                     .anyMatch(p -> discovered.getClass().isAssignableFrom(p.getClass()));
+
             if (!alreadyRegistered) {
                 providers.add(discovered);
             }
@@ -174,16 +182,19 @@ public class QueueManager implements AutoCloseable {
         try {
 
             Class<?> clazz = Class.forName(className);
+
             if (QueueConnector.class.isAssignableFrom(clazz)) {
                 QueueConnector connector = instantiateConnector(clazz);
                 return addConnector(driverName, connector);
             }
+
             if (QueueServiceProvider.class.isAssignableFrom(clazz)) {
                 Constructor<?> ctor = clazz.getDeclaredConstructor();
                 ctor.setAccessible(true);
                 QueueServiceProvider provider = (QueueServiceProvider) ctor.newInstance();
                 return registerProvider(provider);
             }
+
             throw new QueueException("Driver class " + className
                     + " must implement QueueConnector or QueueServiceProvider");
         } catch (QueueException e) {
@@ -237,9 +248,11 @@ public class QueueManager implements AutoCloseable {
     public QueueConnector getConnector(String driver) {
 
         QueueConnector connector = connectors.get(driver.toLowerCase());
+
         if (connector == null) {
             throw new QueueException("No connector registered for driver: " + driver);
         }
+
         return connector;
     }
 
@@ -249,9 +262,11 @@ public class QueueManager implements AutoCloseable {
         configs.put(config.getName(), config);
         // Clear cached instance so updated config takes effect cleanly
         Queue removed = connections.remove(config.getName());
+
         if (removed != null) {
             removed.close();
         }
+
         return this;
     }
 
@@ -301,6 +316,7 @@ public class QueueManager implements AutoCloseable {
     protected Queue resolveConnection(String name) {
 
         QueueConnectionConfig config = configs.get(name);
+
         if (config == null) {
             // If a connector exists with the same name as the connection, auto-create default config
             if (hasConnector(name)) {
@@ -309,6 +325,7 @@ public class QueueManager implements AutoCloseable {
                 throw new QueueException("Queue connection not configured: " + name);
             }
         }
+
         QueueConnector connector = getConnector(config.getDriver());
         return connector.connect(config);
     }
@@ -333,9 +350,11 @@ public class QueueManager implements AutoCloseable {
     public QueueManager setConsumerRegistry(ConsumerRegistry consumerRegistry) {
 
         this.consumerRegistry = Objects.requireNonNull(consumerRegistry, "consumerRegistry must not be null");
+
         if (this.jobInitializer != null) {
             this.consumerRegistry.setJobInitializer(this.jobInitializer);
         }
+
         return this;
     }
 
@@ -412,6 +431,7 @@ public class QueueManager implements AutoCloseable {
         if (beanResolver == null || type == null) {
             return null;
         }
+
         return (T) beanResolver.apply(type);
     }
 
@@ -428,9 +448,11 @@ public class QueueManager implements AutoCloseable {
         try {
 
             Class<?> clazz = Class.forName(className);
+
             if (!HttpTransport.class.isAssignableFrom(clazz)) {
                 throw new QueueException("Class " + className + " must implement HttpTransport");
             }
+
             Constructor<?> ctor = clazz.getDeclaredConstructor();
             ctor.setAccessible(true);
             return setHttpTransport((HttpTransport) ctor.newInstance());
@@ -523,6 +545,7 @@ public class QueueManager implements AutoCloseable {
             shutdownHookThread = new Thread(this::gracefulShutdown, "jqueue-shutdown-hook");
             Runtime.getRuntime().addShutdownHook(shutdownHookThread);
         }
+
         return this;
     }
 
@@ -533,12 +556,12 @@ public class QueueManager implements AutoCloseable {
 
         for (QueueWorker worker : managedWorkers) {
             try {
-
                 worker.stop();
             } catch (Exception ignored) {
                 // Best effort graceful stop
             }
         }
+
         managedWorkers.clear();
         close();
     }
@@ -553,12 +576,12 @@ public class QueueManager implements AutoCloseable {
 
         for (Queue queue : connections.values()) {
             try {
-
                 queue.close();
             } catch (Exception ignored) {
                 // Best effort shutdown
             }
         }
+
         connections.clear();
     }
 }

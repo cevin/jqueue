@@ -119,6 +119,7 @@ public class RocketMqQueue extends AbstractQueue {
         Message message = new Message(topic, messageTag, rawPayload.getBytes(StandardCharsets.UTF_8));
         message.putUserProperty(ATTEMPTS_PROP, String.valueOf(attempts));
         int delayLevel = resolveDelayLevel(delay);
+
         if (delayLevel > 0) {
             message.setDelayTimeLevel(delayLevel);
         }
@@ -140,12 +141,15 @@ public class RocketMqQueue extends AbstractQueue {
         if (delay == null || delay.isZero() || delay.isNegative()) {
             return 0;
         }
+
         long seconds = Math.max(1L, delay.toSeconds());
+
         for (int i = 0; i < DELAY_LEVEL_SECONDS.length; i++) {
             if (seconds <= DELAY_LEVEL_SECONDS[i]) {
                 return i + 1;
             }
         }
+
         return DELAY_LEVEL_SECONDS.length;
     }
 
@@ -155,18 +159,23 @@ public class RocketMqQueue extends AbstractQueue {
         ensureSubscribed(queue);
         BlockingQueue<MessageExt> buffer = buffers.computeIfAbsent(queue, k -> new LinkedBlockingQueue<>());
         MessageExt ext = buffer.poll();
+
         if (ext == null) {
             List<MessageExt> polled = consumer.poll(pollTimeoutMillis);
+
             if (polled != null) {
                 for (MessageExt item : polled) {
                     buffers.computeIfAbsent(item.getTopic(), k -> new LinkedBlockingQueue<>()).offer(item);
                 }
             }
+
             ext = buffer.poll();
         }
+
         if (ext == null) {
             return null;
         }
+
         String raw = new String(ext.getBody(), StandardCharsets.UTF_8);
         JobPayload payload = deserializePayload(raw);
         int attempts = extractAttempts(ext);
@@ -176,13 +185,14 @@ public class RocketMqQueue extends AbstractQueue {
     protected int extractAttempts(MessageExt ext) {
 
         String prop = ext.getUserProperty(ATTEMPTS_PROP);
+
         if (prop != null && !prop.isBlank()) {
             try {
-
                 return Math.max(1, Integer.parseInt(prop.trim()));
             } catch (NumberFormatException ignored) {
             }
         }
+
         return Math.max(1, ext.getReconsumeTimes() + 1);
     }
 
@@ -190,7 +200,6 @@ public class RocketMqQueue extends AbstractQueue {
 
         if (subscribedTopics.add(topic)) {
             try {
-
                 consumer.subscribe(topic, tag);
             } catch (MQClientException e) {
                 subscribedTopics.remove(topic);

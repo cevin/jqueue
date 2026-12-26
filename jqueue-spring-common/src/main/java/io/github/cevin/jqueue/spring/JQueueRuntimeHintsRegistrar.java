@@ -58,8 +58,10 @@ public class JQueueRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
                             hint -> hint.withMembers(MemberCategory.INVOKE_DECLARED_CONSTRUCTORS)
                     );
                 }
+
                 continue;
             }
+
             hints.reflection().registerTypeIfPresent(
                     classLoader,
                     optionalType,

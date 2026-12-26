@@ -36,6 +36,7 @@ public class RabbitMqConnector implements QueueConnector {
         Connection optionConn = config.getOption("connection", Connection.class);
         boolean ownsConnection = false;
         Connection connection;
+
         if (optionConn != null) {
             connection = optionConn;
         } else if (defaultConnection != null) {
@@ -44,6 +45,7 @@ public class RabbitMqConnector implements QueueConnector {
             connection = createConnection(config);
             ownsConnection = true;
         }
+
         return createQueue(config, connection, ownsConnection);
     }
 
@@ -70,7 +72,6 @@ public class RabbitMqConnector implements QueueConnector {
         factory.setVirtualHost(config.getString("virtualHost", "/"));
 
         try {
-
             return factory.newConnection();
         } catch (IOException | TimeoutException e) {
             throw new QueueException("Failed to connect to RabbitMQ broker", e);

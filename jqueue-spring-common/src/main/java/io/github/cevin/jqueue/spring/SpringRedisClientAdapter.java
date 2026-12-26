@@ -52,7 +52,6 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
         RedisConnection conn = RedisConnectionUtils.getConnection(connectionFactory);
 
         try {
-
             return callback.doInRedis(conn);
         } finally {
             RedisConnectionUtils.releaseConnection(conn, connectionFactory);
@@ -73,12 +72,15 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
         byte[][] packed = new byte[keys.size() + args.size()][];
         int i = 0;
+
         for (String key : keys) {
             packed[i++] = bytes(key);
         }
+
         for (String arg : args) {
             packed[i++] = bytes(arg);
         }
+
         return packed;
     }
 
@@ -113,10 +115,13 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
             Object res = conn.scriptingCommands().eval(
                     bytes(script), ReturnType.MULTI, keys.size(), packKeysAndArgs(keys, args)
             );
+
             if (!(res instanceof List<?> list) || list.isEmpty()) {
                 return null;
             }
+
             List<String> out = new ArrayList<>(list.size());
+
             for (Object item : list) {
                 if (item instanceof byte[] b) {
                     out.add(str(b));
@@ -124,6 +129,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
                     out.add(String.valueOf(item));
                 }
             }
+
             return out;
         });
     }
@@ -164,7 +170,6 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
         execute(conn -> {
             try {
-
                 conn.streamCommands().xGroupCreate(bytes(key), group, ReadOffset.from(startId), mkStream);
             } catch (RuntimeException ex) {
                 if (!isBusyGroup(ex)) {
@@ -178,13 +183,17 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
     private static boolean isBusyGroup(Throwable ex) {
 
         Throwable curr = ex;
+
         while (curr != null) {
             String msg = curr.getMessage();
+
             if (msg != null && msg.contains("BUSYGROUP")) {
                 return true;
             }
+
             curr = curr.getCause();
         }
+
         return false;
     }
 
@@ -194,21 +203,27 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
         return execute(conn -> {
             StreamReadOptions options = StreamReadOptions.empty().count(count);
+
             if (blockMillis > 0) {
                 options = options.block(Duration.ofMillis(blockMillis));
             }
+
             List<ByteRecord> records = conn.streamCommands().xReadGroup(
                     Consumer.from(group, consumer),
                     options,
                     StreamOffset.create(bytes(key), ReadOffset.lastConsumed())
             );
+
             if (records == null || records.isEmpty()) {
                 return List.of();
             }
+
             List<StreamMessage> out = new ArrayList<>(records.size());
+
             for (ByteRecord record : records) {
                 out.add(toStreamMessage(record));
             }
+
             return out;
         });
     }
@@ -272,6 +287,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
         if (minIdleMillis <= 0) {
             return null;
         }
+
         return execute(conn -> {
             byte[] keyBytes = bytes(key);
             PendingMessages pending = conn.streamCommands().xPending(
@@ -280,13 +296,17 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
                     Range.unbounded(),
                     1L
             );
+
             if (pending == null || pending.isEmpty()) {
                 return null;
             }
+
             PendingMessage candidate = pending.get(0);
+
             if (candidate.getElapsedTimeSinceLastDelivery().toMillis() < minIdleMillis) {
                 return null;
             }
+
             List<ByteRecord> claimed = conn.streamCommands().xClaim(
                     keyBytes,
                     group,
@@ -294,9 +314,11 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
                     RedisStreamCommands.XClaimOptions.minIdle(Duration.ofMillis(minIdleMillis))
                             .ids(candidate.getId())
             );
+
             if (claimed == null || claimed.isEmpty()) {
                 return null;
             }
+
             return toStreamMessage(claimed.get(0));
         });
     }
@@ -313,6 +335,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
                         Range.closed(id, id),
                         1L
                 );
+
                 if (pending != null && !pending.isEmpty()) {
                     return Math.max(1L, pending.get(0).getTotalDeliveryCount());
                 }

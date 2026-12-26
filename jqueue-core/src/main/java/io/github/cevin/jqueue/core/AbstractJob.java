@@ -91,6 +91,7 @@ public abstract class AbstractJob implements Job {
     public void release(Duration delay) {
 
         Duration effective = (delay == null || delay.isNegative()) ? Duration.ZERO : delay;
+
         if (!released && !deleted) {
             doRelease(effective);
             released = true;

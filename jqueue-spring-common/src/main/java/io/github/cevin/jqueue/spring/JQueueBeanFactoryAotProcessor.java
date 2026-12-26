@@ -39,18 +39,22 @@ public class JQueueBeanFactoryAotProcessor implements BeanFactoryInitializationA
 
         for (String beanName : beanFactory.getBeanDefinitionNames()) {
             Class<?> beanType = beanFactory.getType(beanName, false);
+
             if (beanType == null) {
                 continue;
             }
+
             // 1) Discover @QueueListener methods and their payload parameter types
             Map<Method, QueueListener> methods = MethodIntrospector.selectMethods(
                     beanType,
                     (MethodIntrospector.MetadataLookup<QueueListener>) m ->
                             AnnotatedElementUtils.findMergedAnnotation(m, QueueListener.class)
             );
+
             for (Method method : methods.keySet()) {
                 listenerMethods.add(method);
                 Class<?> payloadType = resolvePayloadType(method);
+
                 if (payloadType != null && payloadType != Void.class && payloadType != String.class) {
                     payloadTypes.add(payloadType);
                 }
@@ -80,9 +84,11 @@ public class JQueueBeanFactoryAotProcessor implements BeanFactoryInitializationA
 
         return (generationContext, beanFactoryInitializationCode) -> {
             RuntimeHints hints = generationContext.getRuntimeHints();
+
             for (Method method : listenerMethods) {
                 hints.reflection().registerMethod(method, ExecutableMode.INVOKE);
             }
+
             for (Class<?> payloadType : payloadTypes) {
                 BINDING_HINTS.registerReflectionHints(hints.reflection(), payloadType);
             }
@@ -92,12 +98,15 @@ public class JQueueBeanFactoryAotProcessor implements BeanFactoryInitializationA
     private static Class<?> resolvePayloadType(Method method) {
 
         Class<?>[] params = method.getParameterTypes();
+
         if (params.length == 0) {
             return Void.class;
         }
+
         if (params.length == 1) {
             return JobContext.class.isAssignableFrom(params[0]) ? Void.class : params[0];
         }
+
         return JobContext.class.isAssignableFrom(params[0]) ? params[1] : params[0];
     }
 }

@@ -110,7 +110,6 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
                     ps.setString(1, id);
 
                     try (ResultSet rs = ps.executeQuery()) {
-
                         return rs.next() ? Optional.of(mapRow(rs)) : Optional.empty();
                     }
                 }
@@ -148,7 +147,6 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
 
             connectionProvider.withConnection(conn -> {
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
-
                     ps.executeUpdate();
                 }
                 return null;

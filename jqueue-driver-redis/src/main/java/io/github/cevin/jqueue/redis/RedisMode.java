@@ -18,6 +18,7 @@ public enum RedisMode {
         if (value == null || value.isBlank()) {
             return LUA;
         }
+
         return switch (value.trim().toLowerCase()) {
             case "stream", "streams" -> STREAM;
             default -> LUA;

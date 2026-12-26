@@ -57,20 +57,27 @@ public class RedisConnector implements QueueConnector {
     protected RedisClientAdapter resolveAdapter(QueueConnectionConfig config) {
 
         RedisClientAdapter optionAdapter = config.getOption("redisAdapter", RedisClientAdapter.class);
+
         if (optionAdapter != null) {
             return optionAdapter;
         }
+
         JedisPool optionPool = config.getOption("jedisPool", JedisPool.class);
+
         if (optionPool != null) {
             return new JedisClientAdapter(optionPool, false);
         }
+
         Jedis optionJedis = config.getOption("jedis", Jedis.class);
+
         if (optionJedis != null) {
             return new JedisClientAdapter(optionJedis);
         }
+
         if (defaultAdapter != null) {
             return defaultAdapter;
         }
+
         return new JedisClientAdapter(buildPool(config), true);
     }
 

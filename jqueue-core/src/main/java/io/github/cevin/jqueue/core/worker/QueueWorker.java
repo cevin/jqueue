@@ -162,13 +162,13 @@ public class QueueWorker implements AutoCloseable {
             executorShutdownManaged = executorFactory.isShutdownManaged();
 
             for (int i = 0; i < concurrency; i++) {
-                executor.submit(this::runLoop);
+                executor.submit(() -> runLoop());
             }
 
             String connName = connectionName;
+
             for (QueueInterceptor interceptor : snapshotInterceptors()) {
                 try {
-
                     interceptor.onWorkerStarting(connName, resolvedQueue);
                 } catch (Throwable ex) {
                     emitLog(QueueLogEvent.ofWorker(
@@ -193,20 +193,22 @@ public class QueueWorker implements AutoCloseable {
                 sleepWhenEmpty();
                 continue;
             }
+
             if (options.getMaxJobs() > 0 && processedJobs.get() >= options.getMaxJobs()) {
                 running.set(false);
                 break;
             }
+
             boolean processed = false;
 
             try {
-
                 processed = runNextJob();
             } catch (Throwable ex) {
                 handleWorkerLoopError(ex);
                 sleepWhenEmpty();
                 continue;
             }
+
             if (!processed) {
                 sleepWhenEmpty();
             }
@@ -230,9 +232,9 @@ public class QueueWorker implements AutoCloseable {
                         + "' (worker stays alive): " + ex.getMessage(),
                 ex
         ));
+
         for (QueueInterceptor interceptor : snapshotInterceptors()) {
             try {
-
                 interceptor.onWorkerError(connectionName, queueName, ex);
             } catch (Throwable hookEx) {
                 emitLog(QueueLogEvent.ofWorker(
@@ -257,9 +259,11 @@ public class QueueWorker implements AutoCloseable {
         Queue queue = queueManager.connection(connectionName);
         String targetQueue = resolveQueueName(queue);
         Job job = popNextJob(queue, targetQueue);
+
         if (job == null) {
             return false;
         }
+
         processJob(job);
         processedJobs.incrementAndGet();
         return true;
@@ -286,12 +290,12 @@ public class QueueWorker implements AutoCloseable {
         String traceIdKey = queueManager.getTraceIdKey();
         String previousTraceId = org.slf4j.MDC.get(traceIdKey);
         String jobTraceId = job.getPayload().getTraceId();
+
         if (jobTraceId != null && !jobTraceId.isBlank()) {
             org.slf4j.MDC.put(traceIdKey, jobTraceId);
         }
 
         try {
-
             doProcessJob(job);
         } finally {
             if (previousTraceId == null) {
@@ -307,6 +311,7 @@ public class QueueWorker implements AutoCloseable {
         notifyInterceptors(QueueEvent.ofJob(QueueEvent.EventType.JOB_RECEIVED, job, Duration.ZERO, Duration.ZERO, null));
         JobContext context = createJobContext(job);
         Optional<QueueConsumer<?>> consumerOpt = resolveConsumer(job);
+
         if (consumerOpt.isEmpty()) {
             QueueException ex = new QueueException("No consumer registered for handler: "
                     + job.getPayload().getHandler() + " on queue: " + job.getQueue());
@@ -323,16 +328,18 @@ public class QueueWorker implements AutoCloseable {
         try {
 
             queueManager.getConsumerRegistry().invoke(consumer, job, context);
+
             if (!job.isDeleted() && !job.isReleased() && !job.hasFailed()) {
                 job.delete();
             }
+
             Duration elapsed = Duration.ofNanos(System.nanoTime() - startNanos);
             lastProcessedAt = Instant.now();
+
             if (!job.isReleased() && !job.hasFailed()) {
                 releaseUniqueLockIfPresent(job);
 
                 try {
-
                     queueManager.getConsumerRegistry().notifySuccess(consumer, job, context);
                 } catch (Exception hookEx) {
                     emitJobLog(QueueLogEvent.Level.ERROR, "hook.error", job,
@@ -343,6 +350,7 @@ public class QueueWorker implements AutoCloseable {
                 JobChain.advanceOnSuccess(queueManager, job);
                 JobBatchDispatcher.recordSuccess(queueManager, job);
             }
+
             afterProcess(job);
         } catch (Throwable ex) {
             lastError = ex.getMessage();
@@ -355,6 +363,7 @@ public class QueueWorker implements AutoCloseable {
     private void releaseUniqueLockIfPresent(Job job) {
 
         String lockKey = job.getPayload().getMetadata().get("_jqueue_unique_lock");
+
         if (lockKey != null && !lockKey.isBlank()) {
             queueManager.getJobLockProvider().release(lockKey);
         }
@@ -399,7 +408,6 @@ public class QueueWorker implements AutoCloseable {
         // Let the consumer autonomously handle the exception (e.g. delete/ignore, fail fast, or release with custom delay)
         if (consumer != null) {
             try {
-
                 queueManager.getConsumerRegistry().notifyException(consumer, job, context, ex);
             } catch (Exception hookEx) {
                 emitJobLog(QueueLogEvent.Level.ERROR, "hook.error", job,
@@ -407,6 +415,7 @@ public class QueueWorker implements AutoCloseable {
                         hookEx);
             }
         }
+
         notifyException(job, ex);
         notifyInterceptors(QueueEvent.ofJob(QueueEvent.EventType.JOB_EXCEPTION, job, Duration.ZERO, elapsed, ex));
 
@@ -415,10 +424,12 @@ public class QueueWorker implements AutoCloseable {
             recordFailedJob(job, consumer, context, ex);
             return;
         }
+
         if (job.isDeleted()) {
             // Consumer explicitly ignored/deleted the job
             return;
         }
+
         if (job.isReleased()) {
             // Consumer explicitly scheduled a custom retry release
             return;
@@ -426,6 +437,7 @@ public class QueueWorker implements AutoCloseable {
 
         boolean deadlinePassed = isRetryDeadlinePassed(consumer, context);
         boolean retryable = consumer == null || consumer.shouldRetry(ex, job.attempts());
+
         if (!retryable || deadlinePassed || job.attempts() >= maxTries) {
             markJobAsFailed(job, consumer, context, ex);
         } else {
@@ -440,6 +452,7 @@ public class QueueWorker implements AutoCloseable {
         if (consumer == null) {
             return false;
         }
+
         Instant deadline = consumer.retryUntil(context);
         return deadline != null && !Instant.now().isBefore(deadline);
     }
@@ -449,9 +462,11 @@ public class QueueWorker implements AutoCloseable {
         if (job.maxTries() > 0) {
             return job.maxTries();
         }
+
         if (consumer != null && consumer.maxTries() > 0) {
             return consumer.maxTries();
         }
+
         return options.getMaxTries();
     }
 
@@ -464,10 +479,12 @@ public class QueueWorker implements AutoCloseable {
 
         if (consumer != null) {
             Duration consumerDelay = consumer.retryBackoff(job.attempts(), ex);
+
             if (consumerDelay != null && !consumerDelay.isZero() && !consumerDelay.isNegative()) {
                 return applyExponentialIfEnabled(job, consumerDelay, !consumer.backoffSchedule().isEmpty());
             }
         }
+
         Duration base = job.backoffSeconds() > 0
                 ? Duration.ofSeconds(job.backoffSeconds())
                 : options.getBackoff();
@@ -479,6 +496,7 @@ public class QueueWorker implements AutoCloseable {
         if (base == null || base.isZero() || base.isNegative() || explicitSchedule || !options.isExponentialBackoff()) {
             return base == null ? Duration.ZERO : base;
         }
+
         long multiplier = 1L << Math.min(10, Math.max(0, job.attempts() - 1));
         return base.multipliedBy(multiplier);
     }
@@ -507,9 +525,9 @@ public class QueueWorker implements AutoCloseable {
                     "Failed to record failed job " + job.getJobId() + ": " + logEx.getMessage(),
                     logEx);
         }
+
         if (consumer != null) {
             try {
-
                 queueManager.getConsumerRegistry().notifyFailed(consumer, job, context, ex);
             } catch (Exception hookEx) {
                 emitJobLog(QueueLogEvent.Level.ERROR, "hook.error", job,
@@ -517,6 +535,7 @@ public class QueueWorker implements AutoCloseable {
                         hookEx);
             }
         }
+
         notifyFailed(job, ex);
         notifyInterceptors(QueueEvent.ofJob(QueueEvent.EventType.JOB_FAILED, job, Duration.ZERO, Duration.ZERO, ex));
         JobChain.notifyCatchOnFailure(queueManager, job, ex);
@@ -527,7 +546,6 @@ public class QueueWorker implements AutoCloseable {
 
         for (WorkerListener listener : snapshotListeners()) {
             try {
-
                 listener.beforeProcess(job);
             } catch (Throwable ex) {
                 emitJobLog(QueueLogEvent.Level.ERROR, "listener.error", job,
@@ -541,7 +559,6 @@ public class QueueWorker implements AutoCloseable {
 
         for (WorkerListener listener : snapshotListeners()) {
             try {
-
                 listener.afterProcess(job);
             } catch (Throwable ex) {
                 emitJobLog(QueueLogEvent.Level.ERROR, "listener.error", job,
@@ -555,7 +572,6 @@ public class QueueWorker implements AutoCloseable {
 
         for (WorkerListener listener : snapshotListeners()) {
             try {
-
                 listener.onException(job, ex);
             } catch (Throwable hookEx) {
                 emitJobLog(QueueLogEvent.Level.ERROR, "listener.error", job,
@@ -569,7 +585,6 @@ public class QueueWorker implements AutoCloseable {
 
         for (WorkerListener listener : snapshotListeners()) {
             try {
-
                 listener.onFailed(job, ex);
             } catch (Throwable hookEx) {
                 emitJobLog(QueueLogEvent.Level.ERROR, "listener.error", job,
@@ -627,12 +642,12 @@ public class QueueWorker implements AutoCloseable {
     protected void sleepWhenEmpty() {
 
         long millis = options.getSleep().toMillis();
+
         if (millis <= 0) {
             return;
         }
 
         try {
-
             Thread.sleep(millis);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -648,10 +663,11 @@ public class QueueWorker implements AutoCloseable {
             if (!running.getAndSet(false) && executor == null) {
                 return;
             }
+
             String resolvedQueue = queueName == null || queueName.isBlank() ? "default" : queueName;
+
             for (QueueInterceptor interceptor : snapshotInterceptors()) {
                 try {
-
                     interceptor.onWorkerStopping(connectionName, resolvedQueue);
                 } catch (Throwable ex) {
                     emitLog(QueueLogEvent.ofWorker(
@@ -664,6 +680,7 @@ public class QueueWorker implements AutoCloseable {
                     ));
                 }
             }
+
             if (executor != null) {
                 if (executorShutdownManaged) {
                     executor.shutdown();
@@ -678,11 +695,12 @@ public class QueueWorker implements AutoCloseable {
                         Thread.currentThread().interrupt();
                     }
                 }
+
                 executor = null;
             }
+
             for (QueueInterceptor interceptor : snapshotInterceptors()) {
                 try {
-
                     interceptor.onWorkerStopped(connectionName, resolvedQueue);
                 } catch (Throwable ex) {
                     emitLog(QueueLogEvent.ofWorker(
@@ -723,6 +741,7 @@ public class QueueWorker implements AutoCloseable {
     protected void emitLog(QueueLogEvent event) {
 
         boolean shouldLog = true;
+
         for (QueueInterceptor interceptor : snapshotInterceptors()) {
             try {
 
@@ -733,9 +752,11 @@ public class QueueWorker implements AutoCloseable {
                 log.error("Error in QueueInterceptor.onLog: {}", hookEx.getMessage(), hookEx);
             }
         }
+
         if (!shouldLog) {
             return;
         }
+
         switch (event.level()) {
             case DEBUG -> {
                 if (event.error() != null) {

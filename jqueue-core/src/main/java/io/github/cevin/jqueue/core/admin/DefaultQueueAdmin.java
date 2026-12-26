@@ -60,9 +60,11 @@ public class DefaultQueueAdmin implements QueueAdmin {
     public List<QueueSizeSnapshot> getWorkerQueueSizes() {
 
         List<QueueSizeSnapshot> out = new ArrayList<>();
+
         for (QueueWorker worker : queueManager.getManagedWorkers()) {
             out.add(getQueueSize(worker.getConnectionName(), worker.getQueueName()));
         }
+
         return out;
     }
 
@@ -70,9 +72,11 @@ public class DefaultQueueAdmin implements QueueAdmin {
     public List<WorkerSnapshot> getWorkerSnapshots() {
 
         List<WorkerSnapshot> out = new ArrayList<>();
+
         for (QueueWorker worker : queueManager.getManagedWorkers()) {
             out.add(worker.snapshot());
         }
+
         return out;
     }
 
@@ -127,9 +131,11 @@ public class DefaultQueueAdmin implements QueueAdmin {
     public boolean retryFailedJob(String failedJobId) {
 
         Optional<FailedJobRecord> recordOpt = queueManager.getFailedJobProvider().find(failedJobId);
+
         if (recordOpt.isEmpty()) {
             return false;
         }
+
         FailedJobRecord record = recordOpt.get();
         Queue queue = queueManager.connection(record.connection());
         queue.pushRaw(record.queue(), record.payload());
@@ -141,11 +147,13 @@ public class DefaultQueueAdmin implements QueueAdmin {
     public int retryAllFailedJobs() {
 
         int count = 0;
+
         for (FailedJobRecord record : new ArrayList<>(queueManager.getFailedJobProvider().all())) {
             if (retryFailedJob(record.id())) {
                 count++;
             }
         }
+
         return count;
     }
 

@@ -54,17 +54,18 @@ public class WithoutOverlappingMiddleware implements JobMiddleware {
     public void handle(Object payload, JobContext context, Next next) throws Exception {
 
         String key = "overlap:" + keyExtractor.apply(context);
+
         if (!lockProvider.acquire(key, lockTtl)) {
             if (skipWhenLocked) {
                 context.delete();
             } else {
                 context.release(releaseDelay);
             }
+
             return;
         }
 
         try {
-
             next.proceed();
         } finally {
             lockProvider.release(key);
