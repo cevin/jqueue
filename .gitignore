@@ -24,3 +24,7 @@ Thumbs.db
 # Local live integration test projects (not committed)
 jqueue-test-boot3/
 jqueue-test-boot4/
+
+# Local temporary files & reusable tools (not committed)
+/tmp/
+/tool/

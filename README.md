@@ -494,6 +494,8 @@ CREATE TABLE IF NOT EXISTS jqueue_delayed_jobs (
 CREATE INDEX IF NOT EXISTS idx_jqueue_delayed_jobs_due ON jqueue_delayed_jobs (queue, available_at);
 ```
 
+> **高并发认领建议（`SKIP LOCKED`）**：默认的 `JdbcDatabaseJobStore` 与 `DatabaseDelayedJobStore` 兼顾 MySQL 5.7 / 8.x、PostgreSQL、H2 通用兼容性；在 **MySQL 8.x** 或 **PostgreSQL** 的多实例高并发场景下，可自定义实现 `DatabaseJobStore` / `DelayedJobStore` 并使用 `SELECT ... FOR UPDATE SKIP LOCKED` 降低锁竞争（具体示例见 [jqueue-driver-database/README.md](./jqueue-driver-database/README.md)）。
+
 ### 分布式 `traceId` 透传（SLF4J MDC）
 
 - 入队时自动捕获当前线程 `MDC.get("traceId")`（也可用 `.traceId("xxx")` 显式指定，或通过 `manager.setTraceIdKey(...)` 修改 key）。

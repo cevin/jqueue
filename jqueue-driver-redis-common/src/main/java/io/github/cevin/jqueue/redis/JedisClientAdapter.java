@@ -149,7 +149,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
                     group,
                     consumer,
                     params,
-                    Collections.singletonMap(key, StreamEntryID.UNRECEIVED_ENTRY)
+                    Collections.singletonMap(key, StreamEntryID.XREADGROUP_UNDELIVERED_ENTRY)
             );
 
             if (results == null || results.isEmpty()) {

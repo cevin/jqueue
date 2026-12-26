@@ -8,6 +8,7 @@ import io.github.cevin.jqueue.core.job.Job;
 import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.queue.AbstractQueue;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
+import org.apache.kafka.clients.consumer.ConsumerRebalanceListener;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
@@ -21,7 +22,9 @@ import org.apache.kafka.common.header.Header;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -441,7 +444,35 @@ public class KafkaQueue extends AbstractQueue {
     protected void ensureSubscribed(String topic) {
 
         if (subscribedTopics.add(topic)) {
-            consumer.subscribe(subscribedTopics);
+            consumer.subscribe(subscribedTopics, new ConsumerRebalanceListener() {
+                @Override
+                public void onPartitionsRevoked(Collection<TopicPartition> partitions) {
+                    discardRevokedBuffers(partitions);
+                }
+
+                @Override
+                public void onPartitionsAssigned(Collection<TopicPartition> partitions) {
+                    // Nothing to initialize
+                }
+            });
+        }
+
+    }
+
+    /**
+     * Drops buffered, uncommitted records belonging to partitions revoked during a Kafka
+     * consumer-group rebalance so they are not processed as stale duplicates after reassignment.
+     */
+    protected void discardRevokedBuffers(Collection<TopicPartition> revoked) {
+
+        if (revoked == null || revoked.isEmpty()) {
+            return;
+        }
+
+        Set<TopicPartition> revokedSet = new HashSet<>(revoked);
+
+        for (BlockingQueue<ConsumerRecord<String, String>> queue : buffers.values()) {
+            queue.removeIf(rec -> revokedSet.contains(new TopicPartition(rec.topic(), rec.partition())));
         }
 
     }

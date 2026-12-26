@@ -85,6 +85,20 @@ manager.setJobLockProvider(new DatabaseJobLockProvider(dataSource));
 manager.setDelayedJobStore(new DatabaseDelayedJobStore(dataSource));
 ```
 
+## 高并发认领优化建议（`SKIP LOCKED`）
+
+默认的 `JdbcDatabaseJobStore` 与 `DatabaseDelayedJobStore` 为兼顾 MySQL 5.7、PostgreSQL、H2 等多种数据库的通用兼容性，使用事务与受影响行数判定来保证并发安全。在 **MySQL 8.x** 或 **PostgreSQL 9.5+** 的高并发多实例场景下，建议自行实现 `DatabaseJobStore` / `DelayedJobStore` 并使用 `SELECT ... FOR UPDATE SKIP LOCKED` 减少行锁竞争：
+
+- **MySQL 8.x / PostgreSQL 示例**：
+  ```sql
+  SELECT id, payload FROM jqueue_delayed_jobs
+  WHERE queue = ? AND available_at <= ?
+  ORDER BY available_at ASC, id ASC
+  LIMIT ?
+  FOR UPDATE SKIP LOCKED;
+  ```
+- 搭配 `DELETE FROM jqueue_delayed_jobs WHERE id = ?`（同一事务内执行）即可在避免重复认领的同时跳过其他实例正在锁定的行。
+
 ## 参考建表 SQL
 
 MySQL 5.7/8.x 与 PostgreSQL 参考建表 SQL 请见根目录 `README.md`。
