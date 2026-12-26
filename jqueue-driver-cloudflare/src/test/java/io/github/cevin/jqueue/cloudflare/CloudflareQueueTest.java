@@ -42,10 +42,11 @@ class CloudflareQueueTest {
             if (path.endsWith("/messages/pull")) {
                 String jobJson = "{\"id\":\"cf-1\",\"handler\":\"email\",\"data\":\"hi\",\"queue\":\"emails\",\"maxTries\":3}";
                 String escaped = jobJson.replace("\"", "\\\"");
-                resp = "{\"success\":true,\"result\":{\"messages\":[{\"id\":\"cf-1\",\"lease_id\":\"lease-99\",\"body\":\""
-                        + escaped + "\",\"attempts\":2,\"timestamp_ms\":1700000000000}]}}";
+                // Cloudflare Queues returns 0-based attempts (1 = second delivery)
+                resp = "{\"success\":true,\"result\":{\"message_backlog_count\":5,\"messages\":[{\"id\":\"cf-1\",\"lease_id\":\"lease-99\",\"body\":\""
+                        + escaped + "\",\"attempts\":1,\"timestamp_ms\":1700000000000}]}}";
             } else if (path.endsWith("/messages")) {
-                resp = "{\"success\":true,\"result\":{\"message_id\":\"cf-msg-1\"}}";
+                resp = "{\"success\":true,\"result\":{\"metadata\":{\"metrics\":{\"backlog_count\":7,\"backlog_bytes\":1024}}}}";
             } else {
                 resp = "{\"success\":true,\"result\":{}}";
             }
@@ -72,17 +73,21 @@ class CloudflareQueueTest {
             Queue queue = manager.connection("cf");
             JobPayload payload = JobPayload.builder().id("cf-1").handler("email").data("hi").build();
 
-            assertEquals("cf-msg-1", queue.later("emails", Duration.ofSeconds(15), payload).jobId());
+            assertEquals("cf-1", queue.later("emails", Duration.ofSeconds(15), payload).jobId());
             assertEquals("Bearer tok-secret", authHeader.get());
             assertTrue(lastBody.get().contains("\"delay_seconds\":15"));
+            assertTrue(lastBody.get().contains("\"content_type\":\"text\""));
+            assertEquals(7L, queue.size("emails"));
 
             queue.bulk("emails", List.of(payload));
             assertTrue(paths.contains("/client/v4/accounts/acc-123/queues/qid-emails/messages/batch"));
+            assertTrue(lastBody.get().contains("\"content_type\":\"text\""));
 
             Job job = queue.pop("emails");
             assertNotNull(job);
             assertEquals("cf-1", job.getJobId());
             assertEquals(2, job.attempts());
+            assertEquals(5L, queue.size("emails"));
 
             job.delete();
             assertTrue(lastBody.get().contains("lease-99"));
@@ -104,6 +109,60 @@ class CloudflareQueueTest {
             assertTrue(lastBody.get().contains("\"delay_seconds\":43200"));
         } finally {
             server.stop(0);
+        }
+    }
+
+    @Test
+    void cloudflareSupportsGlobalApiKeyJsonContentTypeAndValidatesConfig() {
+        AtomicReference<io.github.cevin.jqueue.core.http.HttpTransport.HttpRequestData> captured = new AtomicReference<>();
+        io.github.cevin.jqueue.core.http.HttpTransport mockTransport = req -> {
+            captured.set(req);
+            return new io.github.cevin.jqueue.core.http.HttpTransport.HttpResponseData(
+                    200, "{\"success\":true,\"result\":{\"metadata\":{\"metrics\":{\"backlog_count\":3}}}}"
+            );
+        };
+
+        try (QueueManager manager = new QueueManager()) {
+            manager.setHttpTransport(mockTransport);
+            manager.registerProvider(new CloudflareQueueServiceProvider());
+            manager.boot();
+
+            // Missing auth fails validateConfigurations
+            manager.addConnectionConfig(QueueConnectionConfig.builder("cf-bad", "cloudflare")
+                    .option("accountId", "acc-1")
+                    .build());
+            assertThrows(io.github.cevin.jqueue.core.QueueException.class, () -> manager.validateConfigurations());
+
+            // Invalid contentType fails validateConfigurations
+            manager.addConnectionConfig(QueueConnectionConfig.builder("cf-bad", "cloudflare")
+                    .option("accountId", "acc-1")
+                    .option("apiToken", "tok")
+                    .option("contentType", "xml")
+                    .build());
+            assertThrows(io.github.cevin.jqueue.core.QueueException.class, () -> manager.validateConfigurations());
+
+            // Global API key + contentType="json"
+            manager.addConnectionConfig(QueueConnectionConfig.builder("cf-bad", "cloudflare")
+                    .defaultQueue("events")
+                    .option("accountId", "acc-1")
+                    .option("authEmail", "dev@example.com")
+                    .option("authKey", "global-key-123")
+                    .option("contentType", "json")
+                    .option("queueId", "qid-1")
+                    .build());
+            assertDoesNotThrow(() -> manager.validateConfigurations());
+
+            Queue queue = manager.connection("cf-bad");
+            JobPayload payload = JobPayload.builder().id("j-json").handler("h").data("v").build();
+            assertEquals("j-json", queue.push("events", payload).jobId());
+
+            var req = captured.get();
+            assertNull(req.headers().get("Authorization"));
+            assertEquals("dev@example.com", req.headers().get("X-Auth-Email"));
+            assertEquals("global-key-123", req.headers().get("X-Auth-Key"));
+            assertTrue(req.body().contains("\"content_type\":\"json\""));
+            assertTrue(req.body().contains("\"body\":{\"id\":\"j-json\""));
+            assertEquals(3L, queue.size("events"));
         }
     }
 }

@@ -20,8 +20,10 @@ implementation("io.github.cevin:jqueue-driver-cloudflare:0.0.1")
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `accountId` | - | Cloudflare Account ID |
-| `apiToken` | - | 拥有 Queues 读写权限的 API Token |
+| `accountId` | 必填 | Cloudflare Account ID |
+| `apiToken` | 二选一 | 推荐：拥有 Queues 读写权限的 API Token（`Authorization: Bearer`） |
+| `authEmail` / `authKey` | 二选一 | 兼容旧版 Global API Key 鉴权（`X-Auth-Email` + `X-Auth-Key`） |
+| `contentType` | `text` | 消息体类型：`text`（字符串）或 `json`（JSON 对象） |
 | `queueId` | - | 默认队列对应的 Cloudflare Queue ID |
 | `queueIds` | - | 多个逻辑队列名到 Queue ID 的映射（Map） |
 | `endpoint` | `https://api.cloudflare.com` | 可自定义代理或测试地址 |
@@ -68,4 +70,4 @@ jqueue:
 
 > **限制说明**：
 > - Cloudflare Queues 最大单条延迟为 **43200 秒（12 小时）**。
-> - Cloudflare REST API 不提供队列实时积压数查询，`size()` 返回 `-1L`。
+> - `size()` 返回最近一次推送/拉取/ACK 响应中 Cloudflare 上报的近似积压数（`metadata.metrics.backlog_count` 或 `message_backlog_count`），尚未收到任何响应前返回 `-1L`。

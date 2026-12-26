@@ -118,9 +118,7 @@ public class CloudflareQueue extends AbstractQueue {
 
     @Override
     public long size(String queue) {
-        // Cloudflare Queues REST API does not expose an approximate queue depth counter
-        return -1L;
-
+        return client.getBacklogCount(resolveQueueId(queue));
     }
 
     @Override

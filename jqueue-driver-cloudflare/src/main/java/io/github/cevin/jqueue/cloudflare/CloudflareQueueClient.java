@@ -40,6 +40,15 @@ public interface CloudflareQueueClient extends AutoCloseable {
 
     void retry(String queueId, String leaseId, Duration delay);
 
+    /**
+     * Returns the last known approximate backlog count reported by Cloudflare API
+     * response metrics ({@code message_backlog_count} or {@code metadata.metrics.backlog_count}),
+     * or {@code -1L} when no metrics have been observed yet.
+     */
+    default long getBacklogCount(String queueId) {
+        return -1L;
+    }
+
     @Override
     default void close() {
         // Default no-op
