@@ -641,7 +641,7 @@ public class QueueManager implements AutoCloseable {
             } catch (Exception ex) {
                 emitLog(QueueLogEvent.ofWorker(
                         QueueLogEvent.Level.WARN,
-                        QueueLogEvent.CATEGORY_SHUTDOWN_ERROR,
+                        QueueLogEvent.Category.SHUTDOWN_ERROR,
                         worker.getConnectionName(),
                         worker.getQueueName(),
                         "Error while stopping worker during graceful shutdown: " + ex.getMessage(),
@@ -668,7 +668,7 @@ public class QueueManager implements AutoCloseable {
             } catch (Exception ex) {
                 emitLog(QueueLogEvent.ofWorker(
                         QueueLogEvent.Level.WARN,
-                        QueueLogEvent.CATEGORY_SHUTDOWN_ERROR,
+                        QueueLogEvent.Category.SHUTDOWN_ERROR,
                         queue.getConnectionName(),
                         queue.getDefaultQueue(),
                         "Error while closing queue connection '" + queue.getConnectionName() + "': " + ex.getMessage(),

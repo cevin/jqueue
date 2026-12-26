@@ -269,7 +269,7 @@ public class QueueDispatcher {
                 if (!queueManager.getJobLockProvider().acquire(lockKey, uniqueTtl)) {
                     queueManager.emitLog(new QueueLogEvent(
                             QueueLogEvent.Level.DEBUG,
-                            QueueLogEvent.CATEGORY_DISPATCH_UNIQUE_CONFLICT,
+                            QueueLogEvent.Category.DISPATCH_UNIQUE_CONFLICT,
                             connectionName,
                             queueName,
                             null,
@@ -352,7 +352,7 @@ public class QueueDispatcher {
                 } catch (Throwable ex) {
                     queueManager.emitLog(QueueLogEvent.ofEvent(
                             QueueLogEvent.Level.ERROR,
-                            QueueLogEvent.CATEGORY_INTERCEPTOR_ERROR,
+                            QueueLogEvent.Category.INTERCEPTOR_ERROR,
                             dispatchedEvent,
                             "Error in QueueInterceptor.onDispatched for job " + dispatchedEvent.jobId() + ": " + ex.getMessage(),
                             ex

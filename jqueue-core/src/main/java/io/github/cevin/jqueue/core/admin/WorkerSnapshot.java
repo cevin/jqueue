@@ -19,4 +19,14 @@ public record WorkerSnapshot(
         Instant lastProcessedAt,
         String lastError
 ) {
+
+    public WorkerState state() {
+
+        if (!running) {
+            return WorkerState.STOPPED;
+        }
+
+        return paused ? WorkerState.PAUSED : WorkerState.RUNNING;
+
+    }
 }

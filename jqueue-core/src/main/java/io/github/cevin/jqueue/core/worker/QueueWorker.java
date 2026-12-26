@@ -203,7 +203,7 @@ public class QueueWorker implements AutoCloseable {
         lastError = ex.getMessage();
         emitLog(QueueLogEvent.ofWorker(
                 QueueLogEvent.Level.ERROR,
-                QueueLogEvent.CATEGORY_WORKER_LOOP_ERROR,
+                QueueLogEvent.Category.WORKER_LOOP_ERROR,
                 connectionName,
                 queueName,
                 "Worker error on connection '" + connectionName + "' queue '" + queueName
@@ -310,7 +310,7 @@ public class QueueWorker implements AutoCloseable {
                 try {
                     queueManager.getConsumerRegistry().notifySuccess(consumer, job, context);
                 } catch (Exception hookEx) {
-                    emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.CATEGORY_HOOK_ERROR, job,
+                    emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.Category.HOOK_ERROR, job,
                             "Error in consumer onSuccess hook for job " + job.getJobId() + ": " + hookEx.getMessage(),
                             hookEx, true);
                 }
@@ -349,7 +349,7 @@ public class QueueWorker implements AutoCloseable {
 
     protected void handleMissingConsumer(Job job, QueueException ex) {
 
-        emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.CATEGORY_JOB_MISSING_CONSUMER, job,
+        emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.Category.JOB_MISSING_CONSUMER, job,
                 "Missing consumer for job " + job.getJobId() + " on queue " + job.getQueue() + ": " + ex.getMessage(),
                 null, false);
         notifyException(job, ex);
@@ -368,7 +368,7 @@ public class QueueWorker implements AutoCloseable {
                                       Duration elapsed) {
 
         int maxTries = resolveMaxTries(job, consumer);
-        emitJobLog(QueueLogEvent.Level.WARN, QueueLogEvent.CATEGORY_JOB_FAILED_ATTEMPT, job,
+        emitJobLog(QueueLogEvent.Level.WARN, QueueLogEvent.Category.JOB_FAILED_ATTEMPT, job,
                 "Job " + job.getJobId() + " [traceId=" + job.getPayload().getTraceId()
                         + "] failed on attempt " + job.attempts() + "/" + maxTries + ": " + ex.getMessage(),
                 ex, false);
@@ -378,7 +378,7 @@ public class QueueWorker implements AutoCloseable {
             try {
                 queueManager.getConsumerRegistry().notifyException(consumer, job, context, ex);
             } catch (Exception hookEx) {
-                emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.CATEGORY_HOOK_ERROR, job,
+                emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.Category.HOOK_ERROR, job,
                         "Error in consumer onException hook for job " + job.getJobId() + ": " + hookEx.getMessage(),
                         hookEx, true);
             }
@@ -494,7 +494,7 @@ public class QueueWorker implements AutoCloseable {
                     ex
             );
         } catch (Exception logEx) {
-            emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.CATEGORY_FAILED_JOB_LOG_ERROR, job,
+            emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.Category.FAILED_JOB_LOG_ERROR, job,
                     "Failed to record failed job " + job.getJobId() + ": " + logEx.getMessage(),
                     logEx, true);
         }
@@ -503,7 +503,7 @@ public class QueueWorker implements AutoCloseable {
             try {
                 queueManager.getConsumerRegistry().notifyFailed(consumer, job, context, ex);
             } catch (Exception hookEx) {
-                emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.CATEGORY_HOOK_ERROR, job,
+                emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.Category.HOOK_ERROR, job,
                         "Error in consumer onFailed hook for job " + job.getJobId() + ": " + hookEx.getMessage(),
                         hookEx, true);
             }
@@ -538,7 +538,7 @@ public class QueueWorker implements AutoCloseable {
             try {
                 action.accept(listener);
             } catch (Throwable ex) {
-                emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.CATEGORY_LISTENER_ERROR, job,
+                emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.Category.LISTENER_ERROR, job,
                         "Error in WorkerListener." + hookName + " for job " + job.getJobId() + ": " + ex.getMessage(),
                         ex, true);
             }
@@ -554,7 +554,7 @@ public class QueueWorker implements AutoCloseable {
             } catch (Throwable ex) {
                 emitLog(QueueLogEvent.ofWorker(
                         QueueLogEvent.Level.ERROR,
-                        QueueLogEvent.CATEGORY_INTERCEPTOR_ERROR,
+                        QueueLogEvent.Category.INTERCEPTOR_ERROR,
                         connectionName,
                         resolvedQueue,
                         "Error in QueueInterceptor." + hookName + ": " + ex.getMessage(),
@@ -597,7 +597,7 @@ public class QueueWorker implements AutoCloseable {
             } catch (Throwable ex) {
                 emitLog(QueueLogEvent.ofEvent(
                         QueueLogEvent.Level.ERROR,
-                        QueueLogEvent.CATEGORY_INTERCEPTOR_ERROR,
+                        QueueLogEvent.Category.INTERCEPTOR_ERROR,
                         event,
                         "Error in QueueInterceptor for event " + event.type() + " job " + event.jobId()
                                 + ": " + ex.getMessage(),
@@ -666,7 +666,7 @@ public class QueueWorker implements AutoCloseable {
     }
 
     protected void emitJobLog(QueueLogEvent.Level level,
-                              String category,
+                              QueueLogEvent.Category category,
                               Job job,
                               String message,
                               Throwable error,

@@ -4,6 +4,7 @@ import io.github.cevin.jqueue.core.job.JobContext;
 import io.github.cevin.jqueue.core.queue.Queue;
 
 import io.github.cevin.jqueue.core.admin.QueueAdmin;
+import io.github.cevin.jqueue.core.admin.WorkerState;
 import io.github.cevin.jqueue.core.consumer.JobMiddleware;
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.consumer.WithoutOverlappingMiddleware;
@@ -225,6 +226,7 @@ class QueueAdvancedFeaturesTest {
 
             assertTrue(admin.pauseWorker("memory", "default"));
             assertTrue(worker.isPaused());
+            assertEquals(WorkerState.STOPPED, admin.getWorkerSnapshots().get(0).state());
             assertTrue(admin.resumeWorker("memory", "default"));
             assertFalse(worker.isPaused());
 
@@ -249,7 +251,7 @@ class QueueAdvancedFeaturesTest {
                 @Override
                 public boolean onLog(QueueLogEvent event) {
                     captured.add(event);
-                    return !QueueLogEvent.CATEGORY_JOB_FAILED_ATTEMPT.equals(event.category());
+                    return QueueLogEvent.Category.JOB_FAILED_ATTEMPT != event.category();
                 }
             });
             // Buggy log interceptor must never crash worker execution
@@ -277,17 +279,18 @@ class QueueAdvancedFeaturesTest {
 
             assertFalse(captured.isEmpty());
             QueueLogEvent dispatchedError = captured.stream()
-                    .filter(e -> QueueLogEvent.CATEGORY_INTERCEPTOR_ERROR.equals(e.category()))
+                    .filter(e -> QueueLogEvent.Category.INTERCEPTOR_ERROR == e.category())
                     .findFirst()
                     .orElseThrow();
             assertEquals(QueueLogEvent.Level.ERROR, dispatchedError.level());
             assertTrue(dispatchedError.message().contains("onDispatched"));
 
             QueueLogEvent attemptLog = captured.stream()
-                    .filter(e -> QueueLogEvent.CATEGORY_JOB_FAILED_ATTEMPT.equals(e.category()))
+                    .filter(e -> QueueLogEvent.Category.JOB_FAILED_ATTEMPT == e.category())
                     .findFirst()
                     .orElseThrow();
             assertEquals(QueueLogEvent.Level.WARN, attemptLog.level());
+            assertEquals("job.failed.attempt", attemptLog.category().code());
             assertEquals("memory", attemptLog.connectionName());
             assertEquals("default", attemptLog.queueName());
             assertEquals("flaky-log", attemptLog.handlerName());

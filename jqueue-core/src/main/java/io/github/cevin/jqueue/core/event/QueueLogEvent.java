@@ -9,7 +9,7 @@ import io.github.cevin.jqueue.core.job.Job;
  */
 public record QueueLogEvent(
         Level level,
-        String category,
+        Category category,
         String connectionName,
         String queueName,
         String jobId,
@@ -21,22 +21,35 @@ public record QueueLogEvent(
         boolean includeStackTrace
 ) {
 
-    public static final String CATEGORY_WORKER_LOOP_ERROR = "worker.loop.error";
-    public static final String CATEGORY_JOB_FAILED_ATTEMPT = "job.failed.attempt";
-    public static final String CATEGORY_JOB_MISSING_CONSUMER = "job.missing_consumer";
-    public static final String CATEGORY_FAILED_JOB_LOG_ERROR = "failed_job.log.error";
-    public static final String CATEGORY_HOOK_ERROR = "hook.error";
-    public static final String CATEGORY_LISTENER_ERROR = "listener.error";
-    public static final String CATEGORY_INTERCEPTOR_ERROR = "interceptor.error";
-    public static final String CATEGORY_DISPATCH_UNIQUE_CONFLICT = "dispatch.unique_conflict";
-    public static final String CATEGORY_SHUTDOWN_ERROR = "shutdown.error";
-
     public enum Level {
         DEBUG, INFO, WARN, ERROR
     }
 
+    public enum Category {
+
+        WORKER_LOOP_ERROR("worker.loop.error"),
+        JOB_FAILED_ATTEMPT("job.failed.attempt"),
+        JOB_MISSING_CONSUMER("job.missing_consumer"),
+        FAILED_JOB_LOG_ERROR("failed_job.log.error"),
+        HOOK_ERROR("hook.error"),
+        LISTENER_ERROR("listener.error"),
+        INTERCEPTOR_ERROR("interceptor.error"),
+        DISPATCH_UNIQUE_CONFLICT("dispatch.unique_conflict"),
+        SHUTDOWN_ERROR("shutdown.error");
+
+        private final String code;
+
+        Category(String code) {
+            this.code = code;
+        }
+
+        public String code() {
+            return code;
+        }
+    }
+
     public static QueueLogEvent ofWorker(Level level,
-                                         String category,
+                                         Category category,
                                          String connectionName,
                                          String queueName,
                                          String message,
@@ -45,7 +58,7 @@ public record QueueLogEvent(
     }
 
     public static QueueLogEvent ofJob(Level level,
-                                      String category,
+                                      Category category,
                                       Job job,
                                       String message,
                                       Throwable error,
@@ -70,7 +83,7 @@ public record QueueLogEvent(
     }
 
     public static QueueLogEvent ofEvent(Level level,
-                                        String category,
+                                        Category category,
                                         QueueEvent event,
                                         String message,
                                         Throwable error) {
