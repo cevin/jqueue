@@ -3,7 +3,7 @@ package io.github.cevin.jqueue.memory;
 import io.github.cevin.jqueue.core.AbstractQueue;
 import io.github.cevin.jqueue.core.Job;
 import io.github.cevin.jqueue.core.JobPayload;
-import io.github.cevin.jqueue.core.JobSerializer;
+import io.github.cevin.jqueue.core.serialization.JobSerializer;
 
 import java.time.Duration;
 import java.time.Instant;

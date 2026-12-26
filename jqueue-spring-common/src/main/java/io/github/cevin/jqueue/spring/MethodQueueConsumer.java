@@ -1,7 +1,7 @@
 package io.github.cevin.jqueue.spring;
 
 import io.github.cevin.jqueue.core.JobContext;
-import io.github.cevin.jqueue.core.QueueConsumer;
+import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;

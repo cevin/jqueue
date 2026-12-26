@@ -1,5 +1,29 @@
 package io.github.cevin.jqueue.core;
 
+import io.github.cevin.jqueue.core.admin.DefaultQueueAdmin;
+import io.github.cevin.jqueue.core.admin.QueueAdmin;
+import io.github.cevin.jqueue.core.consumer.ConsumerRegistry;
+import io.github.cevin.jqueue.core.consumer.QueueJob;
+import io.github.cevin.jqueue.core.event.QueueInterceptor;
+import io.github.cevin.jqueue.core.failed.FailedJobProvider;
+import io.github.cevin.jqueue.core.failed.InMemoryFailedJobProvider;
+import io.github.cevin.jqueue.core.flow.InMemoryJobBatchRepository;
+import io.github.cevin.jqueue.core.flow.JobBatchDispatcher;
+import io.github.cevin.jqueue.core.flow.JobBatchRepository;
+import io.github.cevin.jqueue.core.flow.JobChain;
+import io.github.cevin.jqueue.core.http.HttpTransport;
+import io.github.cevin.jqueue.core.http.JdkHttpTransport;
+import io.github.cevin.jqueue.core.lock.InMemoryJobLockProvider;
+import io.github.cevin.jqueue.core.lock.JobLockProvider;
+import io.github.cevin.jqueue.core.serialization.JacksonJobSerializer;
+import io.github.cevin.jqueue.core.serialization.JobSerializer;
+import io.github.cevin.jqueue.core.tx.DispatchTransactionSupport;
+import io.github.cevin.jqueue.core.worker.QueueWorker;
+import io.github.cevin.jqueue.core.worker.WorkerExecutorFactory;
+import io.github.cevin.jqueue.core.worker.WorkerFactory;
+import io.github.cevin.jqueue.core.worker.WorkerListener;
+import io.github.cevin.jqueue.core.worker.WorkerOptions;
+
 import io.github.cevin.jqueue.memory.MemoryConnector;
 import io.github.cevin.jqueue.sync.SyncConnector;
 
@@ -23,17 +47,23 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public class QueueManager implements AutoCloseable {
 
+    // Driver connectors, connection configs & live queue instances
     private final Map<String, QueueConnector> connectors = new ConcurrentHashMap<>();
     private final Map<String, QueueConnectionConfig> configs = new ConcurrentHashMap<>();
     private final Map<String, Queue> connections = new ConcurrentHashMap<>();
+
+    // Listeners, interceptors, workers & service providers
     private final List<WorkerListener> workerListeners = new CopyOnWriteArrayList<>();
     private final List<QueueInterceptor> interceptors = new CopyOnWriteArrayList<>();
     private final List<QueueWorker> managedWorkers = new CopyOnWriteArrayList<>();
     private final List<QueueServiceProvider> providers = new CopyOnWriteArrayList<>();
     private Thread shutdownHookThread;
 
+    // Routing & tracing defaults
     private String defaultConnection = "sync";
     private String traceIdKey = "traceId";
+
+    // Pluggable core services
     private JobSerializer serializer;
     private ConsumerRegistry consumerRegistry;
     private FailedJobProvider failedJobProvider;
@@ -41,9 +71,14 @@ public class QueueManager implements AutoCloseable {
     private JobBatchRepository batchRepository;
     private DispatchTransactionSupport transactionSupport;
     private HttpTransport httpTransport;
+
+    // Container / DI integration callbacks (Spring, Solon, etc.)
     private java.util.function.Consumer<QueueJob> jobInitializer;
     private java.util.function.Function<Class<?>, Object> beanResolver;
+
+    // Worker construction & executor pool strategies
     private WorkerFactory workerFactory;
+    private WorkerExecutorFactory workerExecutorFactory;
     private boolean booted;
 
     public QueueManager() {
@@ -59,6 +94,7 @@ public class QueueManager implements AutoCloseable {
         this.transactionSupport = DispatchTransactionSupport.immediate();
         this.httpTransport = new JdkHttpTransport();
         this.workerFactory = QueueWorker::new;
+        this.workerExecutorFactory = WorkerExecutorFactory.defaultPool();
         registerDefaultConnectors();
         registerDefaultConnections();
     }
@@ -375,6 +411,15 @@ public class QueueManager implements AutoCloseable {
 
     public QueueManager setWorkerFactory(WorkerFactory workerFactory) {
         this.workerFactory = Objects.requireNonNull(workerFactory, "workerFactory must not be null");
+        return this;
+    }
+
+    public WorkerExecutorFactory getWorkerExecutorFactory() {
+        return workerExecutorFactory;
+    }
+
+    public QueueManager setWorkerExecutorFactory(WorkerExecutorFactory workerExecutorFactory) {
+        this.workerExecutorFactory = Objects.requireNonNull(workerExecutorFactory, "workerExecutorFactory must not be null");
         return this;
     }
 

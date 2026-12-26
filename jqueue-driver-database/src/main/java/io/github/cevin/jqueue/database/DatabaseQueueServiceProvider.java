@@ -8,7 +8,7 @@ import java.sql.Connection;
 
 /**
  * Laravel-style service provider for registering the {@code database} driver
- * and optionally replacing the {@link io.github.cevin.jqueue.core.FailedJobProvider}.
+ * and optionally replacing the {@link io.github.cevin.jqueue.core.failed.FailedJobProvider}.
  */
 public class DatabaseQueueServiceProvider implements QueueServiceProvider {
 

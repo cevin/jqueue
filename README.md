@@ -561,6 +561,27 @@ mvn -pl jqueue-example exec:java -Dexec.mainClass="io.github.cevin.jqueue.exampl
    - 继承 `ConsumerRegistry`：重写 `resolve(...)` 或 `invoke(...)` 插入全局中间件/上下文透传。
 4. **Spring Boot Bean 覆盖**：
    `JQueueAutoConfiguration` 中的核心 Bean 全部使用 `@ConditionalOnMissingBean`，声明自己的 Bean 即可无侵入替换。
+5. **语义级日志拦截（`QueueInterceptor#onLog`）**：
+   框架内部 Worker 日志统一封装为 `QueueLogEvent`（含 `level`、`category`、`connection`、`queue`、`jobId`、`handler`、`traceId`、`attempt`、`message`、`error`）。重写 `onLog(QueueLogEvent)` 返回 `false` 即可按业务条件静默、采样、限流或改道上报告警，不影响正常重试与失败流转。
+
+## `jqueue-core` 包结构
+
+```text
+io.github.cevin.jqueue
+├── core                 核心入口与契约（Queue、Job、JobPayload、JobContext、QueueManager、QueueDispatcher、QueueConnector、QueueServiceProvider 等）
+├── core.consumer        消费者、自包含任务与中间件（QueueConsumer、QueueJob、ConsumerRegistry、JobMiddleware、WithoutOverlappingMiddleware）
+├── core.worker          消费引擎（QueueWorker、WorkerFactory、WorkerExecutorFactory、WorkerOptions、WorkerListener）
+├── core.event           生命周期事件、拦截器与日志拦截（QueueEvent、QueueInterceptor、QueueLogEvent）
+├── core.flow            任务链与批处理（JobChain、JobBatch、JobBatchDispatcher、JobBatchRepository、InMemoryJobBatchRepository）
+├── core.failed          失败任务存储（FailedJobProvider、FailedJobRecord、InMemoryFailedJobProvider、NoopFailedJobProvider）
+├── core.admin           监控与管理接口（QueueAdmin、DefaultQueueAdmin、QueueSizeSnapshot、WorkerSnapshot）
+├── core.lock            唯一任务锁（JobLockProvider、InMemoryJobLockProvider）
+├── core.serialization   载荷序列化（JobSerializer、JacksonJobSerializer）
+├── core.http            可插拔 HTTP 契约（HttpTransport、JdkHttpTransport）
+├── core.tx              事务提交后投递契约（DispatchTransactionSupport）
+├── memory               内置内存驱动
+└── sync                 内置同步驱动
+```
 
 ## 许可证
 

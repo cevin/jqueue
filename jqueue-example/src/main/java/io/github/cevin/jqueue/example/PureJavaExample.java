@@ -2,12 +2,12 @@ package io.github.cevin.jqueue.example;
 
 import io.github.cevin.jqueue.core.JobContext;
 import io.github.cevin.jqueue.core.QueueConnectionConfig;
-import io.github.cevin.jqueue.core.QueueConsumer;
+import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.QueueManager;
 import io.github.cevin.jqueue.core.QueueServiceProvider;
-import io.github.cevin.jqueue.core.QueueWorker;
-import io.github.cevin.jqueue.core.WorkerListener;
-import io.github.cevin.jqueue.core.WorkerOptions;
+import io.github.cevin.jqueue.core.worker.QueueWorker;
+import io.github.cevin.jqueue.core.worker.WorkerListener;
+import io.github.cevin.jqueue.core.worker.WorkerOptions;
 import io.github.cevin.jqueue.database.DatabaseQueueServiceProvider;
 
 import java.time.Duration;

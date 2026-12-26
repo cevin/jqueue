@@ -1,6 +1,6 @@
 package io.github.cevin.jqueue.redis;
 
-import io.github.cevin.jqueue.core.JobLockProvider;
+import io.github.cevin.jqueue.core.lock.JobLockProvider;
 
 import java.time.Duration;
 import java.util.Objects;

@@ -2,8 +2,8 @@ package io.github.cevin.jqueue.sqs;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.github.cevin.jqueue.core.HttpTransport;
-import io.github.cevin.jqueue.core.JdkHttpTransport;
+import io.github.cevin.jqueue.core.http.HttpTransport;
+import io.github.cevin.jqueue.core.http.JdkHttpTransport;
 import io.github.cevin.jqueue.core.QueueException;
 
 import javax.crypto.Mac;

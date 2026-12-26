@@ -1,12 +1,13 @@
 package io.github.cevin.jqueue.spring;
 
-import io.github.cevin.jqueue.core.FailedJobRecord;
-import io.github.cevin.jqueue.core.JobBatch;
-import io.github.cevin.jqueue.core.JobChain;
+import io.github.cevin.jqueue.core.failed.FailedJobRecord;
+import io.github.cevin.jqueue.core.flow.JobBatch;
+import io.github.cevin.jqueue.core.flow.JobChain;
 import io.github.cevin.jqueue.core.JobPayload;
-import io.github.cevin.jqueue.core.QueueEvent;
-import io.github.cevin.jqueue.core.QueueSizeSnapshot;
-import io.github.cevin.jqueue.core.WorkerSnapshot;
+import io.github.cevin.jqueue.core.event.QueueEvent;
+import io.github.cevin.jqueue.core.event.QueueLogEvent;
+import io.github.cevin.jqueue.core.admin.QueueSizeSnapshot;
+import io.github.cevin.jqueue.core.admin.WorkerSnapshot;
 import org.springframework.aot.hint.BindingReflectionHintsRegistrar;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
@@ -41,7 +42,8 @@ public class JQueueRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
                 FailedJobRecord.class,
                 WorkerSnapshot.class,
                 QueueSizeSnapshot.class,
-                QueueEvent.class
+                QueueEvent.class,
+                QueueLogEvent.class
         );
 
         hints.resources().registerPattern("META-INF/services/io.github.cevin.jqueue.core.QueueServiceProvider");

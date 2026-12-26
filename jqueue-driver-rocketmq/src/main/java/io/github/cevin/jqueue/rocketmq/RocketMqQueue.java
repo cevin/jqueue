@@ -3,7 +3,7 @@ package io.github.cevin.jqueue.rocketmq;
 import io.github.cevin.jqueue.core.AbstractQueue;
 import io.github.cevin.jqueue.core.Job;
 import io.github.cevin.jqueue.core.JobPayload;
-import io.github.cevin.jqueue.core.JobSerializer;
+import io.github.cevin.jqueue.core.serialization.JobSerializer;
 import io.github.cevin.jqueue.core.QueueException;
 import org.apache.rocketmq.client.consumer.DefaultLitePullConsumer;
 import org.apache.rocketmq.client.exception.MQClientException;

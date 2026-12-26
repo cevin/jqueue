@@ -1,7 +1,7 @@
 package io.github.cevin.jqueue.example;
 
 import io.github.cevin.jqueue.core.JobContext;
-import io.github.cevin.jqueue.core.QueueConsumer;
+import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.QueueDispatcher;
 import io.github.cevin.jqueue.spring.QueueListener;
 import org.h2.jdbcx.JdbcDataSource;

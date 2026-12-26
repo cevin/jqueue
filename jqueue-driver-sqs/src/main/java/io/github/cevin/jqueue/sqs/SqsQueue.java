@@ -3,7 +3,7 @@ package io.github.cevin.jqueue.sqs;
 import io.github.cevin.jqueue.core.AbstractQueue;
 import io.github.cevin.jqueue.core.Job;
 import io.github.cevin.jqueue.core.JobPayload;
-import io.github.cevin.jqueue.core.JobSerializer;
+import io.github.cevin.jqueue.core.serialization.JobSerializer;
 import software.amazon.awssdk.services.sqs.SqsClient;
 
 import java.time.Duration;

@@ -2,27 +2,28 @@ package io.github.cevin.jqueue.spring;
 
 import io.github.cevin.jqueue.cloudflare.CloudflareQueueClient;
 import io.github.cevin.jqueue.cloudflare.CloudflareQueueServiceProvider;
-import io.github.cevin.jqueue.core.ConsumerRegistry;
-import io.github.cevin.jqueue.core.DefaultQueueAdmin;
-import io.github.cevin.jqueue.core.DispatchTransactionSupport;
-import io.github.cevin.jqueue.core.FailedJobProvider;
-import io.github.cevin.jqueue.core.HttpTransport;
-import io.github.cevin.jqueue.core.InMemoryFailedJobProvider;
-import io.github.cevin.jqueue.core.InMemoryJobBatchRepository;
-import io.github.cevin.jqueue.core.InMemoryJobLockProvider;
-import io.github.cevin.jqueue.core.JacksonJobSerializer;
-import io.github.cevin.jqueue.core.JdkHttpTransport;
-import io.github.cevin.jqueue.core.JobBatchRepository;
-import io.github.cevin.jqueue.core.JobLockProvider;
-import io.github.cevin.jqueue.core.JobSerializer;
+import io.github.cevin.jqueue.core.consumer.ConsumerRegistry;
+import io.github.cevin.jqueue.core.admin.DefaultQueueAdmin;
+import io.github.cevin.jqueue.core.tx.DispatchTransactionSupport;
+import io.github.cevin.jqueue.core.failed.FailedJobProvider;
+import io.github.cevin.jqueue.core.http.HttpTransport;
+import io.github.cevin.jqueue.core.failed.InMemoryFailedJobProvider;
+import io.github.cevin.jqueue.core.flow.InMemoryJobBatchRepository;
+import io.github.cevin.jqueue.core.lock.InMemoryJobLockProvider;
+import io.github.cevin.jqueue.core.serialization.JacksonJobSerializer;
+import io.github.cevin.jqueue.core.http.JdkHttpTransport;
+import io.github.cevin.jqueue.core.flow.JobBatchRepository;
+import io.github.cevin.jqueue.core.lock.JobLockProvider;
+import io.github.cevin.jqueue.core.serialization.JobSerializer;
 import io.github.cevin.jqueue.core.NamedQueueConnector;
-import io.github.cevin.jqueue.core.QueueAdmin;
+import io.github.cevin.jqueue.core.admin.QueueAdmin;
 import io.github.cevin.jqueue.core.QueueDispatcher;
-import io.github.cevin.jqueue.core.QueueInterceptor;
+import io.github.cevin.jqueue.core.event.QueueInterceptor;
 import io.github.cevin.jqueue.core.QueueManager;
 import io.github.cevin.jqueue.core.QueueServiceProvider;
-import io.github.cevin.jqueue.core.WorkerFactory;
-import io.github.cevin.jqueue.core.WorkerListener;
+import io.github.cevin.jqueue.core.worker.WorkerExecutorFactory;
+import io.github.cevin.jqueue.core.worker.WorkerFactory;
+import io.github.cevin.jqueue.core.worker.WorkerListener;
 import io.github.cevin.jqueue.database.DatabaseQueueServiceProvider;
 import io.github.cevin.jqueue.database.JdbcConnectionProvider;
 import io.github.cevin.jqueue.rabbitmq.RabbitMqQueueServiceProvider;
@@ -109,6 +110,7 @@ public class JQueueAutoConfiguration {
                                       HttpTransport httpTransport,
                                       ApplicationContext applicationContext,
                                       ObjectProvider<WorkerFactory> workerFactoryProvider,
+                                      ObjectProvider<WorkerExecutorFactory> workerExecutorFactoryProvider,
                                       ObjectProvider<List<QueueServiceProvider>> providers,
                                       ObjectProvider<List<NamedQueueConnector>> namedConnectors,
                                       ObjectProvider<List<WorkerListener>> listeners,
@@ -130,6 +132,11 @@ public class JQueueAutoConfiguration {
         WorkerFactory customFactory = workerFactoryProvider.getIfAvailable();
         if (customFactory != null) {
             manager.setWorkerFactory(customFactory);
+        }
+
+        WorkerExecutorFactory customExecutorFactory = workerExecutorFactoryProvider.getIfAvailable();
+        if (customExecutorFactory != null) {
+            manager.setWorkerExecutorFactory(customExecutorFactory);
         }
 
         List<WorkerListener> listenerList = listeners.getIfAvailable();

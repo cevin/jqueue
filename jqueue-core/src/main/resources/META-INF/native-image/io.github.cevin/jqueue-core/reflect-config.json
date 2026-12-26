@@ -6,37 +6,43 @@
     "allDeclaredMethods": true
   },
   {
-    "name": "io.github.cevin.jqueue.core.JobChain$ChainStep",
+    "name": "io.github.cevin.jqueue.core.flow.JobChain$ChainStep",
     "allDeclaredFields": true,
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true
   },
   {
-    "name": "io.github.cevin.jqueue.core.JobBatch",
+    "name": "io.github.cevin.jqueue.core.flow.JobBatch",
     "allDeclaredFields": true,
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true
   },
   {
-    "name": "io.github.cevin.jqueue.core.FailedJobRecord",
+    "name": "io.github.cevin.jqueue.core.failed.FailedJobRecord",
     "allDeclaredFields": true,
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true
   },
   {
-    "name": "io.github.cevin.jqueue.core.WorkerSnapshot",
+    "name": "io.github.cevin.jqueue.core.admin.WorkerSnapshot",
     "allDeclaredFields": true,
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true
   },
   {
-    "name": "io.github.cevin.jqueue.core.QueueSizeSnapshot",
+    "name": "io.github.cevin.jqueue.core.admin.QueueSizeSnapshot",
     "allDeclaredFields": true,
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true
   },
   {
-    "name": "io.github.cevin.jqueue.core.QueueEvent",
+    "name": "io.github.cevin.jqueue.core.event.QueueEvent",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true
+  },
+  {
+    "name": "io.github.cevin.jqueue.core.event.QueueLogEvent",
     "allDeclaredFields": true,
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true

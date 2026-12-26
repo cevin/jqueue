@@ -4,10 +4,10 @@ import io.github.cevin.jqueue.core.AbstractQueue;
 import io.github.cevin.jqueue.core.Job;
 import io.github.cevin.jqueue.core.JobContext;
 import io.github.cevin.jqueue.core.JobPayload;
-import io.github.cevin.jqueue.core.QueueConsumer;
+import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.QueueException;
 import io.github.cevin.jqueue.core.QueueManager;
-import io.github.cevin.jqueue.core.WorkerListener;
+import io.github.cevin.jqueue.core.worker.WorkerListener;
 
 import java.time.Duration;
 import java.util.Optional;

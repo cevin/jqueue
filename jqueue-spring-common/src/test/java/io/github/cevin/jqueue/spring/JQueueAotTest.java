@@ -1,11 +1,11 @@
 package io.github.cevin.jqueue.spring;
 
-import io.github.cevin.jqueue.core.JobBatch;
-import io.github.cevin.jqueue.core.JobChain;
+import io.github.cevin.jqueue.core.flow.JobBatch;
+import io.github.cevin.jqueue.core.flow.JobChain;
 import io.github.cevin.jqueue.core.JobContext;
 import io.github.cevin.jqueue.core.JobPayload;
-import io.github.cevin.jqueue.core.QueueConsumer;
-import io.github.cevin.jqueue.core.QueueJob;
+import io.github.cevin.jqueue.core.consumer.QueueConsumer;
+import io.github.cevin.jqueue.core.consumer.QueueJob;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.aot.generate.GenerationContext;

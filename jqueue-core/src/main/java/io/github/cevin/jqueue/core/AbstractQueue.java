@@ -1,5 +1,7 @@
 package io.github.cevin.jqueue.core;
 
+import io.github.cevin.jqueue.core.serialization.JobSerializer;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;

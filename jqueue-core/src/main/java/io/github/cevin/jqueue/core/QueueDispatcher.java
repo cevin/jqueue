@@ -1,5 +1,11 @@
 package io.github.cevin.jqueue.core;
 
+import io.github.cevin.jqueue.core.consumer.QueueConsumer;
+import io.github.cevin.jqueue.core.consumer.QueueJob;
+import io.github.cevin.jqueue.core.event.QueueEvent;
+import io.github.cevin.jqueue.core.event.QueueInterceptor;
+import io.github.cevin.jqueue.core.serialization.JobSerializer;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -88,17 +94,26 @@ public class QueueDispatcher {
     }
 
     public static class PendingDispatch {
+        // Core dispatch target
         private final QueueManager queueManager;
         private final String handlerName;
         private final Object data;
+
+        // Routing (connection & queue)
         private String connectionName;
         private String queueName;
+
+        // Scheduling, retry & timeout policy
         private Duration delay = Duration.ZERO;
         private int maxTries = 3;
         private long backoffSeconds = 0L;
         private long timeoutSeconds = 60L;
+
+        // Uniqueness lock (anti-duplication)
         private String uniqueKey;
         private Duration uniqueTtl = Duration.ofMinutes(5);
+
+        // Transaction & tracing context
         private boolean afterCommit = false;
         private String traceId;
         private final Map<String, String> metadata = new LinkedHashMap<>();

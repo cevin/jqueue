@@ -1,7 +1,7 @@
 package io.github.cevin.jqueue.solon;
 
 import io.github.cevin.jqueue.core.JobContext;
-import io.github.cevin.jqueue.core.QueueConsumer;
+import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.QueueDispatcher;
 import org.junit.jupiter.api.Test;
 import org.noear.solon.Solon;

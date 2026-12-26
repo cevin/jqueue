@@ -1,9 +1,9 @@
 package io.github.cevin.jqueue.spring;
 
 import io.github.cevin.jqueue.core.JobContext;
-import io.github.cevin.jqueue.core.QueueConsumer;
+import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.QueueManager;
-import io.github.cevin.jqueue.core.WorkerOptions;
+import io.github.cevin.jqueue.core.worker.WorkerOptions;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.context.ApplicationContext;
@@ -16,7 +16,7 @@ import java.util.Map;
 
 /**
  * Discovers both {@link QueueConsumer} beans and {@link QueueListener}-annotated methods,
- * registers them into {@link io.github.cevin.jqueue.core.ConsumerRegistry},
+ * registers them into {@link io.github.cevin.jqueue.core.consumer.ConsumerRegistry},
  * and schedules workers through {@link QueueWorkerLifecycle}.
  */
 public class QueueConsumerRegistrar implements SmartInitializingSingleton {

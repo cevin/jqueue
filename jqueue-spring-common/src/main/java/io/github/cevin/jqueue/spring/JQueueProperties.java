@@ -1,7 +1,7 @@
 package io.github.cevin.jqueue.spring;
 
 import io.github.cevin.jqueue.core.QueueConnectionConfig;
-import io.github.cevin.jqueue.core.WorkerOptions;
+import io.github.cevin.jqueue.core.worker.WorkerOptions;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.Duration;

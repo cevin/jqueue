@@ -1,7 +1,7 @@
 package io.github.cevin.jqueue.redis;
 
 import io.github.cevin.jqueue.core.AbstractQueue;
-import io.github.cevin.jqueue.core.JobSerializer;
+import io.github.cevin.jqueue.core.serialization.JobSerializer;
 import redis.clients.jedis.JedisPool;
 
 import java.time.Duration;

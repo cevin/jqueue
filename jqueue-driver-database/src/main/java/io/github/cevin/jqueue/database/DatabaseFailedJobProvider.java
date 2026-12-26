@@ -1,8 +1,8 @@
 package io.github.cevin.jqueue.database;
 
-import io.github.cevin.jqueue.core.FailedJobProvider;
-import io.github.cevin.jqueue.core.FailedJobRecord;
-import io.github.cevin.jqueue.core.InMemoryFailedJobProvider;
+import io.github.cevin.jqueue.core.failed.FailedJobProvider;
+import io.github.cevin.jqueue.core.failed.FailedJobRecord;
+import io.github.cevin.jqueue.core.failed.InMemoryFailedJobProvider;
 import io.github.cevin.jqueue.core.QueueException;
 
 import javax.sql.DataSource;

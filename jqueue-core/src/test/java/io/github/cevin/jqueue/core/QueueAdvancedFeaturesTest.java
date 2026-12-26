@@ -1,5 +1,16 @@
 package io.github.cevin.jqueue.core;
 
+import io.github.cevin.jqueue.core.admin.QueueAdmin;
+import io.github.cevin.jqueue.core.consumer.JobMiddleware;
+import io.github.cevin.jqueue.core.consumer.QueueConsumer;
+import io.github.cevin.jqueue.core.consumer.WithoutOverlappingMiddleware;
+import io.github.cevin.jqueue.core.event.QueueInterceptor;
+import io.github.cevin.jqueue.core.event.QueueLogEvent;
+import io.github.cevin.jqueue.core.flow.JobBatch;
+import io.github.cevin.jqueue.core.lock.JobLockProvider;
+import io.github.cevin.jqueue.core.worker.QueueWorker;
+import io.github.cevin.jqueue.core.worker.WorkerOptions;
+
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -222,6 +233,78 @@ class QueueAdvancedFeaturesTest {
             assertTrue(worker.runNextJob());
             assertEquals(List.of("payload-1"), handled);
             assertEquals(2, admin.getWorkerSnapshots().get(0).processedJobs());
+        }
+    }
+
+    @Test
+    void logInterceptorReceivesContextAndCanSuppressOrThrowSafely() {
+        try (QueueManager manager = new QueueManager()) {
+            manager.setDefaultConnection("memory");
+            List<QueueLogEvent> captured = new ArrayList<>();
+
+            manager.addInterceptor(new QueueInterceptor() {
+                @Override
+                public boolean onLog(QueueLogEvent event) {
+                    captured.add(event);
+                    return !"job.failed.attempt".equals(event.category());
+                }
+            });
+            // Buggy log interceptor must never crash worker execution
+            manager.addInterceptor(new QueueInterceptor() {
+                @Override
+                public boolean onLog(QueueLogEvent event) {
+                    throw new RuntimeException("log hook boom");
+                }
+            });
+
+            manager.getConsumerRegistry().register("flaky-log", (p, ctx) -> {
+                throw new IllegalStateException("expected fail");
+            });
+
+            manager.dispatcher().dispatch("flaky-log", "body").maxTries(1).send();
+            QueueWorker worker = manager.createWorker("memory", "default", WorkerOptions.defaults());
+            assertTrue(worker.runNextJob());
+
+            assertFalse(captured.isEmpty());
+            QueueLogEvent attemptLog = captured.stream()
+                    .filter(e -> "job.failed.attempt".equals(e.category()))
+                    .findFirst()
+                    .orElseThrow();
+            assertEquals(QueueLogEvent.Level.WARN, attemptLog.level());
+            assertEquals("memory", attemptLog.connection());
+            assertEquals("default", attemptLog.queue());
+            assertEquals("flaky-log", attemptLog.handler());
+            assertEquals(1, attemptLog.attempt());
+            assertNotNull(attemptLog.error());
+            assertEquals(1, manager.admin().listFailedJobs().size());
+        }
+    }
+
+    @Test
+    void customWorkerExecutorFactorySupportsSharedNonManagedPool() {
+        java.util.concurrent.ExecutorService shared = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try (QueueManager manager = new QueueManager()) {
+            AtomicBoolean factoryUsed = new AtomicBoolean(false);
+            manager.setWorkerExecutorFactory(new io.github.cevin.jqueue.core.worker.WorkerExecutorFactory() {
+                @Override
+                public java.util.concurrent.ExecutorService create(String conn, String queue, int concurrency) {
+                    factoryUsed.set(true);
+                    return shared;
+                }
+
+                @Override
+                public boolean isShutdownManaged() {
+                    return false;
+                }
+            });
+
+            QueueWorker worker = manager.createWorker("memory", "default", WorkerOptions.defaults());
+            worker.start();
+            assertTrue(factoryUsed.get());
+            worker.stop();
+            assertFalse(shared.isShutdown());
+        } finally {
+            shared.shutdownNow();
         }
     }
 }

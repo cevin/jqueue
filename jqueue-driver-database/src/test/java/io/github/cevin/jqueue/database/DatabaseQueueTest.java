@@ -1,10 +1,10 @@
 package io.github.cevin.jqueue.database;
 
-import io.github.cevin.jqueue.core.FailedJobRecord;
+import io.github.cevin.jqueue.core.failed.FailedJobRecord;
 import io.github.cevin.jqueue.core.QueueConnectionConfig;
 import io.github.cevin.jqueue.core.QueueManager;
-import io.github.cevin.jqueue.core.QueueWorker;
-import io.github.cevin.jqueue.core.WorkerOptions;
+import io.github.cevin.jqueue.core.worker.QueueWorker;
+import io.github.cevin.jqueue.core.worker.WorkerOptions;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
 

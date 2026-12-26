@@ -1,27 +1,28 @@
 package io.github.cevin.jqueue.solon;
 
-import io.github.cevin.jqueue.core.ConsumerRegistry;
-import io.github.cevin.jqueue.core.DefaultQueueAdmin;
-import io.github.cevin.jqueue.core.DispatchTransactionSupport;
-import io.github.cevin.jqueue.core.FailedJobProvider;
-import io.github.cevin.jqueue.core.InMemoryFailedJobProvider;
-import io.github.cevin.jqueue.core.JacksonJobSerializer;
-import io.github.cevin.jqueue.core.JobBatchRepository;
+import io.github.cevin.jqueue.core.consumer.ConsumerRegistry;
+import io.github.cevin.jqueue.core.admin.DefaultQueueAdmin;
+import io.github.cevin.jqueue.core.tx.DispatchTransactionSupport;
+import io.github.cevin.jqueue.core.failed.FailedJobProvider;
+import io.github.cevin.jqueue.core.failed.InMemoryFailedJobProvider;
+import io.github.cevin.jqueue.core.serialization.JacksonJobSerializer;
+import io.github.cevin.jqueue.core.flow.JobBatchRepository;
 import io.github.cevin.jqueue.core.JobContext;
-import io.github.cevin.jqueue.core.JobLockProvider;
-import io.github.cevin.jqueue.core.JobSerializer;
+import io.github.cevin.jqueue.core.lock.JobLockProvider;
+import io.github.cevin.jqueue.core.serialization.JobSerializer;
 import io.github.cevin.jqueue.core.NamedQueueConnector;
-import io.github.cevin.jqueue.core.QueueAdmin;
+import io.github.cevin.jqueue.core.admin.QueueAdmin;
 import io.github.cevin.jqueue.core.QueueConnectionConfig;
-import io.github.cevin.jqueue.core.QueueConsumer;
+import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.QueueDispatcher;
-import io.github.cevin.jqueue.core.QueueInterceptor;
+import io.github.cevin.jqueue.core.event.QueueInterceptor;
 import io.github.cevin.jqueue.core.QueueManager;
 import io.github.cevin.jqueue.core.QueueServiceProvider;
-import io.github.cevin.jqueue.core.QueueWorker;
-import io.github.cevin.jqueue.core.WorkerFactory;
-import io.github.cevin.jqueue.core.WorkerListener;
-import io.github.cevin.jqueue.core.WorkerOptions;
+import io.github.cevin.jqueue.core.worker.QueueWorker;
+import io.github.cevin.jqueue.core.worker.WorkerExecutorFactory;
+import io.github.cevin.jqueue.core.worker.WorkerFactory;
+import io.github.cevin.jqueue.core.worker.WorkerListener;
+import io.github.cevin.jqueue.core.worker.WorkerOptions;
 import org.noear.solon.core.AppContext;
 import org.noear.solon.core.BeanWrap;
 import org.noear.solon.core.Plugin;
@@ -87,6 +88,10 @@ public class JQueueSolonPlugin implements Plugin {
             if (workerFactory != null) {
                 queueManager.setWorkerFactory(workerFactory);
             }
+            WorkerExecutorFactory executorFactory = context.getBean(WorkerExecutorFactory.class);
+            if (executorFactory != null) {
+                queueManager.setWorkerExecutorFactory(executorFactory);
+            }
             JobLockProvider lockProvider = context.getBean(JobLockProvider.class);
             if (lockProvider != null) {
                 queueManager.setJobLockProvider(lockProvider);
@@ -99,8 +104,8 @@ public class JQueueSolonPlugin implements Plugin {
             if (txSupport != null) {
                 queueManager.setTransactionSupport(txSupport);
             }
-            io.github.cevin.jqueue.core.HttpTransport httpTransport =
-                    context.getBean(io.github.cevin.jqueue.core.HttpTransport.class);
+            io.github.cevin.jqueue.core.http.HttpTransport httpTransport =
+                    context.getBean(io.github.cevin.jqueue.core.http.HttpTransport.class);
             if (httpTransport != null) {
                 queueManager.setHttpTransport(httpTransport);
             }

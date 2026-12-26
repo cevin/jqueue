@@ -1,6 +1,6 @@
 package io.github.cevin.jqueue.database;
 
-import io.github.cevin.jqueue.core.JobLockProvider;
+import io.github.cevin.jqueue.core.lock.JobLockProvider;
 import io.github.cevin.jqueue.core.QueueException;
 
 import javax.sql.DataSource;

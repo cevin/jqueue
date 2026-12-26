@@ -1,8 +1,8 @@
 package io.github.cevin.jqueue.spring;
 
 import io.github.cevin.jqueue.core.QueueManager;
-import io.github.cevin.jqueue.core.QueueWorker;
-import io.github.cevin.jqueue.core.WorkerOptions;
+import io.github.cevin.jqueue.core.worker.QueueWorker;
+import io.github.cevin.jqueue.core.worker.WorkerOptions;
 import org.springframework.context.SmartLifecycle;
 
 import java.util.ArrayList;

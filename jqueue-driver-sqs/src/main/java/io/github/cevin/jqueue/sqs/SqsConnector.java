@@ -71,8 +71,8 @@ public class SqsConnector implements QueueConnector {
     }
 
     protected SqsOperations createSimpleHttpClient(QueueConnectionConfig config, String accessKey, String secretKey) {
-        io.github.cevin.jqueue.core.HttpTransport transport =
-                config.getOption("httpTransport", io.github.cevin.jqueue.core.HttpTransport.class);
+        io.github.cevin.jqueue.core.http.HttpTransport transport =
+                config.getOption("httpTransport", io.github.cevin.jqueue.core.http.HttpTransport.class);
         if (transport == null) {
             transport = queueManager.getHttpTransport();
         }
