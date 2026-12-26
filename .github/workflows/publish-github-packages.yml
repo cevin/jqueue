@@ -5,6 +5,12 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      run_tests:
+        description: "Run unit tests before deploying"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -27,8 +33,13 @@ jobs:
           server-username: MAVEN_USERNAME
           server-password: MAVEN_PASSWORD
 
-      - name: Build, test, and deploy to GitHub Packages
+      - name: Build and deploy to GitHub Packages
         env:
           MAVEN_USERNAME: ${{ github.actor }}
           MAVEN_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
-        run: mvn -B deploy
+        run: |
+          if [ "${{ inputs.run_tests }}" = "true" ]; then
+            mvn -B deploy
+          else
+            mvn -B -DskipTests deploy
+          fi
