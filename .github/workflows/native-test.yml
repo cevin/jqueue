@@ -26,7 +26,7 @@ jobs:
         java-version: ["17", "21", "25"]
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up GraalVM ${{ matrix.java-version }}
         uses: graalvm/setup-graalvm@v1

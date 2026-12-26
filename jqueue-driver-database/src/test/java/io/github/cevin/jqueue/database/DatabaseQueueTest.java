@@ -56,7 +56,7 @@ class DatabaseQueueTest {
             manager.dispatcher()
                     .dispatch("order-created", "order-1001")
                     .onQueue("orders")
-                    .delay(Duration.ofSeconds(1))
+                    .delay(Duration.ofSeconds(2))
                     .maxTries(2)
                     .send();
 
@@ -65,7 +65,7 @@ class DatabaseQueueTest {
             QueueWorker worker = manager.createWorker("db", "orders", WorkerOptions.defaults());
             assertFalse(worker.runNextJob());
 
-            Thread.sleep(1150);
+            Thread.sleep(2150);
             assertTrue(worker.runNextJob());
             assertEquals(1, attempts.get());
             assertEquals(1L, manager.connection("db").size("orders"));

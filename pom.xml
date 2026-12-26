@@ -65,7 +65,7 @@
 
         <!-- Test dependencies -->
         <junit.version>5.12.2</junit.version>
-        <mockito.version>5.14.2</mockito.version>
+        <mockito.version>5.23.0</mockito.version>
         <h2.version>2.3.232</h2.version>
         <logback.version>1.5.15</logback.version>
 
