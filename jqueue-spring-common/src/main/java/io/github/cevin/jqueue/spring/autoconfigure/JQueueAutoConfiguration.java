@@ -13,7 +13,6 @@ import io.github.cevin.jqueue.core.failed.FailedJobProvider;
 import io.github.cevin.jqueue.core.http.HttpTransport;
 import io.github.cevin.jqueue.core.failed.InMemoryFailedJobProvider;
 import io.github.cevin.jqueue.core.flow.InMemoryJobBatchRepository;
-import io.github.cevin.jqueue.core.lock.InMemoryJobLockProvider;
 import io.github.cevin.jqueue.core.serialization.JacksonJobSerializer;
 import io.github.cevin.jqueue.core.http.JdkHttpTransport;
 import io.github.cevin.jqueue.core.flow.JobBatchRepository;
@@ -76,12 +75,6 @@ public class JQueueAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public JobLockProvider jqueueJobLockProvider() {
-        return new InMemoryJobLockProvider();
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
     public JobBatchRepository jqueueBatchRepository() {
         return new InMemoryJobBatchRepository();
     }
@@ -110,11 +103,11 @@ public class JQueueAutoConfiguration {
                                       JobSerializer serializer,
                                       ConsumerRegistry consumerRegistry,
                                       FailedJobProvider failedJobProvider,
-                                      JobLockProvider jobLockProvider,
                                       JobBatchRepository batchRepository,
                                       DispatchTransactionSupport transactionSupport,
                                       HttpTransport httpTransport,
                                       ApplicationContext applicationContext,
+                                      ObjectProvider<JobLockProvider> jobLockProviderProvider,
                                       ObjectProvider<WorkerFactory> workerFactoryProvider,
                                       ObjectProvider<WorkerExecutorFactory> workerExecutorFactoryProvider,
                                       ObjectProvider<DelayedJobStore> delayedJobStoreProvider,
@@ -126,7 +119,14 @@ public class JQueueAutoConfiguration {
         QueueManager manager = new QueueManager(serializer);
         manager.setConsumerRegistry(consumerRegistry);
         manager.setFailedJobProvider(failedJobProvider);
-        manager.setJobLockProvider(jobLockProvider);
+        JobLockProvider jobLockProvider = jobLockProviderProvider.getIfAvailable();
+
+        if (jobLockProvider != null) {
+            manager.setJobLockProvider(jobLockProvider);
+        } else if (properties.getLockProvider() != null && !properties.getLockProvider().isBlank()) {
+            manager.registerJobLockProviderClass(properties.getLockProvider());
+        }
+
         DelayedJobStore delayedJobStore = delayedJobStoreProvider.getIfAvailable();
 
         if (delayedJobStore != null) {
@@ -191,6 +191,7 @@ public class JQueueAutoConfiguration {
             manager.addConnectionConfig(entry.getValue().toConfig(entry.getKey()));
         }
 
+        manager.validateConfigurations();
         return manager;
 
     }
@@ -358,32 +359,41 @@ public class JQueueAutoConfiguration {
     }
 
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass({RedisLuaQueueServiceProvider.class, RedisStreamQueueServiceProvider.class})
-    static class RedisDriverAutoConfiguration {
+    @ConditionalOnClass(RedisLuaQueueServiceProvider.class)
+    static class RedisLuaDriverAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean(name = "redisLuaQueueServiceProvider")
         public QueueServiceProvider redisLuaQueueServiceProvider(
                 ObjectProvider<RedisClientAdapter> redisClientAdapter,
                 ApplicationContext applicationContext) {
 
-            RedisClientAdapter adapter = resolveAdapter(redisClientAdapter, applicationContext);
+            RedisClientAdapter adapter = RedisAdapterSupport.resolve(redisClientAdapter, applicationContext);
             return new RedisLuaQueueServiceProvider(adapter);
 
         }
+    }
 
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(RedisStreamQueueServiceProvider.class)
+    static class RedisStreamDriverAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean(name = "redisStreamQueueServiceProvider")
         public QueueServiceProvider redisStreamQueueServiceProvider(
                 ObjectProvider<RedisClientAdapter> redisClientAdapter,
                 ApplicationContext applicationContext) {
 
-            RedisClientAdapter adapter = resolveAdapter(redisClientAdapter, applicationContext);
+            RedisClientAdapter adapter = RedisAdapterSupport.resolve(redisClientAdapter, applicationContext);
             return new RedisStreamQueueServiceProvider(adapter);
 
         }
+    }
 
-        private static RedisClientAdapter resolveAdapter(ObjectProvider<RedisClientAdapter> redisClientAdapter,
-                                                         ApplicationContext applicationContext) {
+    static final class RedisAdapterSupport {
+        private RedisAdapterSupport() {
+        }
+
+        static RedisClientAdapter resolve(ObjectProvider<RedisClientAdapter> redisClientAdapter,
+                                          ApplicationContext applicationContext) {
 
             RedisClientAdapter adapter = redisClientAdapter.getIfAvailable();
 
@@ -560,6 +570,29 @@ public class JQueueAutoConfiguration {
     }
 
     @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "io.github.cevin.jqueue.mns.AliyunMnsQueueServiceProvider")
+    static class AliyunMnsDriverAutoConfiguration {
+        @Bean
+        @ConditionalOnMissingBean(name = "aliyunMnsQueueServiceProvider")
+        public QueueServiceProvider aliyunMnsQueueServiceProvider(ApplicationContext context) {
+            return AliyunMnsClientLookup.createProvider(context);
+        }
+    }
+
+    static final class AliyunMnsClientLookup {
+        private AliyunMnsClientLookup() {
+        }
+
+        static QueueServiceProvider createProvider(ApplicationContext context) {
+
+            io.github.cevin.jqueue.mns.AliyunMnsClient client =
+                    context.getBeanProvider(io.github.cevin.jqueue.mns.AliyunMnsClient.class).getIfAvailable();
+            return new io.github.cevin.jqueue.mns.AliyunMnsQueueServiceProvider(client);
+
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "io.github.cevin.jqueue.kafka.KafkaQueueServiceProvider")
     static class KafkaDriverAutoConfiguration {
         @Bean
@@ -578,10 +611,19 @@ public class JQueueAutoConfiguration {
         @SuppressWarnings("unchecked")
         static QueueServiceProvider createProvider(ApplicationContext context, DelayedJobStore delayedStore) {
 
+            org.springframework.core.ResolvableType producerType =
+                    org.springframework.core.ResolvableType.forClassWithGenerics(
+                            org.apache.kafka.clients.producer.KafkaProducer.class, String.class, String.class);
+            org.springframework.core.ResolvableType consumerType =
+                    org.springframework.core.ResolvableType.forClassWithGenerics(
+                            org.apache.kafka.clients.consumer.KafkaConsumer.class, String.class, String.class);
+
             org.apache.kafka.clients.producer.KafkaProducer<String, String> producer =
-                    context.getBeanProvider(org.apache.kafka.clients.producer.KafkaProducer.class).getIfAvailable();
+                    (org.apache.kafka.clients.producer.KafkaProducer<String, String>)
+                            context.getBeanProvider(producerType).getIfAvailable();
             org.apache.kafka.clients.consumer.KafkaConsumer<String, String> consumer =
-                    context.getBeanProvider(org.apache.kafka.clients.consumer.KafkaConsumer.class).getIfAvailable();
+                    (org.apache.kafka.clients.consumer.KafkaConsumer<String, String>)
+                            context.getBeanProvider(consumerType).getIfAvailable();
             return new io.github.cevin.jqueue.kafka.KafkaQueueServiceProvider(producer, consumer, delayedStore);
 
         }

@@ -11,4 +11,12 @@ import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
 public interface QueueConnector {
 
     Queue connect(QueueConnectionConfig config);
+
+    /**
+     * Lightweight static validation hook called before opening live connections
+     * (for example during application startup). Implementations should validate
+     * option types and class names without performing network I/O.
+     */
+    default void validateConfig(QueueConnectionConfig config) {
+    }
 }

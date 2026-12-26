@@ -10,6 +10,7 @@ import io.github.cevin.jqueue.core.consumer.QueueJob;
 import io.github.cevin.jqueue.core.event.QueueEvent;
 import io.github.cevin.jqueue.core.event.QueueInterceptor;
 import io.github.cevin.jqueue.core.event.QueueLogEvent;
+import io.github.cevin.jqueue.core.lock.JobLockProvider;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 
 import java.time.Duration;
@@ -260,8 +261,28 @@ public class QueueDispatcher {
 
         }
 
+        /**
+         * Sends the job and throws an exception if dispatching does not succeed.
+         * <p>
+         * Returns the {@link DispatchResult} when the job is enqueued or deferred via {@link #afterCommit()}.
+         * Rethrows {@link RuntimeException} causes directly; wraps checked exceptions and non-exception
+         * failures (including {@code LOCKED}/{@code CANCELLED} or {@code null} driver results) in {@link QueueException}.
+         */
+        public DispatchResult sendOrException() {
+
+            DispatchResult result = send();
+
+            if (result.isSuccess() || result.isDeferred()) {
+                return result;
+            }
+
+            throw result.toFailureException();
+
+        }
+
         private DispatchResult doSend() {
 
+            JobLockProvider acquiredLockProvider = null;
             String acquiredLockKey = null;
 
             if (uniqueKey != null && !uniqueKey.isBlank()) {
@@ -269,7 +290,31 @@ public class QueueDispatcher {
 
                 try {
 
-                    if (!queueManager.getJobLockProvider().acquire(lockKey, uniqueTtl)) {
+                    JobLockProvider lockProvider = queueManager.resolveJobLockProvider(connectionName);
+
+                    if (lockProvider == null) {
+                        QueueException ex = new QueueException(
+                                "Unique lock requested for job '" + handlerName + "' on connection '"
+                                        + (connectionName != null ? connectionName : queueManager.getDefaultConnection())
+                                        + "', but no JobLockProvider is configured"
+                        );
+                        queueManager.emitLog(new QueueLogEvent(
+                                QueueLogEvent.Level.ERROR,
+                                QueueLogEvent.Category.DISPATCH_ERROR,
+                                connectionName,
+                                queueName,
+                                null,
+                                handlerName,
+                                traceId,
+                                0,
+                                ex.getMessage(),
+                                ex,
+                                false
+                        ));
+                        return DispatchResult.failed(connectionName, queueName, handlerName, traceId, ex);
+                    }
+
+                    if (!lockProvider.acquire(lockKey, uniqueTtl)) {
                         queueManager.emitLog(new QueueLogEvent(
                                 QueueLogEvent.Level.DEBUG,
                                 QueueLogEvent.Category.DISPATCH_UNIQUE_CONFLICT,
@@ -285,6 +330,8 @@ public class QueueDispatcher {
                         ));
                         return DispatchResult.locked(connectionName, queueName, handlerName, traceId);
                     }
+
+                    acquiredLockProvider = lockProvider;
 
                 } catch (Throwable ex) {
                     queueManager.emitLog(new QueueLogEvent(
@@ -334,7 +381,7 @@ public class QueueDispatcher {
                         .build();
 
             } catch (Throwable ex) {
-                releaseLockSafely(acquiredLockKey, connectionName, queueName, traceId);
+                releaseLockSafely(acquiredLockProvider, acquiredLockKey, connectionName, queueName, traceId);
                 queueManager.emitLog(new QueueLogEvent(
                         QueueLogEvent.Level.ERROR,
                         QueueLogEvent.Category.DISPATCH_ERROR,
@@ -367,12 +414,12 @@ public class QueueDispatcher {
                 try {
 
                     if (!interceptor.onDispatching(dispatchingEvent)) {
-                        releaseLockSafely(acquiredLockKey, queue.getConnectionName(), targetQueue, payload.getTraceId());
+                        releaseLockSafely(acquiredLockProvider, acquiredLockKey, queue.getConnectionName(), targetQueue, payload.getTraceId());
                         return DispatchResult.cancelled(queue.getConnectionName(), targetQueue, handlerName, payload.getTraceId());
                     }
 
                 } catch (Throwable ex) {
-                    releaseLockSafely(acquiredLockKey, queue.getConnectionName(), targetQueue, payload.getTraceId());
+                    releaseLockSafely(acquiredLockProvider, acquiredLockKey, queue.getConnectionName(), targetQueue, payload.getTraceId());
                     queueManager.emitLog(QueueLogEvent.ofEvent(
                             QueueLogEvent.Level.ERROR,
                             QueueLogEvent.Category.INTERCEPTOR_ERROR,
@@ -390,7 +437,7 @@ public class QueueDispatcher {
                     : queue.later(targetQueue, delay, payload);
 
             if (!pushResult.isSuccess()) {
-                releaseLockSafely(acquiredLockKey, queue.getConnectionName(), targetQueue, payload.getTraceId());
+                releaseLockSafely(acquiredLockProvider, acquiredLockKey, queue.getConnectionName(), targetQueue, payload.getTraceId());
 
                 if (pushResult.hasException()) {
                     Throwable ex = pushResult.exception();
@@ -451,14 +498,14 @@ public class QueueDispatcher {
 
         }
 
-        private void releaseLockSafely(String lockKey, String conn, String queue, String currentTraceId) {
+        private void releaseLockSafely(JobLockProvider lockProvider, String lockKey, String conn, String queue, String currentTraceId) {
 
-            if (lockKey == null || lockKey.isBlank()) {
+            if (lockProvider == null || lockKey == null || lockKey.isBlank()) {
                 return;
             }
 
             try {
-                queueManager.getJobLockProvider().release(lockKey);
+                lockProvider.release(lockKey);
             } catch (Throwable ex) {
                 queueManager.emitLog(new QueueLogEvent(
                         QueueLogEvent.Level.WARN,

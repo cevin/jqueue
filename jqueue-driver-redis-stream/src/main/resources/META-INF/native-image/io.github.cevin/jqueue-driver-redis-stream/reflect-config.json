@@ -1,0 +1,6 @@
+[
+  {
+    "name": "io.github.cevin.jqueue.redis.RedisStreamQueueServiceProvider",
+    "allDeclaredConstructors": true
+  }
+]

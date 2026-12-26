@@ -9,6 +9,24 @@ import java.util.List;
  */
 public interface CloudflareQueueClient extends AutoCloseable {
 
+    int MAX_DELAY_SECONDS = 43200; // 12 hours Cloudflare limit
+
+    /**
+     * Normalizes a delay duration to Cloudflare's supported integer second range
+     * ({@code 0} for immediate, rounding positive sub-second delays up to {@code 1},
+     * and clamping at {@link #MAX_DELAY_SECONDS}).
+     */
+    static int normalizeDelaySeconds(Duration delay) {
+
+        if (delay == null || delay.isZero() || delay.isNegative()) {
+            return 0;
+        }
+
+        long seconds = delay.toSeconds();
+        return seconds == 0L ? 1 : (int) Math.min(MAX_DELAY_SECONDS, seconds);
+
+    }
+
     record PulledMessage(String id, String leaseId, String body, int attempts, long timestampMs) {
     }
 

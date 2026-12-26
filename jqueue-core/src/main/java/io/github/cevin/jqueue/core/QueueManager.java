@@ -35,6 +35,7 @@ import io.github.cevin.jqueue.memory.MemoryConnector;
 import io.github.cevin.jqueue.sync.SyncConnector;
 
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -64,6 +65,7 @@ public class QueueManager implements AutoCloseable {
     private final Map<String, QueueConnector> connectors = new ConcurrentHashMap<>();
     private final Map<String, QueueConnectionConfig> configs = new ConcurrentHashMap<>();
     private final Map<String, Queue> connections = new ConcurrentHashMap<>();
+    private final Map<String, JobLockProvider> connectionLockProviders = new ConcurrentHashMap<>();
 
     // Listeners, interceptors, workers & service providers
     private final List<WorkerListener> workerListeners = new CopyOnWriteArrayList<>();
@@ -105,7 +107,6 @@ public class QueueManager implements AutoCloseable {
         this.serializer = Objects.requireNonNull(serializer, "serializer must not be null");
         this.consumerRegistry = new ConsumerRegistry(this.serializer);
         this.failedJobProvider = new InMemoryFailedJobProvider();
-        this.jobLockProvider = new InMemoryJobLockProvider();
         this.batchRepository = new InMemoryJobBatchRepository();
         this.transactionSupport = DispatchTransactionSupport.immediate();
         this.httpTransport = new JdkHttpTransport();
@@ -285,6 +286,7 @@ public class QueueManager implements AutoCloseable {
 
         Objects.requireNonNull(config, "config must not be null");
         configs.put(config.getName(), config);
+        connectionLockProviders.remove(config.getName());
         // Clear cached instance so updated config takes effect cleanly
         Queue removed = connections.remove(config.getName());
 
@@ -298,6 +300,78 @@ public class QueueManager implements AutoCloseable {
 
     public QueueConnectionConfig getConnectionConfig(String name) {
         return configs.get(name);
+    }
+
+    /**
+     * Performs lightweight static validation on the default connection and all registered
+     * connection configurations without opening live broker or database connections.
+     */
+    public QueueManager validateConfigurations() {
+
+        if (defaultConnection != null && !defaultConnection.isBlank()
+                && !configs.containsKey(defaultConnection) && !hasConnector(defaultConnection)) {
+            throw new QueueException("Default queue connection not configured: " + defaultConnection);
+        }
+
+        for (QueueConnectionConfig config : configs.values()) {
+            QueueConnector connector = getConnector(config.getDriver());
+            validateLockProviderConfig(config);
+            connector.validateConfig(config);
+        }
+
+        return this;
+
+    }
+
+    protected void validateLockProviderConfig(QueueConnectionConfig config) {
+
+        Object rawProvider = config.getOption("lockProvider");
+
+        if (rawProvider != null && !(rawProvider instanceof JobLockProvider)) {
+            throw new QueueException(
+                    "Option 'lockProvider' on connection '" + config.getName()
+                            + "' must implement JobLockProvider, got: " + rawProvider.getClass().getName()
+            );
+        }
+
+        String className = config.getString("lockProviderClass", null);
+
+        if (className != null && !className.isBlank()) {
+            validateJobLockProviderClass(config.getName(), className);
+        }
+
+    }
+
+    protected void validateJobLockProviderClass(String connectionName, String className) {
+
+        try {
+
+            Class<?> clazz = Class.forName(className);
+
+            if (!JobLockProvider.class.isAssignableFrom(clazz)) {
+                throw new QueueException(
+                        "Option 'lockProviderClass' on connection '" + connectionName
+                                + "' must implement JobLockProvider: " + className
+                );
+            }
+
+            if (clazz.isInterface() || Modifier.isAbstract(clazz.getModifiers())) {
+                throw new QueueException(
+                        "Option 'lockProviderClass' on connection '" + connectionName
+                                + "' must be a concrete class: " + className
+                );
+            }
+
+            clazz.getDeclaredConstructor();
+
+        } catch (QueueException e) {
+            throw e;
+        } catch (ClassNotFoundException e) {
+            throw new QueueException("JobLockProvider class not found on connection '" + connectionName + "': " + className, e);
+        } catch (NoSuchMethodException e) {
+            throw new QueueException("JobLockProvider class must declare a no-arg constructor on connection '" + connectionName + "': " + className, e);
+        }
+
     }
 
     public Set<String> getConnectionNames() {
@@ -400,8 +474,82 @@ public class QueueManager implements AutoCloseable {
 
     public QueueManager setJobLockProvider(JobLockProvider jobLockProvider) {
 
-        this.jobLockProvider = Objects.requireNonNull(jobLockProvider, "jobLockProvider must not be null");
+        this.jobLockProvider = jobLockProvider;
         return this;
+
+    }
+
+    public QueueManager registerJobLockProviderClass(String className) {
+
+        Objects.requireNonNull(className, "className must not be null");
+        return setJobLockProvider(instantiateJobLockProvider(className));
+
+    }
+
+    /**
+     * Resolves the effective {@link JobLockProvider} for the given connection:
+     * <ol>
+     *     <li>Per-connection {@code options.lockProvider} instance</li>
+     *     <li>Per-connection {@code options.lockProviderClass} class name</li>
+     *     <li>Global {@link #getJobLockProvider()} configured on this manager</li>
+     * </ol>
+     * Returns {@code null} when neither connection-level nor global lock provider is configured.
+     */
+    public JobLockProvider resolveJobLockProvider(String connectionName) {
+
+        String targetName = (connectionName == null || connectionName.isBlank()) ? defaultConnection : connectionName;
+        QueueConnectionConfig config = configs.get(targetName);
+
+        if (config != null) {
+            Object rawProvider = config.getOption("lockProvider");
+
+            if (rawProvider != null) {
+                if (!(rawProvider instanceof JobLockProvider provider)) {
+                    throw new QueueException(
+                            "Option 'lockProvider' on connection '" + config.getName()
+                                    + "' must implement JobLockProvider, got: " + rawProvider.getClass().getName()
+                    );
+                }
+
+                return provider;
+            }
+
+            String className = config.getString("lockProviderClass", null);
+
+            if (className != null && !className.isBlank()) {
+                return connectionLockProviders.computeIfAbsent(
+                        targetName, key -> instantiateJobLockProvider(className)
+                );
+            }
+        }
+
+        return jobLockProvider;
+
+    }
+
+    protected JobLockProvider instantiateJobLockProvider(String className) {
+
+        try {
+
+            Class<?> clazz = Class.forName(className);
+
+            if (!JobLockProvider.class.isAssignableFrom(clazz)) {
+                throw new QueueException("Class " + className + " must implement JobLockProvider");
+            }
+
+            if (clazz.isInterface() || Modifier.isAbstract(clazz.getModifiers())) {
+                throw new QueueException("JobLockProvider class must be a concrete class: " + className);
+            }
+
+            Constructor<?> ctor = clazz.getDeclaredConstructor();
+            ctor.setAccessible(true);
+            return (JobLockProvider) ctor.newInstance();
+
+        } catch (QueueException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new QueueException("Failed to instantiate JobLockProvider: " + className, e);
+        }
 
     }
 

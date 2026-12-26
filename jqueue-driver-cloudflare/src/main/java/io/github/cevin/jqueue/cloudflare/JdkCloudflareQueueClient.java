@@ -138,9 +138,10 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
 
         Map<String, Object> retryEntry = new LinkedHashMap<>();
         retryEntry.put("lease_id", leaseId);
+        int delaySeconds = CloudflareQueueClient.normalizeDelaySeconds(delay);
 
-        if (delay != null && !delay.isZero() && !delay.isNegative()) {
-            retryEntry.put("delay_seconds", delay.toSeconds());
+        if (delaySeconds > 0) {
+            retryEntry.put("delay_seconds", delaySeconds);
         }
 
         post(queueUrl(queueId, "/messages/ack"), Map.of(

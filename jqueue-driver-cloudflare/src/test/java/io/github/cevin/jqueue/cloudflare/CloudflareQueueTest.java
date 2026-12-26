@@ -93,6 +93,15 @@ class CloudflareQueueTest {
             job2.release(Duration.ofSeconds(5));
             assertTrue(lastBody.get().contains("retries"));
             assertTrue(lastBody.get().contains("\"delay_seconds\":5"));
+
+            // Sub-second release rounds up to 1s; >12h release clamps to 43200s
+            Job job3 = queue.pop("emails");
+            job3.release(Duration.ofMillis(250));
+            assertTrue(lastBody.get().contains("\"delay_seconds\":1"));
+
+            Job job4 = queue.pop("emails");
+            job4.release(Duration.ofHours(24));
+            assertTrue(lastBody.get().contains("\"delay_seconds\":43200"));
         } finally {
             server.stop(0);
         }

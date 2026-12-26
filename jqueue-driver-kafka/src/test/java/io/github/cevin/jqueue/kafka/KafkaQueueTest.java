@@ -172,4 +172,137 @@ class KafkaQueueTest {
             assertTrue(logs.stream().anyMatch(e -> e.category() == QueueLogEvent.Category.DELAY_FORWARD_ERROR));
         }
     }
+
+    @Test
+    void validateConfigurationsRejectsInvalidDelayedStoreAndMissingRequiredStore() {
+        try (QueueManager manager = new QueueManager()) {
+            manager.registerProvider(new KafkaQueueServiceProvider(producer, consumer, null));
+            manager.boot();
+
+            manager.addConnectionConfig(QueueConnectionConfig.builder("k-bad-type", "kafka")
+                    .option("delayedStore", "not-a-store")
+                    .build());
+            assertThrows(QueueException.class, () -> manager.validateConfigurations());
+
+            manager.addConnectionConfig(QueueConnectionConfig.builder("k-bad-type", "kafka")
+                    .option("delayedStoreClass", "java.lang.String")
+                    .build());
+            assertThrows(QueueException.class, () -> manager.validateConfigurations());
+
+            manager.addConnectionConfig(QueueConnectionConfig.builder("k-bad-type", "kafka")
+                    .option("requireDelayedStore", true)
+                    .build());
+            assertThrows(QueueException.class, () -> manager.validateConfigurations());
+
+            manager.addConnectionConfig(QueueConnectionConfig.builder("k-bad-type", "kafka")
+                    .option("delayedStoreClass", InMemoryDelayedJobStore.class.getName())
+                    .option("requireDelayedStore", true)
+                    .build());
+            assertDoesNotThrow(() -> manager.validateConfigurations());
+
+            manager.addConnectionConfig(QueueConnectionConfig.builder("k-abstract", "kafka")
+                    .option("delayedStoreClass", AbstractDelayedStoreStub.class.getName())
+                    .build());
+            assertThrows(QueueException.class, () -> manager.validateConfigurations());
+
+            manager.addConnectionConfig(QueueConnectionConfig.builder("k-partial", "kafka")
+                    .option("producer", producer)
+                    .build());
+            assertThrows(QueueException.class, () -> manager.validateConfigurations());
+
+            manager.addConnectionConfig(QueueConnectionConfig.builder("k-bad-producer", "kafka")
+                    .option("producer", "not-a-producer")
+                    .build());
+            assertThrows(QueueException.class, () -> manager.validateConfigurations());
+        }
+    }
+
+    abstract static class AbstractDelayedStoreStub implements DelayedJobStore {
+    }
+
+    @Test
+    void delayedRetryPreservesIncrementedAttemptsHeader() {
+        try (QueueManager manager = new QueueManager()) {
+            DelayedJobStore delayedStore = new InMemoryDelayedJobStore();
+            manager.registerProvider(new KafkaQueueServiceProvider(producer, consumer, delayedStore));
+            manager.boot();
+            manager.addConnectionConfig(QueueConnectionConfig.builder("kafka", "kafka")
+                    .defaultQueue("events")
+                    .option("delayPollIntervalMillis", 0L)
+                    .build());
+
+            KafkaQueue queue = manager.connection("kafka").unwrap(KafkaQueue.class);
+            JobPayload payload = JobPayload.builder().id("r1").queue("events").handler("h").data("retry").build();
+            String raw = manager.getSerializer().serializePayload(payload);
+
+            // Simulate a delayed retry after attempt 2
+            queue.releaseRecord("events", null, raw, 2, Duration.ofSeconds(1));
+            assertEquals(1L, delayedStore.count("events"));
+
+            // Make the stored payload immediately due and forward it back to Kafka
+            List<String> stored = delayedStore.claimDue("events", Instant.now().getEpochSecond() + 5L, 10);
+            assertEquals(1, stored.size());
+            delayedStore.store("events", stored.get(0), Instant.now().getEpochSecond() - 1L);
+
+            when(producer.send(any(ProducerRecord.class)))
+                    .thenReturn(CompletableFuture.completedFuture(null));
+
+            assertEquals(1, queue.forwardDueDelayedJobs("events"));
+
+            org.mockito.ArgumentCaptor<ProducerRecord<String, String>> captor =
+                    org.mockito.ArgumentCaptor.forClass(ProducerRecord.class);
+            verify(producer).send(captor.capture());
+            String attemptsHeader = new String(
+                    captor.getValue().headers().lastHeader(KafkaQueue.ATTEMPTS_HEADER).value(),
+                    java.nio.charset.StandardCharsets.UTF_8
+            );
+            assertEquals("3", attemptsHeader);
+        }
+    }
+
+    @Test
+    void closeDoesNotCloseSharedDelayedJobStore() {
+        DelayedJobStore sharedStore = mock(DelayedJobStore.class);
+
+        try (QueueManager manager = new QueueManager()) {
+            manager.registerProvider(new KafkaQueueServiceProvider(producer, consumer, sharedStore));
+            manager.boot();
+            manager.addConnectionConfig(QueueConnectionConfig.builder("kafka", "kafka").defaultQueue("events").build());
+            manager.connection("kafka").close();
+        }
+
+        verify(sharedStore, never()).close();
+    }
+
+    @Test
+    void stampDelayedAttemptsHandlesNullMetadataAndClaimDueFailureIsIsolated() {
+        DelayedJobStore failingStore = mock(DelayedJobStore.class);
+        when(failingStore.claimDue(eq("events"), anyLong(), anyInt()))
+                .thenThrow(new RuntimeException("redis blip"));
+
+        try (QueueManager manager = new QueueManager()) {
+            List<QueueLogEvent> logs = new ArrayList<>();
+            manager.addInterceptor(new QueueInterceptor() {
+                @Override
+                public boolean onLog(QueueLogEvent event) {
+                    logs.add(event);
+                    return false;
+                }
+            });
+            manager.registerProvider(new KafkaQueueServiceProvider(producer, consumer, failingStore));
+            manager.boot();
+            manager.addConnectionConfig(QueueConnectionConfig.builder("kafka", "kafka")
+                    .defaultQueue("events")
+                    .option("delayPollIntervalMillis", 0L)
+                    .build());
+
+            KafkaQueue queue = manager.connection("kafka").unwrap(KafkaQueue.class);
+            String noMetaJson = "{\"id\":\"m1\",\"handler\":\"h\",\"data\":\"d\",\"queue\":\"events\",\"metadata\":null}";
+            String stamped = queue.stampDelayedAttempts(noMetaJson, 4);
+            assertEquals(4, queue.extractDelayedAttempts(stamped));
+
+            assertEquals(0, queue.forwardDueDelayedJobs("events"));
+            assertTrue(logs.stream().anyMatch(e -> e.category() == QueueLogEvent.Category.DELAY_FORWARD_ERROR));
+        }
+    }
 }

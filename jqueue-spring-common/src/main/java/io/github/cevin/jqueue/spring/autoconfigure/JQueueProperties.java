@@ -18,6 +18,7 @@ public class JQueueProperties {
     private String defaultConnection = "sync";
     private boolean autoStartWorkers = true;
     private String httpTransport;
+    private String lockProvider;
     private WorkerProperties worker = new WorkerProperties();
     private Map<String, String> drivers = new LinkedHashMap<>();
     private Map<String, ConnectionProperties> connections = new LinkedHashMap<>();
@@ -52,6 +53,14 @@ public class JQueueProperties {
 
     public void setHttpTransport(String httpTransport) {
         this.httpTransport = httpTransport;
+    }
+
+    public String getLockProvider() {
+        return lockProvider;
+    }
+
+    public void setLockProvider(String lockProvider) {
+        this.lockProvider = lockProvider;
     }
 
     public WorkerProperties getWorker() {

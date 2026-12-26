@@ -22,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -43,6 +44,7 @@ import java.util.concurrent.locks.ReentrantLock;
 public class KafkaQueue extends AbstractQueue {
 
     public static final String ATTEMPTS_HEADER = "x-jqueue-attempts";
+    public static final String ATTEMPTS_META = "_jqueue_attempts";
 
     // Client bindings & optional manager for unified log routing
     private final QueueManager queueManager;
@@ -53,6 +55,7 @@ public class KafkaQueue extends AbstractQueue {
     // Polling & delayed-job forwarding configuration
     private final long pollTimeoutMillis;
     private final DelayedJobStore delayedJobStore;
+    private final boolean ownsDelayedStore;
     private final long delayPollIntervalMillis;
     private final int delayPollBatchSize;
 
@@ -87,6 +90,22 @@ public class KafkaQueue extends AbstractQueue {
                       DelayedJobStore delayedJobStore,
                       long delayPollIntervalMillis,
                       int delayPollBatchSize) {
+        this(queueManager, connectionName, defaultQueue, serializer, producer, consumer, ownsClient,
+                pollTimeoutMillis, delayedJobStore, false, delayPollIntervalMillis, delayPollBatchSize);
+    }
+
+    public KafkaQueue(QueueManager queueManager,
+                      String connectionName,
+                      String defaultQueue,
+                      JobSerializer serializer,
+                      KafkaProducer<String, String> producer,
+                      KafkaConsumer<String, String> consumer,
+                      boolean ownsClient,
+                      long pollTimeoutMillis,
+                      DelayedJobStore delayedJobStore,
+                      boolean ownsDelayedStore,
+                      long delayPollIntervalMillis,
+                      int delayPollBatchSize) {
 
         super(connectionName, defaultQueue, serializer);
         this.queueManager = queueManager;
@@ -95,6 +114,7 @@ public class KafkaQueue extends AbstractQueue {
         this.ownsClient = ownsClient;
         this.pollTimeoutMillis = Math.max(20L, pollTimeoutMillis);
         this.delayedJobStore = delayedJobStore;
+        this.ownsDelayedStore = ownsDelayedStore;
         this.delayPollIntervalMillis = Math.max(0L, delayPollIntervalMillis);
         this.delayPollBatchSize = Math.max(1, delayPollBatchSize);
 
@@ -184,7 +204,23 @@ public class KafkaQueue extends AbstractQueue {
         }
 
         long nowSec = nowMillis / 1000L;
-        List<String> due = delayedJobStore.claimDue(targetQueue, nowSec, delayPollBatchSize);
+        List<String> due;
+
+        try {
+            due = delayedJobStore.claimDue(targetQueue, nowSec, delayPollBatchSize);
+        } catch (Throwable ex) {
+            if (queueManager != null) {
+                queueManager.emitLog(QueueLogEvent.ofWorker(
+                        QueueLogEvent.Level.WARN,
+                        QueueLogEvent.Category.DELAY_FORWARD_ERROR,
+                        getConnectionName(),
+                        targetQueue,
+                        "Failed to claim due delayed jobs from DelayedJobStore: " + ex.getMessage(),
+                        ex
+                ));
+            }
+            return 0;
+        }
 
         if (due == null || due.isEmpty()) {
             return 0;
@@ -195,7 +231,8 @@ public class KafkaQueue extends AbstractQueue {
         for (String rawPayload : due) {
             try {
 
-                sendRecord(targetQueue, rawPayload, 1);
+                int attempts = extractDelayedAttempts(rawPayload);
+                sendRecord(targetQueue, rawPayload, attempts);
                 forwarded++;
 
             } catch (Throwable ex) {
@@ -226,15 +263,26 @@ public class KafkaQueue extends AbstractQueue {
 
     private void requeueDelayedSafely(String queue, String rawPayload, long availableAtSec, Throwable forwardEx) {
 
+        String jobId = null;
+        String traceId = null;
+
+        try {
+            JobPayload parsed = deserializePayload(rawPayload);
+            jobId = parsed.getId();
+            traceId = parsed.getTraceId();
+        } catch (Throwable parseEx) {
+            // Keep null jobId/traceId when raw payload cannot be parsed for logging
+        }
+
         if (queueManager != null) {
             queueManager.emitLog(new QueueLogEvent(
                     QueueLogEvent.Level.WARN,
                     QueueLogEvent.Category.DELAY_FORWARD_ERROR,
                     getConnectionName(),
                     queue,
+                    jobId,
                     null,
-                    null,
-                    null,
+                    traceId,
                     0,
                     "Failed to forward due delayed job to Kafka topic '" + queue + "', re-storing: " + forwardEx.getMessage(),
                     forwardEx,
@@ -251,9 +299,9 @@ public class KafkaQueue extends AbstractQueue {
                         QueueLogEvent.Category.DELAY_FORWARD_ERROR,
                         getConnectionName(),
                         queue,
+                        jobId,
                         null,
-                        null,
-                        null,
+                        traceId,
                         0,
                         "Failed to re-store delayed job after Kafka forwarding error: " + restoreEx.getMessage(),
                         restoreEx,
@@ -314,13 +362,79 @@ public class KafkaQueue extends AbstractQueue {
         Header header = record.headers().lastHeader(ATTEMPTS_HEADER);
 
         if (header != null && header.value() != null) {
+            String rawValue = new String(header.value(), StandardCharsets.UTF_8).trim();
+
             try {
-                return Math.max(1, Integer.parseInt(new String(header.value(), StandardCharsets.UTF_8).trim()));
-            } catch (NumberFormatException ignored) {
+                return Math.max(1, Integer.parseInt(rawValue));
+            } catch (NumberFormatException ex) {
+                if (queueManager != null) {
+                    queueManager.emitLog(QueueLogEvent.ofWorker(
+                            QueueLogEvent.Level.DEBUG,
+                            QueueLogEvent.Category.WORKER_LOOP_ERROR,
+                            getConnectionName(),
+                            record.topic(),
+                            "Invalid " + ATTEMPTS_HEADER + " header value '" + rawValue + "', defaulting to 1",
+                            ex
+                    ));
+                }
             }
         }
 
         return 1;
+
+    }
+
+    protected int extractDelayedAttempts(String rawPayload) {
+
+        try {
+
+            JobPayload parsed = deserializePayload(rawPayload);
+            String value = parsed.getMetadata().get(ATTEMPTS_META);
+
+            if (value != null && !value.isBlank()) {
+                return Math.max(1, Integer.parseInt(value.trim()));
+            }
+
+        } catch (Throwable ex) {
+            if (queueManager != null) {
+                queueManager.emitLog(QueueLogEvent.ofWorker(
+                        QueueLogEvent.Level.DEBUG,
+                        QueueLogEvent.Category.DELAY_FORWARD_ERROR,
+                        getConnectionName(),
+                        getDefaultQueue(),
+                        "Could not read " + ATTEMPTS_META + " from delayed payload, defaulting to 1: " + ex.getMessage(),
+                        ex
+                ));
+            }
+        }
+
+        return 1;
+
+    }
+
+    protected String stampDelayedAttempts(String rawBody, int nextAttempts) {
+
+        try {
+
+            JobPayload parsed = deserializePayload(rawBody);
+            Map<String, String> meta = new LinkedHashMap<>(parsed.getMetadata());
+            meta.put(ATTEMPTS_META, String.valueOf(Math.max(1, nextAttempts)));
+            parsed.setMetadata(meta);
+            return serializePayload(parsed);
+
+        } catch (Throwable ex) {
+            if (queueManager != null) {
+                queueManager.emitLog(QueueLogEvent.ofWorker(
+                        QueueLogEvent.Level.WARN,
+                        QueueLogEvent.Category.DELAY_FORWARD_ERROR,
+                        getConnectionName(),
+                        getDefaultQueue(),
+                        "Could not stamp " + ATTEMPTS_META + " on delayed payload, keeping original body: " + ex.getMessage(),
+                        ex
+                ));
+            }
+            return rawBody;
+        }
 
     }
 
@@ -356,7 +470,8 @@ public class KafkaQueue extends AbstractQueue {
 
         if (delay != null && !delay.isZero() && !delay.isNegative() && delayedJobStore != null) {
             long availableAtSec = Instant.now().plus(delay).getEpochSecond();
-            delayedJobStore.store(queue, rawBody, availableAtSec);
+            String updatedBody = stampDelayedAttempts(rawBody, currentAttempts + 1);
+            delayedJobStore.store(queue, updatedBody, availableAtSec);
             return;
         }
 
@@ -378,26 +493,32 @@ public class KafkaQueue extends AbstractQueue {
     @Override
     public void close() {
 
-        if (delayedJobStore != null) {
-            try {
-                delayedJobStore.close();
-            } catch (Exception ex) {
-                if (queueManager != null) {
-                    queueManager.emitLog(QueueLogEvent.ofWorker(
-                            QueueLogEvent.Level.WARN,
-                            QueueLogEvent.Category.SHUTDOWN_ERROR,
-                            getConnectionName(),
-                            getDefaultQueue(),
-                            "Error while closing Kafka DelayedJobStore: " + ex.getMessage(),
-                            ex
-                    ));
-                }
-            }
+        if (ownsDelayedStore && delayedJobStore != null) {
+            closeQuietly("Kafka DelayedJobStore", () -> delayedJobStore.close());
         }
 
         if (ownsClient) {
-            consumer.close();
-            producer.close();
+            closeQuietly("KafkaConsumer", () -> consumer.close());
+            closeQuietly("KafkaProducer", () -> producer.close());
+        }
+
+    }
+
+    private void closeQuietly(String resourceName, Runnable action) {
+
+        try {
+            action.run();
+        } catch (Throwable ex) {
+            if (queueManager != null) {
+                queueManager.emitLog(QueueLogEvent.ofWorker(
+                        QueueLogEvent.Level.WARN,
+                        QueueLogEvent.Category.SHUTDOWN_ERROR,
+                        getConnectionName(),
+                        getDefaultQueue(),
+                        "Error while closing " + resourceName + ": " + ex.getMessage(),
+                        ex
+                ));
+            }
         }
 
     }

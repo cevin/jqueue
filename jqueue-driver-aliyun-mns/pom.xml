@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.cevin</groupId>
+        <artifactId>jqueue-parent</artifactId>
+        <version>0.0.1</version>
+    </parent>
+
+    <artifactId>jqueue-driver-aliyun-mns</artifactId>
+    <name>JQueue Driver - Aliyun MNS</name>
+    <description>Pure Java Aliyun Message Service (MNS) queue driver using pluggable HttpTransport and native HMAC-SHA1 signing</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.github.cevin</groupId>
+            <artifactId>jqueue-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

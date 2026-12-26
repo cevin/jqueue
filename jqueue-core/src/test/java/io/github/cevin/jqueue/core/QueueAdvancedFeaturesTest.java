@@ -11,6 +11,7 @@ import io.github.cevin.jqueue.core.consumer.WithoutOverlappingMiddleware;
 import io.github.cevin.jqueue.core.event.QueueInterceptor;
 import io.github.cevin.jqueue.core.event.QueueLogEvent;
 import io.github.cevin.jqueue.core.flow.JobBatch;
+import io.github.cevin.jqueue.core.lock.InMemoryJobLockProvider;
 import io.github.cevin.jqueue.core.lock.JobLockProvider;
 import io.github.cevin.jqueue.core.worker.QueueWorker;
 import io.github.cevin.jqueue.core.worker.WorkerOptions;
@@ -30,6 +31,7 @@ class QueueAdvancedFeaturesTest {
     void uniqueJobPreventsDuplicateDispatchAndReleasesAfterSuccess() {
         try (QueueManager manager = new QueueManager()) {
             manager.setDefaultConnection("memory");
+            manager.setJobLockProvider(new InMemoryJobLockProvider());
             manager.getConsumerRegistry().register("sync-user", (payload, ctx) -> {});
 
             var res1 = manager.dispatcher()
@@ -66,7 +68,8 @@ class QueueAdvancedFeaturesTest {
         try (QueueManager manager = new QueueManager()) {
             manager.setDefaultConnection("memory");
             List<String> executed = new ArrayList<>();
-            JobLockProvider lock = manager.getJobLockProvider();
+            JobLockProvider lock = new InMemoryJobLockProvider();
+            manager.setJobLockProvider(lock);
 
             manager.getConsumerRegistry().register(new QueueConsumer<String>() {
                 @Override
@@ -406,6 +409,18 @@ class QueueAdvancedFeaturesTest {
             assertTrue(throwRes.hasException());
             assertInstanceOf(IllegalStateException.class, throwRes.exception());
             assertEquals("db down", throwRes.exception().getMessage());
+
+            assertThrows(QueueException.class,
+                    () -> manager.dispatcher().dispatch("h", "x").onConnection("nullConn").sendOrException());
+
+            IllegalStateException rethrown = assertThrows(IllegalStateException.class,
+                    () -> manager.dispatcher().dispatch("h", "x").onConnection("throwConn").sendOrException());
+            assertEquals("db down", rethrown.getMessage());
+
+            manager.setDefaultConnection("memory");
+            var okRes = manager.dispatcher().dispatch("h", "x").onConnection("memory").sendOrException();
+            assertTrue(okRes.isSuccess());
+            assertNotNull(okRes.jobId());
         }
     }
 
@@ -413,6 +428,7 @@ class QueueAdvancedFeaturesTest {
     void onDispatchingExceptionReturnsFailedResultAndReleasesUniqueLock() {
         try (QueueManager manager = new QueueManager()) {
             manager.setDefaultConnection("memory");
+            manager.setJobLockProvider(new InMemoryJobLockProvider());
             AtomicBoolean throwOnDispatch = new AtomicBoolean(true);
             manager.addInterceptor(new QueueInterceptor() {
                 @Override
@@ -439,6 +455,64 @@ class QueueAdvancedFeaturesTest {
                     .unique("u-key", Duration.ofMinutes(5))
                     .send();
             assertTrue(ok.isSuccess());
+        }
+    }
+
+    @Test
+    void validateConfigurationsRejectsMissingDefaultOrUnknownDriver() {
+        try (QueueManager manager = new QueueManager()) {
+            manager.setDefaultConnection("missing");
+            assertThrows(QueueException.class, () -> manager.validateConfigurations());
+
+            manager.setDefaultConnection("memory");
+            manager.addConnectionConfig(io.github.cevin.jqueue.core.queue.QueueConnectionConfig.builder("bad", "unknown-driver").build());
+            assertThrows(QueueException.class, () -> manager.validateConfigurations());
+        }
+    }
+
+    @Test
+    void uniqueLockRequiresConfiguredProviderAndPrefersConnectionOverGlobal() {
+        try (QueueManager manager = new QueueManager()) {
+            manager.setDefaultConnection("memory");
+
+            // 1) Neither global nor connection lock configured -> isSuccess() == false
+            var noLockRes = manager.dispatcher()
+                    .dispatch("h", "x")
+                    .unique("k-none", Duration.ofMinutes(1))
+                    .send();
+            assertFalse(noLockRes.isSuccess());
+            assertEquals(io.github.cevin.jqueue.core.job.DispatchResult.Status.FAILED, noLockRes.status());
+            assertTrue(noLockRes.hasException());
+
+            // 2) Global lock configured -> connection without its own lock falls back to global
+            InMemoryJobLockProvider globalLock = new InMemoryJobLockProvider();
+            manager.setJobLockProvider(globalLock);
+            var globalRes = manager.dispatcher()
+                    .dispatch("h", "x")
+                    .unique("k-global", Duration.ofMinutes(1))
+                    .send();
+            assertTrue(globalRes.isSuccess());
+            assertTrue(globalLock.isConflict("unique:k-global"));
+
+            // 3) Per-connection lock overrides global lock
+            InMemoryJobLockProvider connLock = new InMemoryJobLockProvider();
+            manager.addConnectionConfig(io.github.cevin.jqueue.core.queue.QueueConnectionConfig.builder("mem-custom", "memory")
+                    .option("lockProvider", connLock)
+                    .build());
+            var connRes = manager.dispatcher()
+                    .dispatch("h", "x")
+                    .onConnection("mem-custom")
+                    .unique("k-conn", Duration.ofMinutes(1))
+                    .send();
+            assertTrue(connRes.isSuccess());
+            assertTrue(connLock.isConflict("unique:k-conn"));
+            assertFalse(globalLock.isConflict("unique:k-conn"));
+
+            // 4) Invalid connection lockProviderClass fails validateConfigurations()
+            manager.addConnectionConfig(io.github.cevin.jqueue.core.queue.QueueConnectionConfig.builder("mem-bad-lock", "memory")
+                    .option("lockProviderClass", "java.lang.String")
+                    .build());
+            assertThrows(QueueException.class, () -> manager.validateConfigurations());
         }
     }
 }

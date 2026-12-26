@@ -1,0 +1,70 @@
+# jqueue-driver-redis-stream
+
+基于 Redis Streams（`XADD / XGROUP / XREADGROUP / XACK`）+ 延迟 ZSet 的独立 Redis 队列驱动（`driver: redis-stream`）。
+
+## 引入依赖（Maven / Gradle）
+
+```xml
+<dependency>
+    <groupId>io.github.cevin</groupId>
+    <artifactId>jqueue-driver-redis-stream</artifactId>
+    <version>0.0.1</version>
+</dependency>
+```
+
+```kotlin
+implementation("io.github.cevin:jqueue-driver-redis-stream:0.0.1")
+```
+
+## 配置项（`jqueue.connections.<name>.options`）
+
+| 参数 | 默认值 | 说明 |
+| --- | --- | --- |
+| `prefix` | `jqueue:` | Key 前缀 |
+| `migrateIntervalMillis` | `0` | 到期延迟任务扫描迁移节流间隔（毫秒，`0` 表示每次拉取都检查） |
+| `consumerGroup` | `jqueue-group` | 消费组名称 |
+| `consumerName` | 随机 UUID | 消费者名称 |
+| `blockMillis` | `100` | `XREADGROUP` 阻塞拉取等待毫秒数 |
+| `deleteOnAck` | `true` | ACK 后是否同步 `XDEL` |
+| `host` / `port` / `password` / `database` | `localhost:6379` / db `0` | 无外部连接时的 JedisPool 直连兜底 |
+| `maxTotal` / `timeoutMillis` | `16` / `2000` | JedisPool 连接池参数 |
+| `redisAdapter` / `jedisPool` / `jedis` | - | 直接传入外部客户端/连接池 |
+
+## 纯 Java 基本用法
+
+```java
+try (QueueManager manager = new QueueManager()) {
+    manager.registerProvider(new RedisStreamQueueServiceProvider());
+    manager.boot();
+
+    manager.addConnectionConfig(QueueConnectionConfig.builder("stream", "redis-stream")
+            .option("host", "localhost")
+            .option("port", 6379)
+            .option("prefix", "myapp:")
+            .option("consumerGroup", "order-service")
+            .option("blockMillis", 200)
+            .option("migrateIntervalMillis", 1000)
+            .build());
+
+    manager.dispatcher().dispatch("send-email", "hi")
+            .onConnection("stream")
+            .delay(Duration.ofSeconds(5))
+            .send();
+}
+```
+
+## Spring Boot 自动复用
+
+```yaml
+jqueue:
+  connections:
+    redis-stream:
+      driver: redis-stream
+      options:
+        prefix: "jqueue:"
+        consumerGroup: my-service
+        blockMillis: 100
+        migrateIntervalMillis: 1000
+```
+
+存在 Spring Data Redis `RedisConnectionFactory` Bean 时（无论底层是 Lettuce 还是 Jedis），自动通过 `SpringRedisClientAdapter` 复用现有连接池。

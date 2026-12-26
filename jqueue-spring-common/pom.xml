@@ -60,7 +60,17 @@
         </dependency>
         <dependency>
             <groupId>io.github.cevin</groupId>
-            <artifactId>jqueue-driver-redis</artifactId>
+            <artifactId>jqueue-driver-redis-common</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>io.github.cevin</groupId>
+            <artifactId>jqueue-driver-redis-lua</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>io.github.cevin</groupId>
+            <artifactId>jqueue-driver-redis-stream</artifactId>
             <optional>true</optional>
         </dependency>
         <dependency>
@@ -81,6 +91,11 @@
         <dependency>
             <groupId>io.github.cevin</groupId>
             <artifactId>jqueue-driver-cloudflare</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>io.github.cevin</groupId>
+            <artifactId>jqueue-driver-aliyun-mns</artifactId>
             <optional>true</optional>
         </dependency>
         <dependency>

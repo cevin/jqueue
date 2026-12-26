@@ -50,14 +50,26 @@ public record DispatchResult(
             return jobId;
         }
 
+        throw toFailureException();
+
+    }
+
+    /**
+     * Converts a non-success result into a {@link RuntimeException}, rethrowing an existing
+     * {@link RuntimeException} cause directly or wrapping checked errors and status-only
+     * failures in {@link QueueException}.
+     */
+    public RuntimeException toFailureException() {
+
         if (exception != null) {
             if (exception instanceof RuntimeException re) {
-                throw re;
+                return re;
             }
-            throw new QueueException("Job dispatch failed with status " + status, exception);
+
+            return new QueueException("Job dispatch failed with status " + status, exception);
         }
 
-        throw new QueueException("Job dispatch did not succeed, status=" + status);
+        return new QueueException("Job dispatch did not succeed, status=" + status);
 
     }
 

@@ -27,8 +27,8 @@ implementation("io.github.cevin:jqueue-driver-sqs:0.0.1")
 | `region` | `us-east-1` | AWS 区域 |
 | `endpoint` | AWS 官方地址 | 自定义地址（如 LocalStack `http://localhost:4566/`） |
 | `prefix` / `suffix` | `""` | 队列 URL 前缀与队列名后缀 |
-| `waitTimeSeconds` | `0` | 长轮询等待秒数（0～20） |
-| `timeoutSeconds` | `30` | HTTP 请求超时秒数 |
+| `waitTimeSeconds` | `0` | 长轮询等待秒数（0～20），长轮询请求自动预留至少 `+5s` 的 HTTP 超时缓冲 |
+| `timeoutSeconds` / `timeout` | `30` / `PT30S` | HTTP 请求超时时间（两者均支持，默认 30 秒） |
 | `httpTransport` | 全局 `manager.getHttpTransport()` | 替换为 OkHttp / Apache HttpClient 等自定义实现 |
 | `sqsOperations` / `sqsClient` | - | 直接传入外部客户端对象 |
 

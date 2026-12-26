@@ -31,11 +31,14 @@
     <modules>
         <module>jqueue-core</module>
         <module>jqueue-driver-database</module>
-        <module>jqueue-driver-redis</module>
+        <module>jqueue-driver-redis-common</module>
+        <module>jqueue-driver-redis-lua</module>
+        <module>jqueue-driver-redis-stream</module>
         <module>jqueue-driver-rabbitmq</module>
         <module>jqueue-driver-rocketmq</module>
         <module>jqueue-driver-sqs</module>
         <module>jqueue-driver-cloudflare</module>
+        <module>jqueue-driver-aliyun-mns</module>
         <module>jqueue-driver-kafka</module>
         <module>jqueue-spring-common</module>
         <module>jqueue-spring-boot3-starter</module>
@@ -91,7 +94,17 @@
             </dependency>
             <dependency>
                 <groupId>io.github.cevin</groupId>
-                <artifactId>jqueue-driver-redis</artifactId>
+                <artifactId>jqueue-driver-redis-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.cevin</groupId>
+                <artifactId>jqueue-driver-redis-lua</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.cevin</groupId>
+                <artifactId>jqueue-driver-redis-stream</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -112,6 +125,11 @@
             <dependency>
                 <groupId>io.github.cevin</groupId>
                 <artifactId>jqueue-driver-cloudflare</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.cevin</groupId>
+                <artifactId>jqueue-driver-aliyun-mns</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

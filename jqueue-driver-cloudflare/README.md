@@ -26,7 +26,7 @@ implementation("io.github.cevin:jqueue-driver-cloudflare:0.0.1")
 | `queueIds` | - | 多个逻辑队列名到 Queue ID 的映射（Map） |
 | `endpoint` | `https://api.cloudflare.com` | 可自定义代理或测试地址 |
 | `visibilityTimeout` | `PT30S` | 拉取消息后的可见性超时 |
-| `timeoutSeconds` | `30` | HTTP 超时秒数 |
+| `timeoutSeconds` / `timeout` | `30` / `PT30S` | HTTP 请求超时时间（两者均支持，默认 30 秒） |
 | `httpTransport` | 全局 `manager.getHttpTransport()` | 替换为 OkHttp / Apache HttpClient 等自定义实现 |
 | `client` | - | 直接传入外部 `CloudflareQueueClient` |
 

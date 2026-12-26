@@ -7,7 +7,7 @@
 - **纯 Java 17 核心库**：`jqueue-core` 及全部驱动模块零框架依赖，发布产物同时兼容 Maven 与 Gradle。
 - **可插拔延迟任务存储（`DelayedJobStore`）**：提供统一接口与 `InMemoryDelayedJobStore`、`RedisDelayedJobStore`、`DatabaseDelayedJobStore` 三套实现，支持 `kafka` 等驱动显式配置延迟存储并按 `delayPollIntervalMillis` / `delayPollBatchSize` 周期转发；`redis-lua` / `redis-stream` 支持 `migrateIntervalMillis` 节流扫描与 `blockMillis` 阻塞拉取。
 - **多框架 Starter**：提供 `jqueue-spring-boot3-starter`（3.x）、`jqueue-spring-boot4-starter`（4.x）和 `jqueue-solon-starter`（Solon 3.x），自动复用容器已有连接对象（`DataSource`、`RedisConnectionFactory`、`Connection`、`DefaultMQProducer`/`DefaultLitePullConsumer`、`SqsClient`、`KafkaProducer`/`KafkaConsumer`、`DelayedJobStore`）。
-- **10 种驱动开箱即用**：`sync`、`memory`、`database`、`redis-lua`、`redis-stream`、`rabbitmq`、`rocketmq`、`sqs`（内置零 SDK SigV4 客户端 + 可选 AWS SDK v2）、`cloudflare`（Cloudflare Queues REST v4）、`kafka`（Apache Kafka + 可插拔 `DelayedJobStore`）。
+- **11 种驱动开箱即用**：`sync`、`memory`、`database`、`redis-lua`、`redis-stream`、`rabbitmq`、`rocketmq`、`sqs`（内置零 SDK SigV4 客户端 + 可选 AWS SDK v2）、`cloudflare`（Cloudflare Queues REST v4）、`aliyun-mns`（零 SDK HMAC-SHA1 客户端）、`kafka`（Apache Kafka + 可插拔 `DelayedJobStore`）。
 - **统一可插拔 HTTP 契约**：`HttpTransport`（默认零依赖 JDK 17 `HttpClient`），可通过 YAML、Spring/Solon Bean 或编程式替换为 OkHttp / Apache HttpClient 等自定义实现。
 - **三种消费风格**：支持 `QueueJob` 自包含任务（`dispatcher.dispatch(new SendEmailJob(...))`，免手动注册）、`QueueConsumer<T>` 接口与 `@QueueListener` 方法注解。
 - **任务级自主生命周期钩子与中间件**：`onBefore`、`onSuccess`、`onException`（可自主忽略/立即失败/自定义延迟重试）、`onFailed`、`shouldRetry`、`backoffSchedule` / `retryBackoff`、`retryUntil`，以及全局/任务级 `JobMiddleware` 管道。
@@ -27,11 +27,14 @@
 | --- | --- |
 | `jqueue-core` | 纯 Java 核心抽象、调度器、Worker、服务提供者机制，内置 `sync` 与 `memory` 驱动 |
 | `jqueue-driver-database` | 数据库驱动（支持 MySQL、PostgreSQL、H2 等 JDBC 数据库，秒级 Unix 时间戳，提供 `DatabaseJobStore` 接口与 `JdbcDatabaseJobStore` 实现） |
-| `jqueue-driver-redis` | 提供 `redis-lua` 与 `redis-stream` 两个独立驱动，以及 `RedisJobLockProvider`、`RedisDelayedJobStore` |
+| `jqueue-driver-redis-common` | Redis 共享适配器（`RedisClientAdapter` / `JedisClientAdapter`）、Lua 脚本、`RedisJobLockProvider`、`RedisDelayedJobStore` |
+| `jqueue-driver-redis-lua` | Redis Lua 驱动（`driver: redis-lua`，复刻 Laravel `List + ZSet + Lua`） |
+| `jqueue-driver-redis-stream` | Redis Streams 驱动（`driver: redis-stream`，基于 `XADD / XGROUP / XREADGROUP / XACK`） |
 | `jqueue-driver-rabbitmq` | RabbitMQ 驱动（支持 DLX + TTL 延迟队列、手动 ACK 与重试计数） |
 | `jqueue-driver-rocketmq` | Apache RocketMQ 驱动（支持延迟级别映射） |
 | `jqueue-driver-sqs` | AWS SQS 驱动（内置零依赖 `SimpleSqsHttpClient` + 原生 SigV4 签名，可选复用 AWS SDK v2 `SqsClient`） |
 | `jqueue-driver-cloudflare` | Cloudflare Queues 驱动（纯 JDK 17 HttpClient，零额外依赖） |
+| `jqueue-driver-aliyun-mns` | 阿里云 MNS 驱动（纯 JDK 17 `HttpTransport` + 原生 `HMAC-SHA1` 签名，零额外 SDK 依赖） |
 | `jqueue-driver-kafka` | Apache Kafka 驱动（手动 offset 提交、`x-jqueue-attempts` 重试头、显式 `DelayedJobStore` 延迟转发） |
 | `jqueue-spring-common` | Boot 3 / Boot 4 共用的 Spring 集成核心（`@QueueListener`、`JQueueProperties`、自动装配、`SpringRedisClientAdapter`） |
 | `jqueue-spring-boot3-starter` | Spring Boot 3.x Starter（自动复用 Spring `DataSource` 与 `RedisConnectionFactory`） |
@@ -86,10 +89,10 @@
     <artifactId>jqueue-spring-boot3-starter</artifactId> <!-- Boot 4 使用 jqueue-spring-boot4-starter -->
     <version>0.0.1</version>
 </dependency>
-<!-- 按需引入驱动 -->
+<!-- 按需引入驱动（如 redis-lua / redis-stream / kafka 等） -->
 <dependency>
     <groupId>io.github.cevin</groupId>
-    <artifactId>jqueue-driver-redis</artifactId>
+    <artifactId>jqueue-driver-redis-lua</artifactId>
     <version>0.0.1</version>
 </dependency>
 ```
@@ -98,8 +101,8 @@
 ```kotlin
 dependencies {
     implementation("io.github.cevin:jqueue-spring-boot3-starter:0.0.1") // Boot 4 使用 jqueue-spring-boot4-starter
-    // 按需引入驱动
-    implementation("io.github.cevin:jqueue-driver-redis:0.0.1")
+    // 按需引入驱动（如 redis-lua / redis-stream / kafka 等）
+    implementation("io.github.cevin:jqueue-driver-redis-lua:0.0.1")
 }
 ```
 
@@ -126,12 +129,13 @@ dependencies {
 | `sync` | 内置 `jqueue-core` | 同步直调，零依赖，适合本地开发与单测 |
 | `memory` | 内置 `jqueue-core` | 进程内内存队列，支持延迟/重试，零依赖 |
 | `database` | [jqueue-driver-database/README.md](./jqueue-driver-database/README.md) | 支持 MySQL / PostgreSQL / H2，秒级时间戳，`DatabaseJobStore` 可替换 |
-| `redis-lua` | [jqueue-driver-redis/README.md](./jqueue-driver-redis/README.md) | 复刻 Laravel `List + ZSet + Lua` 原子脚本，支持 `migrateIntervalMillis` 扫描节流 |
-| `redis-stream` | [jqueue-driver-redis/README.md](./jqueue-driver-redis/README.md) | 基于 Redis Streams（`XADD/XREADGROUP/XACK`），支持 `blockMillis` 与 `migrateIntervalMillis` |
+| `redis-lua` | [jqueue-driver-redis-lua/README.md](./jqueue-driver-redis-lua/README.md) | 复刻 Laravel `List + ZSet + Lua` 原子脚本，支持 `migrateIntervalMillis` 扫描节流 |
+| `redis-stream` | [jqueue-driver-redis-stream/README.md](./jqueue-driver-redis-stream/README.md) | 基于 Redis Streams（`XADD/XREADGROUP/XACK`），支持 `blockMillis` 与 `migrateIntervalMillis` |
 | `rabbitmq` | [jqueue-driver-rabbitmq/README.md](./jqueue-driver-rabbitmq/README.md) | 免插件 DLX+TTL 延迟队列、手动 ACK |
 | `rocketmq` | [jqueue-driver-rocketmq/README.md](./jqueue-driver-rocketmq/README.md) | Topic/Tag、18 级延迟映射、`pullBatchSize` |
 | `sqs` | [jqueue-driver-sqs/README.md](./jqueue-driver-sqs/README.md) | 内置零 SDK SigV4 客户端 + 可选 AWS SDK v2 |
 | `cloudflare` | [jqueue-driver-cloudflare/README.md](./jqueue-driver-cloudflare/README.md) | Cloudflare Queues REST v4，纯 JDK `HttpTransport` |
+| `aliyun-mns` | [jqueue-driver-aliyun-mns/README.md](./jqueue-driver-aliyun-mns/README.md) | 阿里云 MNS，零 SDK HMAC-SHA1 + 可插拔 `HttpTransport` |
 | `kafka` | [jqueue-driver-kafka/README.md](./jqueue-driver-kafka/README.md) | Apache Kafka，手动 offset 提交 + 可插拔 `DelayedJobStore` 延迟转发 |
 
 ### 最小代码示例（纯 Java）
@@ -177,7 +181,17 @@ try (QueueManager manager = new QueueManager()) {
     manager.addConnectionConfig(QueueConnectionConfig.builder("cf", "cloudflare")
             .option("accountId", "acc-id").option("apiToken", "token").option("queueId", "qid").build());
 
-    // 8) kafka（显式配置 DelayedJobStore 支持延迟任务）
+    // 8) aliyun-mns（零额外依赖；支持自定义 HttpTransport / AliyunMnsClient）
+    manager.registerProvider(new AliyunMnsQueueServiceProvider());
+    manager.addConnectionConfig(QueueConnectionConfig.builder("mns", "aliyun-mns")
+            .defaultQueue("emails")
+            .option("endpoint", "https://123456.mns.cn-hangzhou.aliyuncs.com")
+            .option("accessKeyId", "LTAI...")
+            .option("accessKeySecret", "...")
+            .option("waitSeconds", 10)
+            .build());
+
+    // 9) kafka（显式配置 DelayedJobStore 支持延迟任务）
     manager.setDelayedJobStore(new RedisDelayedJobStore(jedisPool)); // 或 DatabaseDelayedJobStore(dataSource)
     manager.registerProvider(new KafkaQueueServiceProvider());
     manager.addConnectionConfig(QueueConnectionConfig.builder("kafka", "kafka")
@@ -195,9 +209,9 @@ try (QueueManager manager = new QueueManager()) {
         System.out.println("Handling=" + payload + " traceId=" + ctx.getTraceId());
     });
     manager.dispatcher().dispatch("send-email", "hello")
-            .onConnection("memory") // 改成 db / redis-lua / redis-stream / rabbit / rocket / sqs / cf / kafka 即可无缝切换
+            .onConnection("memory") // 改成 db / redis-lua / redis-stream / rabbit / rocket / sqs / cf / mns / kafka 即可无缝切换
             .delay(Duration.ofSeconds(5))
-            .send();
+            .send(); // 或 sendOrException() 在失败时直接抛出异常
 }
 ```
 
@@ -285,7 +299,17 @@ jqueue:
         apiToken: your-api-token
         queueId: your-queue-id
         visibilityTimeout: PT30S
-    # 10) Apache Kafka（显式配置 DelayedJobStore Bean 或 options.delayedStoreClass 支持延迟任务）
+    # 10) 阿里云 MNS（零额外 SDK 依赖，原生 HMAC-SHA1 签名）
+    mns:
+      driver: aliyun-mns
+      default-queue: emails
+      options:
+        endpoint: https://123456.mns.cn-hangzhou.aliyuncs.com
+        accessKeyId: LTAI...
+        accessKeySecret: ...
+        waitSeconds: 10
+        priority: 8
+    # 11) Apache Kafka（显式配置 DelayedJobStore Bean 或 options.delayedStoreClass 支持延迟任务）
     kafka:
       driver: kafka
       default-queue: orders-topic
@@ -294,6 +318,7 @@ jqueue:
         groupId: order-workers
         delayPollIntervalMillis: 1000
         delayPollBatchSize: 100
+        # requireDelayedStore: true  # 开启后启动期未配置 DelayedJobStore 直接报错阻止启动
 ```
 
 ### 2. 定义消费者（两种写法二选一或混用）
@@ -356,7 +381,7 @@ queueDispatcher.dispatch(SendEmailConsumer.class, new EmailPayload("a@b.com"))
         .onConnection("redis-lua")
         .onQueue("emails")
         .delay(Duration.ofSeconds(10))
-        .send();
+        .send(); // 失败时若需直接抛异常，可改用 sendOrException()
 ```
 
 ## 纯 Java 使用示例（不依赖 Spring）
@@ -556,13 +581,13 @@ JQueue 全部核心与驱动模块统一面向 **SLF4J** 输出日志（Logger �
 ## 锁、事务、编排与监控接口用法
 
 - **事务提交后投递（`afterCommit`）**：`dispatcher.dispatch(...).afterCommit().send()`。Spring Boot Starter 中自动接入 `TransactionSynchronizationManager`；纯 Java 可通过 `manager.setTransactionSupport(...)` 接入自定义事务。
-- **唯一任务锁与防并发重叠（`JobLockProvider`）**：统一接口包含 `isConflict(key)` / `acquire(key, ttl)` / `release(key)`，内置三套实现可按需替换：
-  - `InMemoryJobLockProvider`（`jqueue-core`，JVM 进程内默认）
-  - `RedisJobLockProvider`（`jqueue-driver-redis`，基于 `SET NX PX`，同时兼容 Jedis 与 Spring Lettuce）
+- **唯一任务锁与防并发重叠（`JobLockProvider`）**：统一接口包含 `isConflict(key)` / `acquire(key, ttl)` / `release(key)`，支持在全局（`jqueue.lock-provider` / Spring & Solon `JobLockProvider` Bean）或单个连接下（`options.lockProvider` / `options.lockProviderClass`）配置，连接级优先于全局；若均未配置且任务使用了 `unique(...)` 排重，则返回 `DispatchResult.failed(...)`（`isSuccess() == false`）。内置三套实现：
+  - `InMemoryJobLockProvider`（`jqueue-core`，JVM 进程内）
+  - `RedisJobLockProvider`（`jqueue-driver-redis-common`，基于 `SET NX PX`，同时兼容 Jedis 与 Spring Lettuce）
   - `DatabaseJobLockProvider`（`jqueue-driver-database`，基于 `jqueue_locks` 表，兼容 MySQL 5.7/8.x、PG、H2）
 - **可插拔延迟任务存储（`DelayedJobStore`）**：统一接口包含 `store(queue, rawPayload, availableAtEpochSeconds)` / `claimDue(queue, nowEpochSeconds, limit)`，内置三套实现供 Kafka 等驱动显式配置：
   - `InMemoryDelayedJobStore`（`jqueue-core`，JVM 进程内）
-  - `RedisDelayedJobStore`（`jqueue-driver-redis`，基于 Redis ZSet + Lua `CLAIM_DUE_DELAYED` 原子认领）
+  - `RedisDelayedJobStore`（`jqueue-driver-redis-common`，基于 Redis ZSet + Lua `CLAIM_DUE_DELAYED` 原子认领）
   - `DatabaseDelayedJobStore`（`jqueue-driver-database`，基于 `jqueue_delayed_jobs` 表，秒级 `available_at`）
 - **可插拔 `HttpTransport` 契约**：SQS 轻量 HTTP 客户端与 Cloudflare Queues 默认使用零依赖的 `JdkHttpTransport`（JDK 17 `HttpClient`），可通过以下任意方式替换为 OkHttp / Apache HttpClient 等自定义实现：
   - YAML：`jqueue.http-transport: com.example.OkHttpTransport`（或单连接 `options.httpTransport`）

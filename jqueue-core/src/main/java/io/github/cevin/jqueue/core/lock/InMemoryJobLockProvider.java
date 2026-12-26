@@ -1,5 +1,7 @@
 package io.github.cevin.jqueue.core.lock;
 
+import io.github.cevin.jqueue.core.QueueManager;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;

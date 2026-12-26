@@ -16,6 +16,7 @@ import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Modifier;
 import java.util.Properties;
 
 /**
@@ -47,19 +48,21 @@ public class KafkaConnector implements QueueConnector {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public Queue connect(QueueConnectionConfig config) {
 
-        KafkaProducer<String, String> optionProducer = config.getOption("producer", KafkaProducer.class);
-        KafkaConsumer<String, String> optionConsumer = config.getOption("consumer", KafkaConsumer.class);
+        KafkaProducer<String, String> optionProducer = resolveOptionClient(config, "producer", KafkaProducer.class);
+        KafkaConsumer<String, String> optionConsumer = resolveOptionClient(config, "consumer", KafkaConsumer.class);
+        validateClientPair(config.getName(), optionProducer, optionConsumer, "option");
+        validateClientPair(config.getName(), defaultProducer, defaultConsumer, "default");
+
         boolean ownsClient = false;
         KafkaProducer<String, String> producer;
         KafkaConsumer<String, String> consumer;
 
-        if (optionProducer != null && optionConsumer != null) {
+        if (optionProducer != null) {
             producer = optionProducer;
             consumer = optionConsumer;
-        } else if (defaultProducer != null && defaultConsumer != null) {
+        } else if (defaultProducer != null) {
             producer = defaultProducer;
             consumer = defaultConsumer;
         } else {
@@ -68,7 +71,7 @@ public class KafkaConnector implements QueueConnector {
             ownsClient = true;
         }
 
-        DelayedJobStore delayedStore = resolveDelayedJobStore(config);
+        ResolvedDelayedStore resolvedStore = resolveDelayedStoreWithOwnership(config);
         long pollTimeoutMillis = config.getLong("pollTimeoutMillis", 200L);
         long delayPollIntervalMillis = config.getLong("delayPollIntervalMillis", 1000L);
         int delayPollBatchSize = config.getInt("delayPollBatchSize", 100);
@@ -82,33 +85,151 @@ public class KafkaConnector implements QueueConnector {
                 consumer,
                 ownsClient,
                 pollTimeoutMillis,
-                delayedStore,
+                resolvedStore.store(),
+                resolvedStore.owned(),
                 delayPollIntervalMillis,
                 delayPollBatchSize
         );
 
     }
 
-    protected DelayedJobStore resolveDelayedJobStore(QueueConnectionConfig config) {
+    @Override
+    public void validateConfig(QueueConnectionConfig config) {
 
-        DelayedJobStore optionStore = config.getOption("delayedStore", DelayedJobStore.class);
+        validateClientPair(config.getName(),
+                resolveOptionClient(config, "producer", KafkaProducer.class),
+                resolveOptionClient(config, "consumer", KafkaConsumer.class),
+                "option");
+        validateClientPair(config.getName(), defaultProducer, defaultConsumer, "default");
 
-        if (optionStore != null) {
-            return optionStore;
+        Object rawStore = config.getOption("delayedStore");
+
+        if (rawStore != null && !(rawStore instanceof DelayedJobStore)) {
+            throw new QueueException(
+                    "Option 'delayedStore' on connection '" + config.getName()
+                            + "' must implement DelayedJobStore, got: " + rawStore.getClass().getName()
+            );
         }
 
         String storeClass = config.getString("delayedStoreClass", null);
 
         if (storeClass != null && !storeClass.isBlank()) {
-            return instantiateDelayedStore(storeClass);
+            validateDelayedStoreClass(config.getName(), storeClass);
+        }
+
+        boolean requireDelayedStore = config.getBoolean("requireDelayedStore", false);
+
+        if (requireDelayedStore && rawStore == null && (storeClass == null || storeClass.isBlank())
+                && defaultDelayedJobStore == null && queueManager.getDelayedJobStore() == null) {
+            throw new QueueException(
+                    "Kafka connection '" + config.getName()
+                            + "' requires an explicit 'delayedStore' (DelayedJobStore) configuration"
+            );
+        }
+
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T resolveOptionClient(QueueConnectionConfig config, String key, Class<T> expectedType) {
+
+        Object raw = config.getOption(key);
+
+        if (raw == null) {
+            return null;
+        }
+
+        if (!expectedType.isInstance(raw)) {
+            throw new QueueException(
+                    "Option '" + key + "' on connection '" + config.getName()
+                            + "' must be an instance of " + expectedType.getSimpleName()
+                            + ", got: " + raw.getClass().getName()
+            );
+        }
+
+        return (T) raw;
+
+    }
+
+    private void validateClientPair(String connectionName,
+                                    KafkaProducer<String, String> producer,
+                                    KafkaConsumer<String, String> consumer,
+                                    String source) {
+
+        if ((producer == null) != (consumer == null)) {
+            throw new QueueException(
+                    "Kafka connection '" + connectionName + "' must provide both " + source
+                            + " 'producer' and 'consumer' together"
+            );
+        }
+
+    }
+
+    protected void validateDelayedStoreClass(String connectionName, String className) {
+
+        try {
+
+            Class<?> clazz = Class.forName(className);
+
+            if (!DelayedJobStore.class.isAssignableFrom(clazz)) {
+                throw new QueueException(
+                        "Option 'delayedStoreClass' on connection '" + connectionName
+                                + "' must implement DelayedJobStore: " + className
+                );
+            }
+
+            if (clazz.isInterface() || Modifier.isAbstract(clazz.getModifiers())) {
+                throw new QueueException(
+                        "Option 'delayedStoreClass' on connection '" + connectionName
+                                + "' must be a concrete class: " + className
+                );
+            }
+
+            clazz.getDeclaredConstructor();
+
+        } catch (QueueException e) {
+            throw e;
+        } catch (ClassNotFoundException e) {
+            throw new QueueException("DelayedJobStore class not found on connection '" + connectionName + "': " + className, e);
+        } catch (NoSuchMethodException e) {
+            throw new QueueException("DelayedJobStore class must declare a no-arg constructor on connection '" + connectionName + "': " + className, e);
+        }
+
+    }
+
+    private record ResolvedDelayedStore(DelayedJobStore store, boolean owned) {
+    }
+
+    private ResolvedDelayedStore resolveDelayedStoreWithOwnership(QueueConnectionConfig config) {
+
+        Object rawStore = config.getOption("delayedStore");
+
+        if (rawStore != null) {
+            if (!(rawStore instanceof DelayedJobStore store)) {
+                throw new QueueException(
+                        "Option 'delayedStore' on connection '" + config.getName()
+                                + "' must implement DelayedJobStore, got: " + rawStore.getClass().getName()
+                );
+            }
+
+            return new ResolvedDelayedStore(store, false);
+        }
+
+        String storeClass = config.getString("delayedStoreClass", null);
+
+        if (storeClass != null && !storeClass.isBlank()) {
+            return new ResolvedDelayedStore(instantiateDelayedStore(storeClass), true);
         }
 
         if (defaultDelayedJobStore != null) {
-            return defaultDelayedJobStore;
+            return new ResolvedDelayedStore(defaultDelayedJobStore, false);
         }
 
-        return queueManager.getDelayedJobStore();
+        return new ResolvedDelayedStore(queueManager.getDelayedJobStore(), false);
 
+    }
+
+    protected DelayedJobStore resolveDelayedJobStore(QueueConnectionConfig config) {
+        return resolveDelayedStoreWithOwnership(config).store();
     }
 
     protected DelayedJobStore instantiateDelayedStore(String className) {

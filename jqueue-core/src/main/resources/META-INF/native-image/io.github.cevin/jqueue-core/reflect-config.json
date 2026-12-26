@@ -46,5 +46,13 @@
     "allDeclaredFields": true,
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true
+  },
+  {
+    "name": "io.github.cevin.jqueue.core.lock.InMemoryJobLockProvider",
+    "allDeclaredConstructors": true
+  },
+  {
+    "name": "io.github.cevin.jqueue.core.delay.InMemoryDelayedJobStore",
+    "allDeclaredConstructors": true
   }
 ]

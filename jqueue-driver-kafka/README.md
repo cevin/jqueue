@@ -30,6 +30,7 @@ implementation("io.github.cevin:jqueue-driver-kafka:0.0.1")
 | `securityProtocol` / `saslMechanism` / `saslJaasConfig` | - | 安全认证配置 |
 | `delayedStore` | - | 显式传入 `DelayedJobStore` 实例（延迟任务必填） |
 | `delayedStoreClass` | - | 显式传入 `DelayedJobStore` 实现类全名 |
+| `requireDelayedStore` | `false` | 设为 `true` 时，启动期未配置 `DelayedJobStore` 会直接抛出 `QueueException` 阻止启动 |
 | `delayPollIntervalMillis` | `1000` | 扫描到期延迟任务并转发回 Kafka 的间隔毫秒数 |
 | `delayPollBatchSize` | `100` | 单批最多转发的到期延迟任务数 |
 | `producer` / `consumer` | - | 直接传入外部 `KafkaProducer<String, String>` 与 `KafkaConsumer<String, String>` |

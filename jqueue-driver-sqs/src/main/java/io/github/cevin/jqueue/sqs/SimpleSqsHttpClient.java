@@ -111,13 +111,17 @@ public class SimpleSqsHttpClient implements SqsOperations {
     @Override
     public ReceivedMessage receiveOne(String queueUrl, int waitTimeSeconds) {
 
+        int clampedWait = Math.max(0, Math.min(20, waitTimeSeconds));
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("QueueUrl", queueUrl);
         body.put("MaxNumberOfMessages", 1);
-        body.put("WaitTimeSeconds", Math.max(0, Math.min(20, waitTimeSeconds)));
+        body.put("WaitTimeSeconds", clampedWait);
         body.put("MessageSystemAttributeNames", List.of("ApproximateReceiveCount"));
 
-        JsonNode root = call("AmazonSQS.ReceiveMessage", body);
+        Duration effectiveTimeout = clampedWait > 0
+                ? Duration.ofSeconds(Math.max(timeout.toSeconds(), clampedWait + 5L))
+                : timeout;
+        JsonNode root = call("AmazonSQS.ReceiveMessage", body, effectiveTimeout);
         JsonNode messages = root.path("Messages");
 
         if (!messages.isArray() || messages.isEmpty()) {
@@ -185,11 +189,15 @@ public class SimpleSqsHttpClient implements SqsOperations {
     }
 
     private JsonNode call(String target, Map<String, Object> body) {
+        return call(target, body, timeout);
+    }
+
+    private JsonNode call(String target, Map<String, Object> body, Duration requestTimeout) {
 
         try {
 
             String json = objectMapper.writeValueAsString(body);
-            String responseBody = executeRequest(target, json);
+            String responseBody = executeRequest(target, json, requestTimeout);
             return responseBody == null || responseBody.isBlank()
                     ? objectMapper.createObjectNode()
                     : objectMapper.readTree(responseBody);
@@ -207,6 +215,14 @@ public class SimpleSqsHttpClient implements SqsOperations {
      * Override this method to plug in OkHttp or custom interceptors.
      */
     protected String executeRequest(String target, String jsonBody) throws Exception {
+        return executeRequest(target, jsonBody, timeout);
+    }
+
+    /**
+     * Executes a signed SQS JSON 1.0 POST request with an explicit per-request timeout
+     * (used to leave headroom above SQS long-poll {@code WaitTimeSeconds}).
+     */
+    protected String executeRequest(String target, String jsonBody, Duration requestTimeout) throws Exception {
 
         Instant now = Instant.now();
         String amzDate = AMZ_DATE_FMT.format(now);
@@ -259,8 +275,9 @@ public class SimpleSqsHttpClient implements SqsOperations {
             headers.put("X-Amz-Security-Token", sessionToken);
         }
 
+        Duration effectiveTimeout = requestTimeout != null ? requestTimeout : timeout;
         HttpTransport.HttpResponseData response = httpTransport.execute(
-                new HttpTransport.HttpRequestData("POST", endpoint.toString(), headers, jsonBody, timeout)
+                new HttpTransport.HttpRequestData("POST", endpoint.toString(), headers, jsonBody, effectiveTimeout)
         );
 
         if (response.statusCode() < 200 || response.statusCode() >= 300) {

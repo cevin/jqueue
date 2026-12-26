@@ -5,6 +5,7 @@ import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.event.QueueEvent;
 import io.github.cevin.jqueue.core.event.QueueInterceptor;
 import io.github.cevin.jqueue.core.event.QueueLogEvent;
+import io.github.cevin.jqueue.core.lock.JobLockProvider;
 import io.github.cevin.jqueue.core.flow.JobBatchDispatcher;
 import io.github.cevin.jqueue.core.flow.JobChain;
 import io.github.cevin.jqueue.core.job.Job;
@@ -336,7 +337,11 @@ public class QueueWorker implements AutoCloseable {
         String lockKey = job.getPayload().getMetadata().get(JobPayload.META_UNIQUE_LOCK);
 
         if (lockKey != null && !lockKey.isBlank()) {
-            queueManager.getJobLockProvider().release(lockKey);
+            JobLockProvider lockProvider = queueManager.resolveJobLockProvider(job.getConnectionName());
+
+            if (lockProvider != null) {
+                lockProvider.release(lockKey);
+            }
         }
 
     }

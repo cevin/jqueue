@@ -1,2 +1,0 @@
-io.github.cevin.jqueue.redis.RedisLuaQueueServiceProvider
-io.github.cevin.jqueue.redis.RedisStreamQueueServiceProvider

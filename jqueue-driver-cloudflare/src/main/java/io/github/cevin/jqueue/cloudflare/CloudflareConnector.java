@@ -75,11 +75,15 @@ public class CloudflareConnector implements QueueConnector {
             transport = queueManager.getHttpTransport();
         }
 
+        Duration timeout = config.getOption("timeout") != null
+                ? config.getDuration("timeout", Duration.ofSeconds(30))
+                : Duration.ofSeconds(config.getLong("timeoutSeconds", 30L));
+
         return new JdkCloudflareQueueClient(
                 config.getString("endpoint", JdkCloudflareQueueClient.DEFAULT_BASE_URL),
                 accountId,
                 apiToken,
-                Duration.ofSeconds(config.getLong("timeoutSeconds", 30L)),
+                timeout,
                 transport
         );
 

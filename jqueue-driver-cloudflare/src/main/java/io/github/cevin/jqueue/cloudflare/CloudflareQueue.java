@@ -18,8 +18,6 @@ import java.util.Objects;
  */
 public class CloudflareQueue extends AbstractQueue {
 
-    private static final int MAX_DELAY_SECONDS = 43200; // 12 hours Cloudflare limit
-
     private final CloudflareQueueClient client;
     private final Duration visibilityTimeout;
     private final Map<String, String> queueIds;
@@ -69,7 +67,7 @@ public class CloudflareQueue extends AbstractQueue {
     @Override
     protected String doLater(String queue, Duration delay, JobPayload payload) {
 
-        int delaySeconds = (int) Math.min(MAX_DELAY_SECONDS, Math.max(0L, delay.toSeconds()));
+        int delaySeconds = CloudflareQueueClient.normalizeDelaySeconds(delay);
         String id = client.sendMessage(resolveQueueId(queue), serializePayload(payload), delaySeconds);
         return id != null ? id : payload.getId();
 

@@ -109,6 +109,12 @@ public class JQueueSolonPlugin implements Plugin {
 
             if (lockProvider != null) {
                 queueManager.setJobLockProvider(lockProvider);
+            } else {
+                String lockProviderClass = cfg.get("jqueue.lock-provider", null);
+
+                if (lockProviderClass != null && !lockProviderClass.isBlank()) {
+                    queueManager.registerJobLockProviderClass(lockProviderClass);
+                }
             }
 
             DelayedJobStore delayedJobStore = context.getBean(DelayedJobStore.class);
@@ -190,8 +196,25 @@ public class JQueueSolonPlugin implements Plugin {
                 queueManager.addInterceptor(interceptor);
             }
 
+            if (queueManager.getJobLockProvider() == null) {
+                JobLockProvider lateLockProvider = context.getBean(JobLockProvider.class);
+
+                if (lateLockProvider != null) {
+                    queueManager.setJobLockProvider(lateLockProvider);
+                }
+            }
+
+            if (queueManager.getDelayedJobStore() == null) {
+                DelayedJobStore lateDelayedStore = context.getBean(DelayedJobStore.class);
+
+                if (lateDelayedStore != null) {
+                    queueManager.setDelayedJobStore(lateDelayedStore);
+                }
+            }
+
             queueManager.boot();
             registerConnectionsFromConfig(cfg, queueManager);
+            queueManager.validateConfigurations();
 
             // Register QueueConsumer beans
             for (QueueConsumer<?> consumer : context.getBeansOfType(QueueConsumer.class)) {
@@ -488,6 +511,12 @@ public class JQueueSolonPlugin implements Plugin {
                     io.github.cevin.jqueue.cloudflare.CloudflareQueueClient client =
                             context.getBean(io.github.cevin.jqueue.cloudflare.CloudflareQueueClient.class);
                     return new io.github.cevin.jqueue.cloudflare.CloudflareQueueServiceProvider(client);
+                });
+        tryRegisterProvider(manager, "io.github.cevin.jqueue.mns.AliyunMnsQueueServiceProvider",
+                () -> {
+                    io.github.cevin.jqueue.mns.AliyunMnsClient client =
+                            context.getBean(io.github.cevin.jqueue.mns.AliyunMnsClient.class);
+                    return new io.github.cevin.jqueue.mns.AliyunMnsQueueServiceProvider(client);
                 });
         tryRegisterProvider(manager, "io.github.cevin.jqueue.kafka.KafkaQueueServiceProvider",
                 () -> {
