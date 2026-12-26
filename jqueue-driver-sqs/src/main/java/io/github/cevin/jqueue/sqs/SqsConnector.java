@@ -132,6 +132,7 @@ public class SqsConnector implements QueueConnector {
                 Class.forName("software.amazon.awssdk.services.sqs.SqsClient",
                         false, AwsSdkFactoryBridge.class.getClassLoader());
                 return true;
+
             } catch (ClassNotFoundException e) {
                 return false;
             }

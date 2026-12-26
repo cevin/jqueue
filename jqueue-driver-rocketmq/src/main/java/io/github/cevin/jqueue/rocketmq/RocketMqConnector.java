@@ -55,6 +55,7 @@ public class RocketMqConnector implements QueueConnector {
 
                 producer.start();
                 consumer.start();
+
             } catch (MQClientException e) {
                 throw new QueueException("Failed to start RocketMQ client", e);
             }

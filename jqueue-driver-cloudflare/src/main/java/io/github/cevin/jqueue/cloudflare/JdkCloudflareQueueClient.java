@@ -180,6 +180,7 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
             }
 
             return root;
+
         } catch (QueueException e) {
             throw e;
         } catch (Exception e) {

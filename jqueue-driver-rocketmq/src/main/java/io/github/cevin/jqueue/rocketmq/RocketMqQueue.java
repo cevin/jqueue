@@ -124,6 +124,7 @@ public class RocketMqQueue extends AbstractQueue {
 
             SendResult result = producer.send(message);
             return result != null ? result.getMsgId() : null;
+
         } catch (Exception e) {
             throw new QueueException("Failed to send message to RocketMQ topic: " + topic, e);
         }
@@ -176,6 +177,7 @@ public class RocketMqQueue extends AbstractQueue {
 
                     ext = buffer.poll();
                 }
+
             } finally {
                 pollLock.unlock();
             }

@@ -314,6 +314,7 @@ public class JQueueSolonPlugin implements Plugin {
                     } else {
                         throw new IllegalStateException("@QueueListener supports at most 2 parameters: " + method);
                     }
+
                 } catch (InvocationTargetException e) {
                     Throwable target = e.getTargetException();
 
@@ -454,6 +455,7 @@ public class JQueueSolonPlugin implements Plugin {
                                     adapterClass.getDeclaredConstructor(sqsClientClass, boolean.class).newInstance(client, false);
                             return new io.github.cevin.jqueue.sqs.SqsQueueServiceProvider(adapted);
                         }
+
                     } catch (Throwable ex) {
                         log.warn("Failed to initialize AwsSdkSqsAdapter from SqsClient bean, falling back to SimpleSqsHttpClient: {}",
                                 ex.getMessage(), ex);
@@ -475,6 +477,7 @@ public class JQueueSolonPlugin implements Plugin {
 
             Class.forName(className, false, getClass().getClassLoader());
             manager.registerProvider(factory.get());
+
         } catch (ClassNotFoundException ignored) {
         }
 
@@ -490,6 +493,7 @@ public class JQueueSolonPlugin implements Plugin {
             if (instance instanceof QueueServiceProvider provider) {
                 manager.registerProvider(provider);
             }
+
         } catch (ClassNotFoundException ignored) {
         } catch (Exception e) {
             log.warn("Failed to auto-register optional provider {}: {}", className, e.getMessage());

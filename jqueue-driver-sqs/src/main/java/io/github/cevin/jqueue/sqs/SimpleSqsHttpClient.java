@@ -193,6 +193,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
             return responseBody == null || responseBody.isBlank()
                     ? objectMapper.createObjectNode()
                     : objectMapper.readTree(responseBody);
+
         } catch (QueueException e) {
             throw e;
         } catch (Exception e) {

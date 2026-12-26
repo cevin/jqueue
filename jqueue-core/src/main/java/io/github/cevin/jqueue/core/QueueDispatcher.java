@@ -285,6 +285,7 @@ public class QueueDispatcher {
                         ));
                         return DispatchResult.locked(connectionName, queueName, handlerName, traceId);
                     }
+
                 } catch (Throwable ex) {
                     queueManager.emitLog(new QueueLogEvent(
                             QueueLogEvent.Level.ERROR,
@@ -331,6 +332,7 @@ public class QueueDispatcher {
                         .availableAt(delay.isZero() ? now : now.plus(delay))
                         .metadata(metadata)
                         .build();
+
             } catch (Throwable ex) {
                 releaseLockSafely(acquiredLockKey, connectionName, queueName, traceId);
                 queueManager.emitLog(new QueueLogEvent(
@@ -368,6 +370,7 @@ public class QueueDispatcher {
                         releaseLockSafely(acquiredLockKey, queue.getConnectionName(), targetQueue, payload.getTraceId());
                         return DispatchResult.cancelled(queue.getConnectionName(), targetQueue, handlerName, payload.getTraceId());
                     }
+
                 } catch (Throwable ex) {
                     releaseLockSafely(acquiredLockKey, queue.getConnectionName(), targetQueue, payload.getTraceId());
                     queueManager.emitLog(QueueLogEvent.ofEvent(

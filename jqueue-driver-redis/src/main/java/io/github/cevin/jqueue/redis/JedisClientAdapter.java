@@ -251,6 +251,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
                 if (pending != null && !pending.isEmpty()) {
                     return Math.max(1L, pending.get(0).getDeliveredTimes());
                 }
+
             } catch (Exception ignored) {
                 // Fall back to attempts hash
             }

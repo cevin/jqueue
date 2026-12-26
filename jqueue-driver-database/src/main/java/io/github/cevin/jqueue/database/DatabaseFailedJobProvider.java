@@ -65,8 +65,10 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
                     ps.setLong(6, Instant.now().getEpochSecond());
                     ps.executeUpdate();
                     return id;
+
                 }
             });
+
         } catch (SQLException e) {
             throw new QueueException("Failed to log failed job into database", e);
         }
@@ -92,6 +94,7 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
                 }
                 return result;
             });
+
         } catch (SQLException e) {
             throw new QueueException("Failed to list failed jobs", e);
         }
@@ -113,8 +116,10 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
                     try (ResultSet rs = ps.executeQuery()) {
                         return rs.next() ? Optional.of(mapRow(rs)) : Optional.empty();
                     }
+
                 }
             });
+
         } catch (SQLException e) {
             throw new QueueException("Failed to find failed job: " + id, e);
         }
@@ -133,8 +138,10 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
 
                     ps.setString(1, id);
                     return ps.executeUpdate() > 0;
+
                 }
             });
+
         } catch (SQLException e) {
             throw new QueueException("Failed to delete failed job: " + id, e);
         }
@@ -154,6 +161,7 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
                 }
                 return null;
             });
+
         } catch (SQLException e) {
             throw new QueueException("Failed to flush failed jobs table", e);
         }

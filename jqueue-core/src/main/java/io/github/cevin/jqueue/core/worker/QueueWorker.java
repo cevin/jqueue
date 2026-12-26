@@ -157,6 +157,7 @@ public class QueueWorker implements AutoCloseable {
 
             runWorkerInterceptorsSafely(resolvedQueue, "onWorkerStarting",
                     interceptor -> interceptor.onWorkerStarting(connName, resolvedQueue));
+
         } finally {
             lifecycleLock.unlock();
         }
@@ -320,6 +321,7 @@ public class QueueWorker implements AutoCloseable {
             }
 
             afterProcess(job);
+
         } catch (Throwable ex) {
             lastError = ex.getMessage();
             handleJobException(job, consumer, context, ex, Duration.ofNanos(System.nanoTime() - startNanos));
@@ -493,6 +495,7 @@ public class QueueWorker implements AutoCloseable {
                     job.getRawBody(),
                     ex
             );
+
         } catch (Exception logEx) {
             emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.Category.FAILED_JOB_LOG_ERROR, job,
                     "Failed to record failed job " + job.getJobId() + ": " + logEx.getMessage(),
@@ -594,6 +597,7 @@ public class QueueWorker implements AutoCloseable {
                     default -> {
                     }
                 }
+
             } catch (Throwable ex) {
                 emitLog(QueueLogEvent.ofEvent(
                         QueueLogEvent.Level.ERROR,
@@ -648,6 +652,7 @@ public class QueueWorker implements AutoCloseable {
                         if (!executor.awaitTermination(options.getShutdownTimeout().toMillis(), TimeUnit.MILLISECONDS)) {
                             executor.shutdownNow();
                         }
+
                     } catch (InterruptedException e) {
                         executor.shutdownNow();
                         Thread.currentThread().interrupt();
@@ -659,6 +664,7 @@ public class QueueWorker implements AutoCloseable {
 
             runWorkerInterceptorsSafely(resolvedQueue, "onWorkerStopped",
                     interceptor -> interceptor.onWorkerStopped(connectionName, resolvedQueue));
+
         } finally {
             lifecycleLock.unlock();
         }

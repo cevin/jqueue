@@ -61,10 +61,13 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
                         if (rs.next()) {
                             return String.valueOf(rs.getLong(1));
                         }
+
                     }
                     return null;
+
                 }
             });
+
         } catch (SQLException e) {
             throw new QueueException("Failed to insert job into database table " + table, e);
         }
@@ -118,6 +121,7 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
                                 return new StoredJob(String.valueOf(id), rawPayload, currentAttempts + 1);
                             }
                         }
+
                     }
 
                     if (manageTx) {
@@ -125,6 +129,7 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
                     }
 
                     return null;
+
                 } catch (Exception e) {
                     if (manageTx) {
                         conn.rollback();
@@ -136,6 +141,7 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
                     }
                 }
             });
+
         } catch (SQLException e) {
             throw new QueueException("Failed to reserve job from database table " + table, e);
         }
@@ -154,9 +160,11 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
 
                     ps.setLong(1, Long.parseLong(id));
                     ps.executeUpdate();
+
                 }
                 return null;
             });
+
         } catch (SQLException e) {
             throw new QueueException("Failed to delete job record: " + id, e);
         }
@@ -176,9 +184,11 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
                     ps.setLong(1, availableAtEpochSeconds);
                     ps.setLong(2, Long.parseLong(id));
                     ps.executeUpdate();
+
                 }
                 return null;
             });
+
         } catch (SQLException e) {
             throw new QueueException("Failed to release job record: " + id, e);
         }
@@ -200,8 +210,10 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
                     try (ResultSet rs = ps.executeQuery()) {
                         return rs.next() ? rs.getLong(1) : 0L;
                     }
+
                 }
             });
+
         } catch (SQLException e) {
             throw new QueueException("Failed to count jobs in database table " + table, e);
         }

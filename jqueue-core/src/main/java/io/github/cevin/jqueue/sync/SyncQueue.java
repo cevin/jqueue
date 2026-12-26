@@ -95,6 +95,7 @@ public class SyncQueue extends AbstractQueue {
             }
 
             notifyAfter(job);
+
         } catch (Throwable ex) {
             queueManager.getConsumerRegistry().notifyException(consumer, job, context, ex);
             notifyException(job, ex);

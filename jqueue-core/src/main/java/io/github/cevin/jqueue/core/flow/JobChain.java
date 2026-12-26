@@ -211,6 +211,7 @@ public final class JobChain {
 
                 ChainStep[] arr = jackson.getObjectMapper().readValue(json, ChainStep[].class);
                 return List.of(arr);
+
             } catch (Exception e) {
                 throw new QueueException("Failed to deserialize JobChain steps", e);
             }

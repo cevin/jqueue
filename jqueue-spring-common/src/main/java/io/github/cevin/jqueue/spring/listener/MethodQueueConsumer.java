@@ -99,6 +99,7 @@ public class MethodQueueConsumer implements QueueConsumer<Object> {
                 throw new IllegalStateException("@QueueListener method " + method
                         + " supports at most 2 parameters (payload, JobContext)");
             }
+
         } catch (InvocationTargetException e) {
             Throwable target = e.getTargetException();
 

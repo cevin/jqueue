@@ -111,6 +111,7 @@ public abstract class AbstractQueue implements Queue {
 
             afterPush(targetQueue, prepared, jobId, Duration.ZERO);
             return DispatchResult.success(jobId, connectionName, targetQueue, handler, traceId);
+
         } catch (Throwable ex) {
             return DispatchResult.failed(connectionName, targetQueue, handler, traceId, ex);
         }
@@ -142,6 +143,7 @@ public abstract class AbstractQueue implements Queue {
 
             afterPush(targetQueue, prepared, jobId, effectiveDelay);
             return DispatchResult.success(jobId, connectionName, targetQueue, handler, traceId);
+
         } catch (Throwable ex) {
             return DispatchResult.failed(connectionName, targetQueue, handler, traceId, ex);
         }

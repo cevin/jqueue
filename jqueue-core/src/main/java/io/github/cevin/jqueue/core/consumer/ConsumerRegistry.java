@@ -138,6 +138,7 @@ public class ConsumerRegistry {
             }
 
             return new SelfContainedJobConsumer(instance, jobClass);
+
         } catch (ClassNotFoundException e) {
             return null;
         }

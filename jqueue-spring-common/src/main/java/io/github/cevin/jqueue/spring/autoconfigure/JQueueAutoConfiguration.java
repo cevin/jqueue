@@ -211,6 +211,7 @@ public class JQueueAutoConfiguration {
                 Class.forName("org.springframework.transaction.support.TransactionSynchronizationManager",
                         false, SpringTxSupportBridge.class.getClassLoader());
                 return true;
+
             } catch (ClassNotFoundException e) {
                 return false;
             }
@@ -312,6 +313,7 @@ public class JQueueAutoConfiguration {
                 Class.forName("org.springframework.jdbc.datasource.DataSourceUtils",
                         false, SpringJdbcConnectionAdapter.class.getClassLoader());
                 return true;
+
             } catch (ClassNotFoundException e) {
                 return false;
             }
@@ -383,6 +385,7 @@ public class JQueueAutoConfiguration {
                 Class.forName("org.springframework.data.redis.connection.RedisConnectionFactory",
                         false, SpringRedisConnectionBridge.class.getClassLoader());
                 return true;
+
             } catch (ClassNotFoundException e) {
                 return false;
             }
@@ -484,6 +487,7 @@ public class JQueueAutoConfiguration {
                 Class.forName("software.amazon.awssdk.services.sqs.SqsClient",
                         false, AwsSdkClientLookup.class.getClassLoader());
                 return true;
+
             } catch (ClassNotFoundException e) {
                 return false;
             }
@@ -506,6 +510,7 @@ public class JQueueAutoConfiguration {
                             adapterClass.getDeclaredConstructor(sqsClientClass, boolean.class).newInstance(client, false);
                     return new SqsQueueServiceProvider(ops);
                 }
+
             } catch (Exception ex) {
                 org.slf4j.LoggerFactory.getLogger(JQueueAutoConfiguration.class)
                         .warn("Failed to initialize AwsSdkSqsAdapter from SqsClient bean, falling back to SimpleSqsHttpClient: {}",

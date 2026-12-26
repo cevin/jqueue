@@ -215,6 +215,7 @@ public class QueueManager implements AutoCloseable {
 
             throw new QueueException("Driver class " + className
                     + " must implement QueueConnector or QueueServiceProvider");
+
         } catch (QueueException e) {
             throw e;
         } catch (Exception e) {
@@ -230,6 +231,7 @@ public class QueueManager implements AutoCloseable {
             Constructor<?> ctor = clazz.getDeclaredConstructor(QueueManager.class);
             ctor.setAccessible(true);
             return (QueueConnector) ctor.newInstance(this);
+
         } catch (NoSuchMethodException ignored) {
             Constructor<?> ctor = clazz.getDeclaredConstructor();
             ctor.setAccessible(true);
@@ -479,6 +481,7 @@ public class QueueManager implements AutoCloseable {
             Constructor<?> ctor = clazz.getDeclaredConstructor();
             ctor.setAccessible(true);
             return setHttpTransport((HttpTransport) ctor.newInstance());
+
         } catch (QueueException e) {
             throw e;
         } catch (Exception e) {
@@ -575,6 +578,7 @@ public class QueueManager implements AutoCloseable {
                 if (!interceptor.onLog(event)) {
                     shouldLog = false;
                 }
+
             } catch (Throwable hookEx) {
                 log.error("Error in QueueInterceptor.onLog: {}", hookEx.getMessage(), hookEx);
             }

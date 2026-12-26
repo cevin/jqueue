@@ -57,8 +57,10 @@ public class DatabaseJobLockProvider implements JobLockProvider {
                     try (ResultSet rs = ps.executeQuery()) {
                         return rs.next() && rs.getLong(1) > nowSec;
                     }
+
                 }
             });
+
         } catch (SQLException e) {
             throw new QueueException("Failed to check lock conflict for key: " + key, e);
         }
@@ -88,6 +90,7 @@ public class DatabaseJobLockProvider implements JobLockProvider {
                     del.setString(1, key);
                     del.setLong(2, nowSec);
                     del.executeUpdate();
+
                 }
 
                 try (PreparedStatement ins = conn.prepareStatement(insertSql)) {
@@ -96,6 +99,7 @@ public class DatabaseJobLockProvider implements JobLockProvider {
                     ins.setLong(2, expiresAtSec);
                     ins.executeUpdate();
                     return true;
+
                 } catch (SQLException ex) {
                     if (isDuplicateKeyException(ex)) {
                         return false;
@@ -103,6 +107,7 @@ public class DatabaseJobLockProvider implements JobLockProvider {
                     throw ex;
                 }
             });
+
         } catch (SQLException e) {
             throw new QueueException("Failed to acquire lock for key: " + key, e);
         }
@@ -143,9 +148,11 @@ public class DatabaseJobLockProvider implements JobLockProvider {
 
                     ps.setString(1, key);
                     ps.executeUpdate();
+
                 }
                 return null;
             });
+
         } catch (SQLException e) {
             throw new QueueException("Failed to release lock for key: " + key, e);
         }

@@ -62,6 +62,7 @@ public class RabbitMqQueue extends AbstractQueue {
             }
 
             return channel;
+
         } finally {
             channelLock.unlock();
         }
@@ -140,6 +141,7 @@ public class RabbitMqQueue extends AbstractQueue {
             }
 
             ch.basicPublish("", routingKey, props.build(), rawPayload.getBytes(StandardCharsets.UTF_8));
+
         } catch (IOException e) {
             throw new QueueException("Failed to publish job to RabbitMQ queue: " + queue, e);
         } finally {
@@ -175,6 +177,7 @@ public class RabbitMqQueue extends AbstractQueue {
                     payload,
                     attempts
             );
+
         } catch (IOException e) {
             throw new QueueException("Failed to pop job from RabbitMQ queue: " + queue, e);
         } finally {
@@ -224,6 +227,7 @@ public class RabbitMqQueue extends AbstractQueue {
         try {
             publish(queue, rawBody, currentAttempts + 1, delay);
             ack(deliveryTag);
+
         } finally {
             channelLock.unlock();
         }
@@ -241,6 +245,7 @@ public class RabbitMqQueue extends AbstractQueue {
             String target = resolveQueue(queue);
             ensureQueue(ch, target);
             return ch.messageCount(target);
+
         } catch (IOException e) {
             throw new QueueException("Failed to get RabbitMQ queue size: " + queue, e);
         } finally {
@@ -260,6 +265,7 @@ public class RabbitMqQueue extends AbstractQueue {
                 if (channel != null && channel.isOpen()) {
                     channel.close();
                 }
+
             } catch (IOException | TimeoutException ignored) {
             }
 
@@ -268,9 +274,11 @@ public class RabbitMqQueue extends AbstractQueue {
                     if (connection.isOpen()) {
                         connection.close();
                     }
+
                 } catch (IOException ignored) {
                 }
             }
+
         } finally {
             channelLock.unlock();
         }

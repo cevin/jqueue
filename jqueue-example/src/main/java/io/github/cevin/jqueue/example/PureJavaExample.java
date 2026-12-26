@@ -122,7 +122,9 @@ public class PureJavaExample {
                 boolean completed = done.await(5, TimeUnit.SECONDS);
                 System.out.println("[PureJavaExample] Completed=" + completed
                         + ", remaining=" + manager.connection("h2db").size("emails"));
+
             }
+
         }
     }
 }

@@ -54,6 +54,7 @@ public class SpringBootExampleApplication {
                         created_at BIGINT NOT NULL
                     )
                     """);
+
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
