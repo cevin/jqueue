@@ -30,6 +30,7 @@ public class CloudflareQueue extends AbstractQueue {
                            JobSerializer serializer,
                            CloudflareQueueClient client,
                            Map<String, String> queueIds) {
+
         super(connectionName, defaultQueue, serializer);
         this.client = Objects.requireNonNull(client, "client must not be null");
         this.visibilityTimeout = (visibilityTimeout == null || visibilityTimeout.isNegative() || visibilityTimeout.isZero())
@@ -38,28 +39,33 @@ public class CloudflareQueue extends AbstractQueue {
     }
 
     public CloudflareQueueClient getClient() {
+
         return client;
     }
 
     protected String resolveQueueId(String queue) {
+
         String name = resolveQueue(queue);
         return queueIds.getOrDefault(name, name);
     }
 
     @Override
     protected String doPush(String queue, JobPayload payload) {
+
         String id = client.sendMessage(resolveQueueId(queue), serializePayload(payload), 0);
         return id != null ? id : payload.getId();
     }
 
     @Override
     public String pushRaw(String queue, String rawPayload) {
+
         String id = client.sendMessage(resolveQueueId(queue), rawPayload, 0);
         return id != null ? id : deserializePayload(rawPayload).getId();
     }
 
     @Override
     protected String doLater(String queue, Duration delay, JobPayload payload) {
+
         int delaySeconds = (int) Math.min(MAX_DELAY_SECONDS, Math.max(0L, delay.toSeconds()));
         String id = client.sendMessage(resolveQueueId(queue), serializePayload(payload), delaySeconds);
         return id != null ? id : payload.getId();
@@ -67,6 +73,7 @@ public class CloudflareQueue extends AbstractQueue {
 
     @Override
     public void bulk(String queue, List<JobPayload> payloads) {
+
         if (payloads == null || payloads.isEmpty()) {
             return;
         }
@@ -81,6 +88,7 @@ public class CloudflareQueue extends AbstractQueue {
 
     @Override
     protected Job doPop(String queue) {
+
         String queueId = resolveQueueId(queue);
         CloudflareQueueClient.PulledMessage msg = client.pullOne(queueId, visibilityTimeout);
         if (msg == null) {
@@ -92,21 +100,25 @@ public class CloudflareQueue extends AbstractQueue {
     }
 
     protected void ackMessage(String queueId, String leaseId) {
+
         client.ack(queueId, leaseId);
     }
 
     protected void retryMessage(String queueId, String leaseId, Duration delay) {
+
         client.retry(queueId, leaseId, delay);
     }
 
     @Override
     public long size(String queue) {
+
         // Cloudflare Queues REST API does not expose an approximate queue depth counter
         return -1L;
     }
 
     @Override
     public void close() {
+
         client.close();
     }
 }

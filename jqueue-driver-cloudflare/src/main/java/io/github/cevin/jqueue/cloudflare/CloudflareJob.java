@@ -24,6 +24,7 @@ public class CloudflareJob extends AbstractJob {
                          String rawBody,
                          JobPayload payload,
                          int attempts) {
+
         super(messageId != null && !messageId.isBlank() ? messageId : payload.getId(),
                 queue, connectionName, rawBody, payload);
         this.cloudflareQueue = cloudflareQueue;
@@ -33,21 +34,25 @@ public class CloudflareJob extends AbstractJob {
     }
 
     public String getLeaseId() {
+
         return leaseId;
     }
 
     @Override
     public int attempts() {
+
         return attempts;
     }
 
     @Override
     protected void doDelete() {
+
         cloudflareQueue.ackMessage(queueId, leaseId);
     }
 
     @Override
     protected void doRelease(Duration delay) {
+
         cloudflareQueue.retryMessage(queueId, leaseId, delay);
     }
 }

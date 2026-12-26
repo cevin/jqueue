@@ -28,37 +28,45 @@ public class ConsumerRegistry {
     private java.util.function.Consumer<QueueJob> jobInitializer;
 
     public ConsumerRegistry(JobSerializer serializer) {
+
         this.serializer = Objects.requireNonNull(serializer, "serializer must not be null");
     }
 
     public void setJobInitializer(java.util.function.Consumer<QueueJob> jobInitializer) {
+
         this.jobInitializer = jobInitializer;
     }
 
     public void setSerializer(JobSerializer serializer) {
+
         this.serializer = Objects.requireNonNull(serializer, "serializer must not be null");
     }
 
     public JobSerializer getSerializer() {
+
         return serializer;
     }
 
     public ConsumerRegistry addMiddleware(JobMiddleware middleware) {
+
         Objects.requireNonNull(middleware, "middleware must not be null");
         globalMiddleware.add(middleware);
         return this;
     }
 
     public List<JobMiddleware> getGlobalMiddleware() {
+
         return Collections.unmodifiableList(globalMiddleware);
     }
 
     public <T> ConsumerRegistry register(QueueConsumer<T> consumer) {
+
         Objects.requireNonNull(consumer, "consumer must not be null");
         return register(consumer.handlerName(), consumer);
     }
 
     public <T> ConsumerRegistry register(String handlerName, QueueConsumer<T> consumer) {
+
         Objects.requireNonNull(handlerName, "handlerName must not be null");
         Objects.requireNonNull(consumer, "consumer must not be null");
         handlers.put(handlerName, consumer);
@@ -69,6 +77,7 @@ public class ConsumerRegistry {
     }
 
     public <T> ConsumerRegistry registerForQueue(String queue, QueueConsumer<T> consumer) {
+
         Objects.requireNonNull(queue, "queue must not be null");
         Objects.requireNonNull(consumer, "consumer must not be null");
         handlers.put(consumer.handlerName(), consumer);
@@ -77,6 +86,7 @@ public class ConsumerRegistry {
     }
 
     public Optional<QueueConsumer<?>> find(String handlerName) {
+
         if (handlerName == null) {
             return Optional.empty();
         }
@@ -84,6 +94,7 @@ public class ConsumerRegistry {
     }
 
     public Optional<QueueConsumer<?>> resolve(JobPayload payload) {
+
         if (payload == null) {
             return Optional.empty();
         }
@@ -100,8 +111,11 @@ public class ConsumerRegistry {
 
     @SuppressWarnings("unchecked")
     protected QueueConsumer<?> resolveSelfContainedJobConsumer(JobPayload payload) {
+
         String className = payload.getHandler().substring(QueueJob.HANDLER_PREFIX.length());
+
         try {
+
             Class<?> clazz = Class.forName(className);
             if (!QueueJob.class.isAssignableFrom(clazz)) {
                 return null;
@@ -123,106 +137,127 @@ public class ConsumerRegistry {
 
         @SuppressWarnings("unchecked")
         private SelfContainedJobConsumer(QueueJob prototype, Class<? extends QueueJob> jobClass) {
+
             this.prototype = prototype;
             this.jobClass = (Class<QueueJob>) jobClass;
         }
 
         @Override
         public String handlerName() {
+
             return QueueJob.HANDLER_PREFIX + jobClass.getName();
         }
 
         @Override
         public String queue() {
+
             return prototype.queue();
         }
 
         @Override
         public String connection() {
+
             return prototype.connection();
         }
 
         @Override
         public Class<QueueJob> payloadType() {
+
             return jobClass;
         }
 
         @Override
         public int maxTries() {
+
             return prototype.maxTries();
         }
 
         @Override
         public java.time.Duration backoff() {
+
             return prototype.backoff();
         }
 
         @Override
         public List<java.time.Duration> backoffSchedule() {
+
             return prototype.backoffSchedule();
         }
 
         @Override
         public java.time.Instant retryUntil(JobContext context) {
+
             return prototype.retryUntil(context);
         }
 
         @Override
         public boolean shouldRetry(Throwable exception, int attempt) {
+
             return prototype.shouldRetry(exception, attempt);
         }
 
         @Override
         public long timeoutSeconds() {
+
             return prototype.timeoutSeconds();
         }
 
         @Override
         public List<JobMiddleware> middleware() {
+
             return prototype.middleware();
         }
 
         @Override
         public void onBefore(QueueJob payload, JobContext context) throws Exception {
+
             payload.onBefore(context);
         }
 
         @Override
         public void handle(QueueJob payload, JobContext context) throws Exception {
+
             payload.handle(context);
         }
 
         @Override
         public void onSuccess(QueueJob payload, JobContext context) {
+
             payload.onSuccess(context);
         }
 
         @Override
         public void onException(QueueJob payload, JobContext context, Throwable exception) {
+
             payload.onException(context, exception);
         }
 
         @Override
         public void onFailed(QueueJob payload, JobContext context, Throwable exception) {
+
             payload.onFailed(context, exception);
         }
     }
 
     public Map<String, QueueConsumer<?>> all() {
+
         return Collections.unmodifiableMap(handlers);
     }
 
     public boolean unregister(String handlerName) {
+
         return handlers.remove(handlerName) != null;
     }
 
     public void clear() {
+
         handlers.clear();
         queueDefaults.clear();
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     public void invoke(QueueConsumer consumer, Job job, JobContext context) throws Exception {
+
         Object data = deserializeData(job.getPayload(), consumer);
         List<JobMiddleware> chain = new ArrayList<>(globalMiddleware);
         List<JobMiddleware> consumerMw = consumer.middleware();
@@ -246,6 +281,7 @@ public class ConsumerRegistry {
                               Object data,
                               JobContext context,
                               JobMiddleware.Next terminal) throws Exception {
+
         if (index >= chain.size()) {
             terminal.proceed();
             return;
@@ -256,24 +292,29 @@ public class ConsumerRegistry {
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     public void notifySuccess(QueueConsumer consumer, Job job, JobContext context) {
+
         Object data = safeDeserialize(job, consumer);
         consumer.onSuccess(data, context);
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     public void notifyException(QueueConsumer consumer, Job job, JobContext context, Throwable exception) {
+
         Object data = safeDeserialize(job, consumer);
         consumer.onException(data, context, exception);
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     public void notifyFailed(QueueConsumer consumer, Job job, JobContext context, Throwable exception) {
+
         Object data = safeDeserialize(job, consumer);
         consumer.onFailed(data, context, exception);
     }
 
     private Object safeDeserialize(Job job, QueueConsumer<?> consumer) {
+
         try {
+
             return deserializeData(job.getPayload(), consumer);
         } catch (Exception ignored) {
             return null;
@@ -281,6 +322,7 @@ public class ConsumerRegistry {
     }
 
     protected Object deserializeData(JobPayload payload, QueueConsumer<?> consumer) {
+
         if (consumer instanceof SelfContainedJobConsumer self) {
             return self.prototype;
         }

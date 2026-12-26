@@ -33,6 +33,7 @@ public class JQueueBeanFactoryAotProcessor implements BeanFactoryInitializationA
 
     @Override
     public BeanFactoryInitializationAotContribution processAheadOfTime(ConfigurableListableBeanFactory beanFactory) {
+
         Set<Method> listenerMethods = new LinkedHashSet<>();
         Set<Class<?>> payloadTypes = new LinkedHashSet<>();
 
@@ -89,6 +90,7 @@ public class JQueueBeanFactoryAotProcessor implements BeanFactoryInitializationA
     }
 
     private static Class<?> resolvePayloadType(Method method) {
+
         Class<?>[] params = method.getParameterTypes();
         if (params.length == 0) {
             return Void.class;

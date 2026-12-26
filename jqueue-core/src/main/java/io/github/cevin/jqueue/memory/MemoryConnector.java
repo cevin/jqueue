@@ -13,11 +13,13 @@ public class MemoryConnector implements QueueConnector {
     private final QueueManager queueManager;
 
     public MemoryConnector(QueueManager queueManager) {
+
         this.queueManager = queueManager;
     }
 
     @Override
     public Queue connect(QueueConnectionConfig config) {
+
         return new MemoryQueue(
                 config.getName(),
                 config.getDefaultQueue(),

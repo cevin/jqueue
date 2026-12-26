@@ -31,53 +31,64 @@ public final class JobBatchDispatcher {
     private String finallyHandler;
 
     private JobBatchDispatcher(QueueManager queueManager) {
+
         this.queueManager = Objects.requireNonNull(queueManager, "queueManager must not be null");
     }
 
     public static JobBatchDispatcher create(QueueManager queueManager) {
+
         return new JobBatchDispatcher(queueManager);
     }
 
     public JobBatchDispatcher name(String name) {
+
         this.name = (name == null || name.isBlank()) ? "batch" : name;
         return this;
     }
 
     public JobBatchDispatcher add(String handler, Object data) {
+
         return add(handler, data, null, null);
     }
 
     public JobBatchDispatcher add(String handler, Object data, String connection, String queue) {
+
         items.add(new BatchItem(handler, data, connection, queue));
         return this;
     }
 
     public JobBatchDispatcher onConnection(String connectionName) {
+
         this.connectionName = connectionName;
         return this;
     }
 
     public JobBatchDispatcher onQueue(String queueName) {
+
         this.queueName = queueName;
         return this;
     }
 
     public JobBatchDispatcher then(String thenHandler) {
+
         this.thenHandler = thenHandler;
         return this;
     }
 
     public JobBatchDispatcher onCatch(String catchHandler) {
+
         this.catchHandler = catchHandler;
         return this;
     }
 
     public JobBatchDispatcher onFinally(String finallyHandler) {
+
         this.finallyHandler = finallyHandler;
         return this;
     }
 
     public JobBatch dispatch() {
+
         String batchId = UUID.randomUUID().toString();
         JobBatch batch = queueManager.getBatchRepository().create(
                 batchId, name, items.size(), thenHandler, catchHandler, finallyHandler, connectionName, queueName
@@ -96,6 +107,7 @@ public final class JobBatchDispatcher {
     }
 
     public static void recordSuccess(QueueManager manager, Job job) {
+
         String batchId = job.getPayload().getMetadata().get(META_BATCH_ID);
         if (batchId == null || batchId.isBlank()) {
             return;
@@ -119,6 +131,7 @@ public final class JobBatchDispatcher {
     }
 
     public static void recordFailure(QueueManager manager, Job job) {
+
         String batchId = job.getPayload().getMetadata().get(META_BATCH_ID);
         if (batchId == null || batchId.isBlank()) {
             return;

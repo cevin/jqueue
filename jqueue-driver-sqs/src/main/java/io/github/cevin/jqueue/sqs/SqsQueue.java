@@ -33,6 +33,7 @@ public class SqsQueue extends AbstractQueue {
                     String prefix,
                     String suffix,
                     int waitTimeSeconds) {
+
         super(connectionName, defaultQueue, serializer);
         this.sqsOperations = Objects.requireNonNull(sqsOperations, "sqsOperations must not be null");
         this.prefix = prefix == null ? "" : prefix;
@@ -48,15 +49,18 @@ public class SqsQueue extends AbstractQueue {
                     String prefix,
                     String suffix,
                     int waitTimeSeconds) {
+
         this(connectionName, defaultQueue, serializer,
                 new AwsSdkSqsAdapter(sqsClient, ownsClient), prefix, suffix, waitTimeSeconds);
     }
 
     public SqsOperations getSqsOperations() {
+
         return sqsOperations;
     }
 
     protected String resolveQueueUrl(String queue) {
+
         String target = resolveQueue(queue);
         if (target.startsWith("http://") || target.startsWith("https://")) {
             return target;
@@ -72,22 +76,26 @@ public class SqsQueue extends AbstractQueue {
 
     @Override
     protected String doPush(String queue, JobPayload payload) {
+
         return pushRaw(queue, serializePayload(payload));
     }
 
     @Override
     public String pushRaw(String queue, String rawPayload) {
+
         return sqsOperations.sendMessage(resolveQueueUrl(queue), rawPayload, 0);
     }
 
     @Override
     protected String doLater(String queue, Duration delay, JobPayload payload) {
+
         int delaySeconds = (int) Math.min(MAX_SQS_DELAY_SECONDS, Math.max(0L, delay.toSeconds()));
         return sqsOperations.sendMessage(resolveQueueUrl(queue), serializePayload(payload), delaySeconds);
     }
 
     @Override
     protected Job doPop(String queue) {
+
         String url = resolveQueueUrl(queue);
         SqsOperations.ReceivedMessage msg = sqsOperations.receiveOne(url, waitTimeSeconds);
         if (msg == null) {
@@ -99,20 +107,24 @@ public class SqsQueue extends AbstractQueue {
     }
 
     protected void deleteMessage(String queueUrl, String receiptHandle) {
+
         sqsOperations.deleteMessage(queueUrl, receiptHandle);
     }
 
     protected void releaseMessage(String queueUrl, String receiptHandle, Duration delay) {
+
         sqsOperations.changeMessageVisibility(queueUrl, receiptHandle, delay);
     }
 
     @Override
     public long size(String queue) {
+
         return sqsOperations.getQueueSize(resolveQueueUrl(queue));
     }
 
     @Override
     public void close() {
+
         sqsOperations.close();
     }
 }

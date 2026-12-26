@@ -20,24 +20,29 @@ public class DatabaseConnector implements QueueConnector {
     private final DatabaseJobStore defaultJobStore;
 
     public DatabaseConnector(QueueManager queueManager) {
+
         this(queueManager, (JdbcConnectionProvider) null, null);
     }
 
     public DatabaseConnector(QueueManager queueManager, DataSource defaultDataSource) {
+
         this(queueManager, defaultDataSource == null ? null : JdbcConnectionProvider.fromDataSource(defaultDataSource), null);
     }
 
     public DatabaseConnector(QueueManager queueManager, Connection defaultConnection) {
+
         this(queueManager, defaultConnection == null ? null : JdbcConnectionProvider.fromConnection(defaultConnection), null);
     }
 
     public DatabaseConnector(QueueManager queueManager, JdbcConnectionProvider defaultConnectionProvider) {
+
         this(queueManager, defaultConnectionProvider, null);
     }
 
     public DatabaseConnector(QueueManager queueManager,
                              JdbcConnectionProvider defaultConnectionProvider,
                              DatabaseJobStore defaultJobStore) {
+
         this.queueManager = queueManager;
         this.defaultConnectionProvider = defaultConnectionProvider;
         this.defaultJobStore = defaultJobStore;
@@ -45,11 +50,13 @@ public class DatabaseConnector implements QueueConnector {
 
     @Override
     public Queue connect(QueueConnectionConfig config) {
+
         DatabaseJobStore jobStore = resolveJobStore(config);
         return createQueue(config, jobStore);
     }
 
     protected DatabaseJobStore resolveJobStore(QueueConnectionConfig config) {
+
         DatabaseJobStore optionStore = config.getOption("jobStore", DatabaseJobStore.class);
         if (optionStore != null) {
             return optionStore;
@@ -63,6 +70,7 @@ public class DatabaseConnector implements QueueConnector {
     }
 
     protected Queue createQueue(QueueConnectionConfig config, DatabaseJobStore jobStore) {
+
         return new DatabaseQueue(
                 config.getName(),
                 config.getDefaultQueue(),
@@ -73,6 +81,7 @@ public class DatabaseConnector implements QueueConnector {
     }
 
     protected JdbcConnectionProvider resolveConnectionProvider(QueueConnectionConfig config) {
+
         Object providerOpt = config.getOption("connectionProvider");
         if (providerOpt != null) {
             return JdbcConnectionProvider.adapt(providerOpt);

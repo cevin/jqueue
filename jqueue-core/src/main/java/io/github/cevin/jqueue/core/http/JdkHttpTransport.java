@@ -15,10 +15,12 @@ public class JdkHttpTransport implements HttpTransport {
     private final HttpClient client;
 
     public JdkHttpTransport() {
+
         this(Duration.ofSeconds(30));
     }
 
     public JdkHttpTransport(Duration connectTimeout) {
+
         Duration effective = (connectTimeout == null || connectTimeout.isNegative() || connectTimeout.isZero())
                 ? Duration.ofSeconds(30) : connectTimeout;
         this.client = HttpClient.newBuilder()
@@ -27,11 +29,13 @@ public class JdkHttpTransport implements HttpTransport {
     }
 
     public JdkHttpTransport(HttpClient client) {
+
         this.client = client;
     }
 
     @Override
     public HttpResponseData execute(HttpRequestData request) throws Exception {
+
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(request.url()));
         if (request.timeout() != null && !request.timeout().isNegative() && !request.timeout().isZero()) {
             builder.timeout(request.timeout());

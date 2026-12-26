@@ -34,6 +34,7 @@ public class JQueueRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
 
     @Override
     public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
+
         BINDING_HINTS.registerReflectionHints(
                 hints.reflection(),
                 JobPayload.class,

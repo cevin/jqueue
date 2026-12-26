@@ -29,6 +29,7 @@ public class MethodQueueConsumer implements QueueConsumer<Object> {
                                Class<?> payloadType,
                                int maxTries,
                                Duration backoff) {
+
         this.bean = bean;
         this.method = method;
         this.method.setAccessible(true);
@@ -42,39 +43,48 @@ public class MethodQueueConsumer implements QueueConsumer<Object> {
 
     @Override
     public String handlerName() {
+
         return handlerName;
     }
 
     @Override
     public String queue() {
+
         return queue;
     }
 
     @Override
     public String connection() {
+
         return connection;
     }
 
     @Override
     @SuppressWarnings("unchecked")
     public Class<Object> payloadType() {
+
         return (Class<Object>) payloadType;
     }
 
     @Override
     public int maxTries() {
+
         return maxTries;
     }
 
     @Override
     public Duration backoff() {
+
         return backoff;
     }
 
     @Override
     public void handle(Object payload, JobContext context) throws Exception {
+
         Class<?>[] params = method.getParameterTypes();
+
         try {
+
             if (params.length == 0) {
                 method.invoke(bean);
             } else if (params.length == 1) {

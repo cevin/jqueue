@@ -18,6 +18,7 @@ public class MemoryJob extends AbstractJob {
                      String queue,
                      String connectionName,
                      JobPayload payload) {
+
         super(entry.id, queue, connectionName, entry.rawBody, payload);
         this.memoryQueue = memoryQueue;
         this.entry = entry;
@@ -25,16 +26,19 @@ public class MemoryJob extends AbstractJob {
 
     @Override
     public int attempts() {
+
         return entry.attempts;
     }
 
     @Override
     protected void doDelete() {
+
         memoryQueue.deleteEntry(getQueue(), entry);
     }
 
     @Override
     protected void doRelease(Duration delay) {
+
         memoryQueue.releaseEntry(getQueue(), entry, delay);
     }
 }

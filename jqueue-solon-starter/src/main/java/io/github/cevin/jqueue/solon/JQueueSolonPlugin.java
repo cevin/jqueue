@@ -59,6 +59,7 @@ public class JQueueSolonPlugin implements Plugin {
 
     @Override
     public void start(AppContext context) {
+
         Props cfg = context.cfg();
         if (!cfg.getBool("jqueue.enabled", true)) {
             return;
@@ -212,6 +213,7 @@ public class JQueueSolonPlugin implements Plugin {
                                         long defaultBackoffSeconds,
                                         boolean exponentialBackoff,
                                         long shutdownTimeoutSeconds) {
+
         method.setAccessible(true);
         String handlerName = ann.handler().isBlank() ? clz.getName() + "#" + method.getName() : ann.handler();
         String connection = ann.connection().isBlank() ? null : ann.connection();
@@ -223,38 +225,46 @@ public class JQueueSolonPlugin implements Plugin {
         QueueConsumer<Object> consumer = new QueueConsumer<>() {
             @Override
             public String handlerName() {
+
                 return handlerName;
             }
 
             @Override
             public String queue() {
+
                 return ann.queue();
             }
 
             @Override
             public String connection() {
+
                 return connection;
             }
 
             @Override
             @SuppressWarnings("unchecked")
             public Class<Object> payloadType() {
+
                 return (Class<Object>) payloadType;
             }
 
             @Override
             public int maxTries() {
+
                 return maxTries;
             }
 
             @Override
             public Duration backoff() {
+
                 return backoff;
             }
 
             @Override
             public void handle(Object payload, JobContext context) throws Exception {
+
                 try {
+
                     if (params.length == 0) {
                         method.invoke(bean);
                     } else if (params.length == 1) {
@@ -297,6 +307,7 @@ public class JQueueSolonPlugin implements Plugin {
     }
 
     private Class<?> resolvePayloadType(Class<?>[] params) {
+
         if (params.length == 0) {
             return Void.class;
         }
@@ -307,6 +318,7 @@ public class JQueueSolonPlugin implements Plugin {
     }
 
     private void registerWorker(String connectionName, String queueName, WorkerOptions options) {
+
         String resolvedConnection = (connectionName == null || connectionName.isBlank())
                 ? queueManager.getDefaultConnection() : connectionName;
         String resolvedQueue = (queueName == null || queueName.isBlank()) ? "default" : queueName;
@@ -325,6 +337,7 @@ public class JQueueSolonPlugin implements Plugin {
     }
 
     private void registerOptionalClasspathDrivers(AppContext context, QueueManager manager) {
+
         tryRegisterProvider(manager, "io.github.cevin.jqueue.database.DatabaseQueueServiceProvider",
                 () -> {
                     io.github.cevin.jqueue.database.DatabaseJobStore store =
@@ -378,7 +391,9 @@ public class JQueueSolonPlugin implements Plugin {
                     if (ops != null) {
                         return new io.github.cevin.jqueue.sqs.SqsQueueServiceProvider(ops);
                     }
+
                     try {
+
                         Class<?> sqsClientClass = Class.forName("software.amazon.awssdk.services.sqs.SqsClient");
                         Object client = context.getBean(sqsClientClass);
                         if (client != null) {
@@ -400,7 +415,9 @@ public class JQueueSolonPlugin implements Plugin {
     }
 
     private void tryRegisterProvider(QueueManager manager, String className, java.util.function.Supplier<QueueServiceProvider> factory) {
+
         try {
+
             Class.forName(className, false, getClass().getClassLoader());
             manager.registerProvider(factory.get());
         } catch (ClassNotFoundException ignored) {
@@ -408,7 +425,9 @@ public class JQueueSolonPlugin implements Plugin {
     }
 
     private void tryRegisterProviderByName(QueueManager manager, String className) {
+
         try {
+
             Class<?> clz = Class.forName(className);
             Object instance = clz.getDeclaredConstructor().newInstance();
             if (instance instanceof QueueServiceProvider provider) {
@@ -421,6 +440,7 @@ public class JQueueSolonPlugin implements Plugin {
     }
 
     private void registerCustomDriversFromConfig(Props cfg, QueueManager manager) {
+
         Props driversProps = cfg.getProp("jqueue.drivers");
         if (driversProps == null || driversProps.isEmpty()) {
             return;
@@ -433,6 +453,7 @@ public class JQueueSolonPlugin implements Plugin {
     }
 
     private void registerConnectionsFromConfig(Props cfg, QueueManager manager) {
+
         Props connections = cfg.getProp("jqueue.connections");
         if (connections == null || connections.isEmpty()) {
             return;
@@ -467,6 +488,7 @@ public class JQueueSolonPlugin implements Plugin {
 
     @Override
     public void stop() {
+
         if (queueManager != null) {
             log.info("JQueue Solon plugin shutting down gracefully...");
             queueManager.gracefulShutdown();

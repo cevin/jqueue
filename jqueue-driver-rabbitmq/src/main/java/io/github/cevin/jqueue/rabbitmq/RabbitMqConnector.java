@@ -20,16 +20,19 @@ public class RabbitMqConnector implements QueueConnector {
     private final Connection defaultConnection;
 
     public RabbitMqConnector(QueueManager queueManager) {
+
         this(queueManager, null);
     }
 
     public RabbitMqConnector(QueueManager queueManager, Connection defaultConnection) {
+
         this.queueManager = queueManager;
         this.defaultConnection = defaultConnection;
     }
 
     @Override
     public Queue connect(QueueConnectionConfig config) {
+
         Connection optionConn = config.getOption("connection", Connection.class);
         boolean ownsConnection = false;
         Connection connection;
@@ -45,6 +48,7 @@ public class RabbitMqConnector implements QueueConnector {
     }
 
     protected Queue createQueue(QueueConnectionConfig config, Connection connection, boolean ownsConnection) {
+
         return new RabbitMqQueue(
                 config.getName(),
                 config.getDefaultQueue(),
@@ -57,13 +61,16 @@ public class RabbitMqConnector implements QueueConnector {
     }
 
     protected Connection createConnection(QueueConnectionConfig config) {
+
         ConnectionFactory factory = new ConnectionFactory();
         factory.setHost(config.getString("host", "localhost"));
         factory.setPort(config.getInt("port", 5672));
         factory.setUsername(config.getString("username", "guest"));
         factory.setPassword(config.getString("password", "guest"));
         factory.setVirtualHost(config.getString("virtualHost", "/"));
+
         try {
+
             return factory.newConnection();
         } catch (IOException | TimeoutException e) {
             throw new QueueException("Failed to connect to RabbitMQ broker", e);

@@ -18,26 +18,31 @@ public class SyncJob extends AbstractJob {
                    String rawBody,
                    JobPayload payload,
                    int attempts) {
+
         super(jobId, queue, connectionName, rawBody, payload);
         this.attempts = attempts;
     }
 
     @Override
     public int attempts() {
+
         return attempts;
     }
 
     public void incrementAttempts() {
+
         this.attempts++;
     }
 
     @Override
     protected void doDelete() {
+
         // Nothing persisted for sync jobs
     }
 
     @Override
     protected void doRelease(Duration delay) {
+
         // Handled inline by SyncQueue retry loop
     }
 }

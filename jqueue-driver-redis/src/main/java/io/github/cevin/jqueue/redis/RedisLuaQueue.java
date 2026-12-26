@@ -21,6 +21,7 @@ public class RedisLuaQueue extends AbstractRedisQueue {
                          JobSerializer serializer,
                          RedisClientAdapter client,
                          String keyPrefix) {
+
         super(connectionName, defaultQueue, retryAfter, serializer, client, keyPrefix);
     }
 
@@ -31,28 +32,33 @@ public class RedisLuaQueue extends AbstractRedisQueue {
                          JedisPool jedisPool,
                          boolean ownsPool,
                          String keyPrefix) {
+
         super(connectionName, defaultQueue, retryAfter, serializer, jedisPool, ownsPool, keyPrefix);
     }
 
     @Override
     public RedisMode getMode() {
+
         return RedisMode.LUA;
     }
 
     @Override
     protected String doPush(String queue, JobPayload payload) {
+
         pushRaw(queue, serializePayload(payload));
         return payload.getId();
     }
 
     @Override
     public String pushRaw(String queue, String rawPayload) {
+
         getClient().rpush(queueKey(queue), rawPayload);
         return deserializePayload(rawPayload).getId();
     }
 
     @Override
     protected String doLater(String queue, Duration delay, JobPayload payload) {
+
         String raw = serializePayload(payload);
         long availableAt = Instant.now().plus(delay).toEpochMilli();
         getClient().zadd(delayedKey(queue), availableAt, raw);
@@ -61,6 +67,7 @@ public class RedisLuaQueue extends AbstractRedisQueue {
 
     @Override
     protected Job doPop(String queue) {
+
         String readyKey = queueKey(queue);
         String delayed = delayedKey(queue);
         String reserved = reservedKey(queue);
@@ -86,6 +93,7 @@ public class RedisLuaQueue extends AbstractRedisQueue {
     }
 
     protected void migrateExpired(String fromZSet, String toList, long nowMillis) {
+
         getClient().evalLong(
                 RedisLuaScripts.MIGRATE_EXPIRED_TO_LIST,
                 List.of(fromZSet, toList),
@@ -94,6 +102,7 @@ public class RedisLuaQueue extends AbstractRedisQueue {
     }
 
     protected void deleteReserved(String queue, String rawJob) {
+
         getClient().evalLong(
                 RedisLuaScripts.DELETE_RESERVED,
                 List.of(reservedKey(queue), attemptsKey(queue)),
@@ -102,6 +111,7 @@ public class RedisLuaQueue extends AbstractRedisQueue {
     }
 
     protected void releaseReserved(String queue, String rawJob, Duration delay) {
+
         if (delay == null || delay.isZero() || delay.isNegative()) {
             getClient().evalLong(
                     RedisLuaScripts.RELEASE,
@@ -120,6 +130,7 @@ public class RedisLuaQueue extends AbstractRedisQueue {
 
     @Override
     public long size(String queue) {
+
         return getClient().evalLong(
                 RedisLuaScripts.SIZE,
                 List.of(queueKey(queue), delayedKey(queue), reservedKey(queue)),

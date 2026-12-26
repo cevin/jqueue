@@ -26,20 +26,24 @@ public class RedisConnector implements QueueConnector {
     private final RedisClientAdapter defaultAdapter;
 
     public RedisConnector(QueueManager queueManager) {
+
         this(queueManager, (RedisClientAdapter) null);
     }
 
     public RedisConnector(QueueManager queueManager, JedisPool defaultPool) {
+
         this(queueManager, defaultPool == null ? null : new JedisClientAdapter(defaultPool, false));
     }
 
     public RedisConnector(QueueManager queueManager, RedisClientAdapter defaultAdapter) {
+
         this.queueManager = queueManager;
         this.defaultAdapter = defaultAdapter;
     }
 
     @Override
     public Queue connect(QueueConnectionConfig config) {
+
         RedisClientAdapter adapter = resolveAdapter(config);
         RedisMode mode = RedisMode.fromString(config.getString("mode", "lua"));
         String keyPrefix = config.getString("prefix", "jqueue:");
@@ -51,6 +55,7 @@ public class RedisConnector implements QueueConnector {
     }
 
     protected RedisClientAdapter resolveAdapter(QueueConnectionConfig config) {
+
         RedisClientAdapter optionAdapter = config.getOption("redisAdapter", RedisClientAdapter.class);
         if (optionAdapter != null) {
             return optionAdapter;
@@ -72,6 +77,7 @@ public class RedisConnector implements QueueConnector {
     protected Queue createLuaQueue(QueueConnectionConfig config,
                                    RedisClientAdapter adapter,
                                    String keyPrefix) {
+
         return new RedisLuaQueue(
                 config.getName(),
                 config.getDefaultQueue(),
@@ -85,6 +91,7 @@ public class RedisConnector implements QueueConnector {
     protected Queue createStreamQueue(QueueConnectionConfig config,
                                       RedisClientAdapter adapter,
                                       String keyPrefix) {
+
         String consumerGroup = config.getString("consumerGroup", "jqueue-group");
         String consumerName = config.getString("consumerName", null);
         long blockMillis = config.getLong("blockMillis", 100L);
@@ -104,6 +111,7 @@ public class RedisConnector implements QueueConnector {
     }
 
     protected JedisPool buildPool(QueueConnectionConfig config) {
+
         String host = config.getString("host", "localhost");
         int port = config.getInt("port", 6379);
         int timeoutMillis = config.getInt("timeoutMillis", 2000);

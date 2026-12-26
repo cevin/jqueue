@@ -16,6 +16,7 @@ public class InMemoryJobLockProvider implements JobLockProvider {
 
     @Override
     public boolean isConflict(String key) {
+
         if (key == null || key.isBlank()) {
             return false;
         }
@@ -32,6 +33,7 @@ public class InMemoryJobLockProvider implements JobLockProvider {
 
     @Override
     public boolean acquire(String key, Duration ttl) {
+
         if (key == null || key.isBlank()) {
             return true;
         }
@@ -52,6 +54,7 @@ public class InMemoryJobLockProvider implements JobLockProvider {
 
     @Override
     public void release(String key) {
+
         if (key != null) {
             locks.remove(key);
         }

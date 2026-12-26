@@ -11,6 +11,7 @@ public interface QueueServiceProvider {
      * Execution order (lower runs first, higher can override earlier providers).
      */
     default int order() {
+
         return 0;
     }
 
@@ -23,6 +24,7 @@ public interface QueueServiceProvider {
      * Optional boot phase called after all providers have registered.
      */
     default void boot(QueueManager manager) {
+
         // Extension point
     }
 }

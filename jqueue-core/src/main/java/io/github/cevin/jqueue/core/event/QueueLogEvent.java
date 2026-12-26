@@ -17,6 +17,7 @@ public record QueueLogEvent(
         String message,
         Throwable error
 ) {
+
     public enum Level {
         DEBUG, INFO, WARN, ERROR
     }
@@ -27,6 +28,7 @@ public record QueueLogEvent(
                                          String queue,
                                          String message,
                                          Throwable error) {
+
         return new QueueLogEvent(level, category, connection, queue, null, null, null, 0, message, error);
     }
 }

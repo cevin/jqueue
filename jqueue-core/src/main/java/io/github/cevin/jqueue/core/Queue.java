@@ -16,6 +16,7 @@ public interface Queue extends AutoCloseable {
     String push(String queue, JobPayload payload);
 
     default String push(JobPayload payload) {
+
         return push(payload.getQueue() != null ? payload.getQueue() : getDefaultQueue(), payload);
     }
 
@@ -24,10 +25,12 @@ public interface Queue extends AutoCloseable {
     String later(String queue, Duration delay, JobPayload payload);
 
     default String later(Duration delay, JobPayload payload) {
+
         return later(payload.getQueue() != null ? payload.getQueue() : getDefaultQueue(), delay, payload);
     }
 
     default void bulk(String queue, List<JobPayload> payloads) {
+
         if (payloads == null || payloads.isEmpty()) {
             return;
         }
@@ -39,12 +42,14 @@ public interface Queue extends AutoCloseable {
     Job pop(String queue);
 
     default Job pop() {
+
         return pop(getDefaultQueue());
     }
 
     long size(String queue);
 
     default long size() {
+
         return size(getDefaultQueue());
     }
 
@@ -54,6 +59,7 @@ public interface Queue extends AutoCloseable {
      */
     @SuppressWarnings("unchecked")
     default <T extends Queue> T unwrap(Class<T> driverType) {
+
         if (driverType.isInstance(this)) {
             return (T) this;
         }
@@ -63,6 +69,7 @@ public interface Queue extends AutoCloseable {
 
     @Override
     default void close() {
+
         // Default no-op
     }
 }

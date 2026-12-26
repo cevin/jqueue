@@ -28,14 +28,17 @@ public class QueueDispatcher {
     private final QueueManager queueManager;
 
     public QueueDispatcher(QueueManager queueManager) {
+
         this.queueManager = Objects.requireNonNull(queueManager, "queueManager must not be null");
     }
 
     public String dispatchNow(String handlerName, Object data) {
+
         return dispatch(handlerName, data).send();
     }
 
     public String dispatchNow(Class<? extends QueueConsumer<?>> consumerClass, Object data) {
+
         return dispatch(consumerClass, data).send();
     }
 
@@ -44,6 +47,7 @@ public class QueueDispatcher {
      * {@code dispatcher.dispatch(new SendEmailJob("a@b.com"))}.
      */
     public String dispatch(QueueJob job) {
+
         return dispatchJob(job).send();
     }
 
@@ -52,6 +56,7 @@ public class QueueDispatcher {
      * allowing overrides such as {@code .onConnection(...)}, {@code .onQueue(...)}, {@code .delay(...)}.
      */
     public PendingDispatch dispatchJob(QueueJob job) {
+
         Objects.requireNonNull(job, "job must not be null");
         PendingDispatch pending = new PendingDispatch(
                 queueManager, QueueJob.HANDLER_PREFIX + job.getClass().getName(), job
@@ -72,14 +77,17 @@ public class QueueDispatcher {
     }
 
     public PendingDispatch dispatch(String handlerName, Object data) {
+
         return new PendingDispatch(queueManager, handlerName, data);
     }
 
     public PendingDispatch dispatch(Class<? extends QueueConsumer<?>> consumerClass, Object data) {
+
         return new PendingDispatch(queueManager, consumerClass.getName(), data);
     }
 
     public PendingDispatch dispatch(QueueConsumer<?> consumer, Object data) {
+
         PendingDispatch pending = new PendingDispatch(queueManager, consumer.handlerName(), data);
         if (consumer.connection() != null && !consumer.connection().isBlank()) {
             pending.onConnection(consumer.connection());
@@ -119,47 +127,56 @@ public class QueueDispatcher {
         private final Map<String, String> metadata = new LinkedHashMap<>();
 
         public PendingDispatch(QueueManager queueManager, String handlerName, Object data) {
+
             this.queueManager = queueManager;
             this.handlerName = handlerName;
             this.data = data;
         }
 
         public PendingDispatch onConnection(String connectionName) {
+
             this.connectionName = connectionName;
             return this;
         }
 
         public PendingDispatch onQueue(String queueName) {
+
             this.queueName = queueName;
             return this;
         }
 
         public PendingDispatch delay(Duration delay) {
+
             this.delay = (delay == null || delay.isNegative()) ? Duration.ZERO : delay;
             return this;
         }
 
         public PendingDispatch maxTries(int maxTries) {
+
             this.maxTries = Math.max(1, maxTries);
             return this;
         }
 
         public PendingDispatch backoff(Duration backoff) {
+
             this.backoffSeconds = (backoff == null || backoff.isNegative()) ? 0L : backoff.toSeconds();
             return this;
         }
 
         public PendingDispatch timeoutSeconds(long timeoutSeconds) {
+
             this.timeoutSeconds = Math.max(1L, timeoutSeconds);
             return this;
         }
 
         public PendingDispatch metadata(String key, String value) {
+
             this.metadata.put(key, value);
             return this;
         }
 
         public PendingDispatch metadata(Map<String, String> values) {
+
             if (values != null) {
                 this.metadata.putAll(values);
             }
@@ -171,12 +188,14 @@ public class QueueDispatcher {
          * (mirrors Laravel {@code ShouldBeUnique}).
          */
         public PendingDispatch unique(String uniqueKey, Duration ttl) {
+
             this.uniqueKey = uniqueKey;
             this.uniqueTtl = (ttl == null || ttl.isNegative() || ttl.isZero()) ? Duration.ofMinutes(5) : ttl;
             return this;
         }
 
         public PendingDispatch traceId(String traceId) {
+
             this.traceId = traceId;
             return this;
         }
@@ -186,11 +205,13 @@ public class QueueDispatcher {
          * (mirrors Laravel {@code ->afterCommit()}).
          */
         public PendingDispatch afterCommit() {
+
             this.afterCommit = true;
             return this;
         }
 
         public String send() {
+
             // Capture caller MDC traceId on the dispatching thread before any afterCommit deferral
             if ((traceId == null || traceId.isBlank()) && !metadata.containsKey(JobPayload.META_TRACE_ID)) {
                 String mdcTraceId = org.slf4j.MDC.get(queueManager.getTraceIdKey());
@@ -201,15 +222,18 @@ public class QueueDispatcher {
             if (traceId != null && !traceId.isBlank()) {
                 metadata.put(JobPayload.META_TRACE_ID, traceId);
             }
+
             if (afterCommit) {
                 java.util.concurrent.atomic.AtomicReference<String> ref = new java.util.concurrent.atomic.AtomicReference<>();
                 queueManager.getTransactionSupport().runAfterCommit(() -> ref.set(doSend()));
                 return ref.get();
             }
+
             return doSend();
         }
 
         private String doSend() {
+
             if (uniqueKey != null && !uniqueKey.isBlank()) {
                 String lockKey = "unique:" + uniqueKey;
                 if (!queueManager.getJobLockProvider().acquire(lockKey, uniqueTtl)) {
@@ -217,8 +241,10 @@ public class QueueDispatcher {
                 }
                 metadata.put("_jqueue_unique_lock", lockKey);
             }
+
             Queue queue = queueManager.connection(connectionName);
             String targetQueue = (queueName == null || queueName.isBlank()) ? queue.getDefaultQueue() : queueName;
+
             JobSerializer serializer = queueManager.getSerializer();
             String serializedData = serializer.serializeData(data);
 
@@ -272,6 +298,7 @@ public class QueueDispatcher {
             );
             for (QueueInterceptor interceptor : queueManager.getInterceptors()) {
                 try {
+
                     interceptor.onDispatched(dispatchedEvent);
                 } catch (Throwable ignored) {
                     // Interceptors must never fail an already-dispatched job

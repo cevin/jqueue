@@ -32,6 +32,7 @@ public record QueueEvent(
 ) {
 
     public String traceId() {
+
         return metadata == null ? null : metadata.get(JobPayload.META_TRACE_ID);
     }
 
@@ -55,6 +56,7 @@ public record QueueEvent(
                                        Duration delay,
                                        Duration elapsed,
                                        Throwable exception) {
+
         return new QueueEvent(
                 type,
                 connectionName,
@@ -79,6 +81,7 @@ public record QueueEvent(
                                    Duration delay,
                                    Duration elapsed,
                                    Throwable exception) {
+
         return ofPayload(
                 type,
                 job.getConnectionName(),

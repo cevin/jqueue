@@ -27,21 +27,25 @@ public class AwsSdkSqsAdapter implements SqsOperations {
     private final boolean ownsClient;
 
     public AwsSdkSqsAdapter(SqsClient sqsClient, boolean ownsClient) {
+
         this.sqsClient = Objects.requireNonNull(sqsClient, "sqsClient must not be null");
         this.ownsClient = ownsClient;
     }
 
     public SqsClient getSqsClient() {
+
         return sqsClient;
     }
 
     @Override
     public String getQueueUrl(String queueName) {
+
         return sqsClient.getQueueUrl(GetQueueUrlRequest.builder().queueName(queueName).build()).queueUrl();
     }
 
     @Override
     public String sendMessage(String queueUrl, String messageBody, int delaySeconds) {
+
         SendMessageRequest.Builder builder = SendMessageRequest.builder()
                 .queueUrl(queueUrl)
                 .messageBody(messageBody);
@@ -54,6 +58,7 @@ public class AwsSdkSqsAdapter implements SqsOperations {
 
     @Override
     public ReceivedMessage receiveOne(String queueUrl, int waitTimeSeconds) {
+
         ReceiveMessageResponse response = sqsClient.receiveMessage(ReceiveMessageRequest.builder()
                 .queueUrl(queueUrl)
                 .maxNumberOfMessages(1)
@@ -68,6 +73,7 @@ public class AwsSdkSqsAdapter implements SqsOperations {
         String count = msg.attributes().get(MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT);
         if (count != null && !count.isBlank()) {
             try {
+
                 attempts = Math.max(1, Integer.parseInt(count.trim()));
             } catch (NumberFormatException ignored) {
             }
@@ -77,6 +83,7 @@ public class AwsSdkSqsAdapter implements SqsOperations {
 
     @Override
     public void deleteMessage(String queueUrl, String receiptHandle) {
+
         sqsClient.deleteMessage(DeleteMessageRequest.builder()
                 .queueUrl(queueUrl)
                 .receiptHandle(receiptHandle)
@@ -85,6 +92,7 @@ public class AwsSdkSqsAdapter implements SqsOperations {
 
     @Override
     public void changeMessageVisibility(String queueUrl, String receiptHandle, Duration visibilityTimeout) {
+
         int seconds = (int) Math.min(43200L, Math.max(0L, visibilityTimeout.toSeconds()));
         sqsClient.changeMessageVisibility(ChangeMessageVisibilityRequest.builder()
                 .queueUrl(queueUrl)
@@ -95,6 +103,7 @@ public class AwsSdkSqsAdapter implements SqsOperations {
 
     @Override
     public long getQueueSize(String queueUrl) {
+
         GetQueueAttributesResponse response = sqsClient.getQueueAttributes(GetQueueAttributesRequest.builder()
                 .queueUrl(queueUrl)
                 .attributeNames(
@@ -110,6 +119,7 @@ public class AwsSdkSqsAdapter implements SqsOperations {
     }
 
     private static long parseLong(String value) {
+
         if (value == null || value.isBlank()) {
             return 0L;
         }
@@ -118,6 +128,7 @@ public class AwsSdkSqsAdapter implements SqsOperations {
 
     @Override
     public void close() {
+
         if (ownsClient) {
             sqsClient.close();
         }

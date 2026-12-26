@@ -57,6 +57,7 @@ public class RocketMqQueue extends AbstractQueue {
                          boolean ownsClient,
                          String tag,
                          long pollTimeoutMillis) {
+
         this(connectionName, defaultQueue, serializer, producer, consumer, ownsClient, tag, pollTimeoutMillis, 10);
     }
 
@@ -69,6 +70,7 @@ public class RocketMqQueue extends AbstractQueue {
                          String tag,
                          long pollTimeoutMillis,
                          int pullBatchSize) {
+
         super(connectionName, defaultQueue, serializer);
         this.producer = Objects.requireNonNull(producer, "producer must not be null");
         this.consumer = Objects.requireNonNull(consumer, "consumer must not be null");
@@ -79,33 +81,40 @@ public class RocketMqQueue extends AbstractQueue {
     }
 
     public int getPullBatchSize() {
+
         return pullBatchSize;
     }
 
     public long getPollTimeoutMillis() {
+
         return pollTimeoutMillis;
     }
 
     public String getTag() {
+
         return tag;
     }
 
     @Override
     protected String doPush(String queue, JobPayload payload) {
+
         return send(queue, serializePayload(payload), 1, Duration.ZERO);
     }
 
     @Override
     public String pushRaw(String queue, String rawPayload) {
+
         return send(resolveQueue(queue), rawPayload, 1, Duration.ZERO);
     }
 
     @Override
     protected String doLater(String queue, Duration delay, JobPayload payload) {
+
         return send(queue, serializePayload(payload), 1, delay);
     }
 
     protected String send(String topic, String rawPayload, int attempts, Duration delay) {
+
         String messageTag = "*".equals(tag) ? "" : tag;
         Message message = new Message(topic, messageTag, rawPayload.getBytes(StandardCharsets.UTF_8));
         message.putUserProperty(ATTEMPTS_PROP, String.valueOf(attempts));
@@ -113,7 +122,9 @@ public class RocketMqQueue extends AbstractQueue {
         if (delayLevel > 0) {
             message.setDelayTimeLevel(delayLevel);
         }
+
         try {
+
             SendResult result = producer.send(message);
             return result != null ? result.getMsgId() : null;
         } catch (Exception e) {
@@ -125,6 +136,7 @@ public class RocketMqQueue extends AbstractQueue {
      * Maps a requested delay duration to the nearest RocketMQ delay level (1..18).
      */
     public static int resolveDelayLevel(Duration delay) {
+
         if (delay == null || delay.isZero() || delay.isNegative()) {
             return 0;
         }
@@ -139,6 +151,7 @@ public class RocketMqQueue extends AbstractQueue {
 
     @Override
     protected Job doPop(String queue) {
+
         ensureSubscribed(queue);
         BlockingQueue<MessageExt> buffer = buffers.computeIfAbsent(queue, k -> new LinkedBlockingQueue<>());
         MessageExt ext = buffer.poll();
@@ -161,9 +174,11 @@ public class RocketMqQueue extends AbstractQueue {
     }
 
     protected int extractAttempts(MessageExt ext) {
+
         String prop = ext.getUserProperty(ATTEMPTS_PROP);
         if (prop != null && !prop.isBlank()) {
             try {
+
                 return Math.max(1, Integer.parseInt(prop.trim()));
             } catch (NumberFormatException ignored) {
             }
@@ -172,8 +187,10 @@ public class RocketMqQueue extends AbstractQueue {
     }
 
     protected void ensureSubscribed(String topic) {
+
         if (subscribedTopics.add(topic)) {
             try {
+
                 consumer.subscribe(topic, tag);
             } catch (MQClientException e) {
                 subscribedTopics.remove(topic);
@@ -183,21 +200,25 @@ public class RocketMqQueue extends AbstractQueue {
     }
 
     protected void ackMessage(String queue, MessageExt message) {
+
         // DefaultLitePullConsumer commits offsets automatically or via commitSync()
     }
 
     protected void releaseMessage(String queue, String rawBody, int currentAttempts, Duration delay) {
+
         send(queue, rawBody, currentAttempts + 1, delay);
     }
 
     @Override
     public long size(String queue) {
+
         BlockingQueue<MessageExt> buffer = buffers.get(resolveQueue(queue));
         return buffer == null ? 0L : buffer.size();
     }
 
     @Override
     public void close() {
+
         if (ownsClient) {
             consumer.shutdown();
             producer.shutdown();

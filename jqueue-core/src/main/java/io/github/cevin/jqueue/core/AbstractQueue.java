@@ -19,6 +19,7 @@ public abstract class AbstractQueue implements Queue {
     private final JobSerializer serializer;
 
     protected AbstractQueue(String connectionName, String defaultQueue, JobSerializer serializer) {
+
         this.connectionName = Objects.requireNonNull(connectionName, "connectionName must not be null");
         this.defaultQueue = (defaultQueue == null || defaultQueue.isBlank()) ? "default" : defaultQueue;
         this.serializer = Objects.requireNonNull(serializer, "serializer must not be null");
@@ -26,23 +27,28 @@ public abstract class AbstractQueue implements Queue {
 
     @Override
     public String getConnectionName() {
+
         return connectionName;
     }
 
     @Override
     public String getDefaultQueue() {
+
         return defaultQueue;
     }
 
     public JobSerializer getSerializer() {
+
         return serializer;
     }
 
     protected String resolveQueue(String queue) {
+
         return (queue == null || queue.isBlank()) ? defaultQueue : queue;
     }
 
     protected JobPayload preparePayload(String queue, JobPayload payload, Duration delay) {
+
         String targetQueue = resolveQueue(queue);
         payload.setQueue(targetQueue);
         Instant now = Instant.now();
@@ -58,31 +64,38 @@ public abstract class AbstractQueue implements Queue {
     }
 
     protected String serializePayload(JobPayload payload) {
+
         return serializer.serializePayload(payload);
     }
 
     protected JobPayload deserializePayload(String rawBody) {
+
         return serializer.deserializePayload(rawBody);
     }
 
     protected void beforePush(String queue, JobPayload payload, Duration delay) {
+
         // Extension point for subclasses
     }
 
     protected void afterPush(String queue, JobPayload payload, String jobId, Duration delay) {
+
         // Extension point for subclasses
     }
 
     protected void beforePop(String queue) {
+
         // Extension point for subclasses
     }
 
     protected void afterPop(String queue, Job job) {
+
         // Extension point for subclasses
     }
 
     @Override
     public String push(String queue, JobPayload payload) {
+
         String targetQueue = resolveQueue(queue);
         JobPayload prepared = preparePayload(targetQueue, payload, Duration.ZERO);
         beforePush(targetQueue, prepared, Duration.ZERO);
@@ -93,6 +106,7 @@ public abstract class AbstractQueue implements Queue {
 
     @Override
     public String later(String queue, Duration delay, JobPayload payload) {
+
         Duration effectiveDelay = (delay == null || delay.isNegative()) ? Duration.ZERO : delay;
         if (effectiveDelay.isZero()) {
             return push(queue, payload);
@@ -107,6 +121,7 @@ public abstract class AbstractQueue implements Queue {
 
     @Override
     public Job pop(String queue) {
+
         String targetQueue = resolveQueue(queue);
         beforePop(targetQueue);
         Job job = doPop(targetQueue);

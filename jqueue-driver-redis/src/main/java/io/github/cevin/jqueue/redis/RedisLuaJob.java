@@ -20,6 +20,7 @@ public class RedisLuaJob extends AbstractJob {
                        String reservedRaw,
                        JobPayload payload,
                        int attempts) {
+
         super(payload.getId(), queue, connectionName, reservedRaw, payload);
         this.redisQueue = redisQueue;
         this.reservedRaw = reservedRaw;
@@ -28,16 +29,19 @@ public class RedisLuaJob extends AbstractJob {
 
     @Override
     public int attempts() {
+
         return attempts;
     }
 
     @Override
     protected void doDelete() {
+
         redisQueue.deleteReserved(getQueue(), reservedRaw);
     }
 
     @Override
     protected void doRelease(Duration delay) {
+
         redisQueue.releaseReserved(getQueue(), reservedRaw, delay);
     }
 }

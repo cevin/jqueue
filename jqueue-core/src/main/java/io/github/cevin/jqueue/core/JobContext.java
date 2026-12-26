@@ -12,63 +12,78 @@ public class JobContext {
     private final QueueManager queueManager;
 
     public JobContext(Job job) {
+
         this(job, null);
     }
 
     public JobContext(Job job, QueueManager queueManager) {
+
         this.job = job;
         this.queueManager = queueManager;
     }
 
     public Job getJob() {
+
         return job;
     }
 
     public String getJobId() {
+
         return job.getJobId();
     }
 
     public String getQueue() {
+
         return job.getQueue();
     }
 
     public String getConnectionName() {
+
         return job.getConnectionName();
     }
 
     public int attempts() {
+
         return job.attempts();
     }
 
     public int maxTries() {
+
         return job.maxTries();
     }
 
     public Map<String, String> metadata() {
+
         return job.getPayload().getMetadata();
     }
 
     public String getTraceId() {
+
         return job.getPayload().getTraceId();
     }
 
     public void delete() {
+
         job.delete();
     }
 
     public void release() {
+
         job.release(Duration.ZERO);
     }
 
     public void release(Duration delay) {
+
         job.release(delay);
     }
 
     public void fail(Throwable exception) {
+
         job.fail(exception);
     }
 
     public QueueManager getQueueManager() {
+
         return queueManager;
     }
 
@@ -76,6 +91,7 @@ public class JobContext {
      * Resolves a service/bean from the configured container (Spring, Solon, or custom resolver).
      */
     public <T> T getBean(Class<T> type) {
+
         if (queueManager == null) {
             return null;
         }

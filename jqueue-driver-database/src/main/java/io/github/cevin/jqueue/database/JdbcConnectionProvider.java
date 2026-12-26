@@ -26,10 +26,13 @@ public interface JdbcConnectionProvider {
      * Defaults to closing the connection unless overridden (e.g., single shared connection or Spring tx-aware).
      */
     default void releaseConnection(Connection connection) {
+
         if (connection == null) {
             return;
         }
+
         try {
+
             connection.close();
         } catch (SQLException ignored) {
             // Best effort close
@@ -40,8 +43,11 @@ public interface JdbcConnectionProvider {
      * Convenience helper that acquires a connection, executes work, and always releases it safely.
      */
     default <R> R withConnection(SqlFunction<Connection, R> callback) throws SQLException {
+
         Connection conn = getConnection();
+
         try {
+
             return callback.apply(conn);
         } finally {
             releaseConnection(conn);
@@ -61,11 +67,13 @@ public interface JdbcConnectionProvider {
         return new JdbcConnectionProvider() {
             @Override
             public Connection getConnection() {
+
                 return connection;
             }
 
             @Override
             public void releaseConnection(Connection conn) {
+
                 // Externally managed connection: caller owns its lifecycle
             }
         };

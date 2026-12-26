@@ -40,6 +40,7 @@ public class RabbitMqQueue extends AbstractQueue {
                          boolean ownsConnection,
                          boolean autoDeclare,
                          String delayQueueSuffix) {
+
         super(connectionName, defaultQueue, serializer);
         this.connection = Objects.requireNonNull(connection, "connection must not be null");
         this.ownsConnection = ownsConnection;
@@ -48,6 +49,7 @@ public class RabbitMqQueue extends AbstractQueue {
     }
 
     protected synchronized Channel channel() throws IOException {
+
         if (channel == null || !channel.isOpen()) {
             channel = connection.createChannel();
         }
@@ -55,12 +57,14 @@ public class RabbitMqQueue extends AbstractQueue {
     }
 
     protected void ensureQueue(Channel ch, String queue) throws IOException {
+
         if (autoDeclare) {
             ch.queueDeclare(queue, true, false, false, null);
         }
     }
 
     protected String ensureDelayQueue(Channel ch, String targetQueue) throws IOException {
+
         String delayQueue = targetQueue + delayQueueSuffix;
         if (autoDeclare) {
             Map<String, Object> args = new HashMap<>();
@@ -73,12 +77,14 @@ public class RabbitMqQueue extends AbstractQueue {
 
     @Override
     protected String doPush(String queue, JobPayload payload) {
+
         publish(queue, serializePayload(payload), 1, Duration.ZERO);
         return payload.getId();
     }
 
     @Override
     public String pushRaw(String queue, String rawPayload) {
+
         String targetQueue = resolveQueue(queue);
         publish(targetQueue, rawPayload, 1, Duration.ZERO);
         return deserializePayload(rawPayload).getId();
@@ -86,12 +92,15 @@ public class RabbitMqQueue extends AbstractQueue {
 
     @Override
     protected String doLater(String queue, Duration delay, JobPayload payload) {
+
         publish(queue, serializePayload(payload), 1, delay);
         return payload.getId();
     }
 
     protected synchronized void publish(String queue, String rawPayload, int attempts, Duration delay) {
+
         try {
+
             Channel ch = channel();
             ensureQueue(ch, queue);
             Map<String, Object> headers = new HashMap<>();
@@ -115,7 +124,9 @@ public class RabbitMqQueue extends AbstractQueue {
 
     @Override
     protected synchronized Job doPop(String queue) {
+
         try {
+
             Channel ch = channel();
             ensureQueue(ch, queue);
             GetResponse response = ch.basicGet(queue, false);
@@ -140,6 +151,7 @@ public class RabbitMqQueue extends AbstractQueue {
     }
 
     protected int extractAttempts(AMQP.BasicProperties props) {
+
         if (props == null || props.getHeaders() == null) {
             return 1;
         }
@@ -151,7 +163,9 @@ public class RabbitMqQueue extends AbstractQueue {
     }
 
     protected synchronized void ack(long deliveryTag) {
+
         try {
+
             channel().basicAck(deliveryTag, false);
         } catch (IOException e) {
             throw new QueueException("Failed to ack RabbitMQ deliveryTag: " + deliveryTag, e);
@@ -163,13 +177,16 @@ public class RabbitMqQueue extends AbstractQueue {
                                                String rawBody,
                                                int currentAttempts,
                                                Duration delay) {
+
         publish(queue, rawBody, currentAttempts + 1, delay);
         ack(deliveryTag);
     }
 
     @Override
     public synchronized long size(String queue) {
+
         try {
+
             Channel ch = channel();
             String target = resolveQueue(queue);
             ensureQueue(ch, target);
@@ -181,7 +198,9 @@ public class RabbitMqQueue extends AbstractQueue {
 
     @Override
     public synchronized void close() {
+
         try {
+
             if (channel != null && channel.isOpen()) {
                 channel.close();
             }
@@ -189,6 +208,7 @@ public class RabbitMqQueue extends AbstractQueue {
         }
         if (ownsConnection) {
             try {
+
                 if (connection.isOpen()) {
                     connection.close();
                 }

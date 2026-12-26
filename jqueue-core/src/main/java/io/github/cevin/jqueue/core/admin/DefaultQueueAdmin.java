@@ -22,26 +22,31 @@ public class DefaultQueueAdmin implements QueueAdmin {
     private final QueueManager queueManager;
 
     public DefaultQueueAdmin(QueueManager queueManager) {
+
         this.queueManager = Objects.requireNonNull(queueManager, "queueManager must not be null");
     }
 
     @Override
     public String getDefaultConnection() {
+
         return queueManager.getDefaultConnection();
     }
 
     @Override
     public Set<String> listConnections() {
+
         return queueManager.getConnectionNames();
     }
 
     @Override
     public Set<String> listConsumers() {
+
         return queueManager.getConsumerRegistry().all().keySet();
     }
 
     @Override
     public QueueSizeSnapshot getQueueSize(String connectionName, String queueName) {
+
         String conn = (connectionName == null || connectionName.isBlank())
                 ? queueManager.getDefaultConnection() : connectionName;
         Queue queue = queueManager.connection(conn);
@@ -53,6 +58,7 @@ public class DefaultQueueAdmin implements QueueAdmin {
 
     @Override
     public List<QueueSizeSnapshot> getWorkerQueueSizes() {
+
         List<QueueSizeSnapshot> out = new ArrayList<>();
         for (QueueWorker worker : queueManager.getManagedWorkers()) {
             out.add(getQueueSize(worker.getConnectionName(), worker.getQueueName()));
@@ -62,6 +68,7 @@ public class DefaultQueueAdmin implements QueueAdmin {
 
     @Override
     public List<WorkerSnapshot> getWorkerSnapshots() {
+
         List<WorkerSnapshot> out = new ArrayList<>();
         for (QueueWorker worker : queueManager.getManagedWorkers()) {
             out.add(worker.snapshot());
@@ -71,6 +78,7 @@ public class DefaultQueueAdmin implements QueueAdmin {
 
     @Override
     public boolean pauseWorker(String connectionName, String queueName) {
+
         return findWorker(connectionName, queueName).map(w -> {
             w.pause();
             return true;
@@ -79,6 +87,7 @@ public class DefaultQueueAdmin implements QueueAdmin {
 
     @Override
     public boolean resumeWorker(String connectionName, String queueName) {
+
         return findWorker(connectionName, queueName).map(w -> {
             w.resume();
             return true;
@@ -87,6 +96,7 @@ public class DefaultQueueAdmin implements QueueAdmin {
 
     @Override
     public boolean stopWorker(String connectionName, String queueName) {
+
         return findWorker(connectionName, queueName).map(w -> {
             w.stop();
             return true;
@@ -94,6 +104,7 @@ public class DefaultQueueAdmin implements QueueAdmin {
     }
 
     private Optional<QueueWorker> findWorker(String connectionName, String queueName) {
+
         return queueManager.getManagedWorkers().stream()
                 .filter(w -> Objects.equals(w.getConnectionName(), connectionName)
                         && Objects.equals(w.getQueueName(), queueName))
@@ -102,16 +113,19 @@ public class DefaultQueueAdmin implements QueueAdmin {
 
     @Override
     public List<FailedJobRecord> listFailedJobs() {
+
         return queueManager.getFailedJobProvider().all();
     }
 
     @Override
     public Optional<FailedJobRecord> findFailedJob(String failedJobId) {
+
         return queueManager.getFailedJobProvider().find(failedJobId);
     }
 
     @Override
     public boolean retryFailedJob(String failedJobId) {
+
         Optional<FailedJobRecord> recordOpt = queueManager.getFailedJobProvider().find(failedJobId);
         if (recordOpt.isEmpty()) {
             return false;
@@ -125,6 +139,7 @@ public class DefaultQueueAdmin implements QueueAdmin {
 
     @Override
     public int retryAllFailedJobs() {
+
         int count = 0;
         for (FailedJobRecord record : new ArrayList<>(queueManager.getFailedJobProvider().all())) {
             if (retryFailedJob(record.id())) {
@@ -136,26 +151,31 @@ public class DefaultQueueAdmin implements QueueAdmin {
 
     @Override
     public boolean forgetFailedJob(String failedJobId) {
+
         return queueManager.getFailedJobProvider().forget(failedJobId);
     }
 
     @Override
     public void flushFailedJobs() {
+
         queueManager.getFailedJobProvider().flush();
     }
 
     @Override
     public List<JobBatch> listBatches() {
+
         return queueManager.getBatchRepository().all();
     }
 
     @Override
     public Optional<JobBatch> findBatch(String batchId) {
+
         return queueManager.getBatchRepository().find(batchId);
     }
 
     @Override
     public Optional<JobBatch> cancelBatch(String batchId) {
+
         return Optional.ofNullable(queueManager.getBatchRepository().cancel(batchId));
     }
 }

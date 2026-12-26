@@ -22,6 +22,7 @@ public abstract class AbstractJob implements Job {
                           String connectionName,
                           String rawBody,
                           JobPayload payload) {
+
         this.jobId = Objects.requireNonNull(jobId, "jobId must not be null");
         this.queue = Objects.requireNonNull(queue, "queue must not be null");
         this.connectionName = Objects.requireNonNull(connectionName, "connectionName must not be null");
@@ -31,46 +32,55 @@ public abstract class AbstractJob implements Job {
 
     @Override
     public String getJobId() {
+
         return jobId;
     }
 
     @Override
     public String getQueue() {
+
         return queue;
     }
 
     @Override
     public String getConnectionName() {
+
         return connectionName;
     }
 
     @Override
     public String getRawBody() {
+
         return rawBody;
     }
 
     @Override
     public JobPayload getPayload() {
+
         return payload;
     }
 
     @Override
     public int maxTries() {
+
         return payload.getMaxTries();
     }
 
     @Override
     public long backoffSeconds() {
+
         return payload.getBackoffSeconds();
     }
 
     @Override
     public long timeoutSeconds() {
+
         return payload.getTimeoutSeconds();
     }
 
     @Override
     public void delete() {
+
         if (!deleted) {
             doDelete();
             deleted = true;
@@ -79,6 +89,7 @@ public abstract class AbstractJob implements Job {
 
     @Override
     public void release(Duration delay) {
+
         Duration effective = (delay == null || delay.isNegative()) ? Duration.ZERO : delay;
         if (!released && !deleted) {
             doRelease(effective);
@@ -88,6 +99,7 @@ public abstract class AbstractJob implements Job {
 
     @Override
     public void fail(Throwable exception) {
+
         if (!failed) {
             failed = true;
             doFail(exception);
@@ -97,16 +109,19 @@ public abstract class AbstractJob implements Job {
 
     @Override
     public boolean isDeleted() {
+
         return deleted;
     }
 
     @Override
     public boolean isReleased() {
+
         return released;
     }
 
     @Override
     public boolean hasFailed() {
+
         return failed;
     }
 
@@ -115,6 +130,7 @@ public abstract class AbstractJob implements Job {
     protected abstract void doRelease(Duration delay);
 
     protected void doFail(Throwable exception) {
+
         // Hook for driver-specific failure handling before deletion
     }
 }

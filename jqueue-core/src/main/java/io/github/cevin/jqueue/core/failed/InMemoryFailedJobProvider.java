@@ -21,6 +21,7 @@ public class InMemoryFailedJobProvider implements FailedJobProvider {
 
     @Override
     public String log(String connection, String queue, String payload, Throwable exception) {
+
         String id = UUID.randomUUID().toString();
         records.put(id, new FailedJobRecord(
                 id,
@@ -35,25 +36,30 @@ public class InMemoryFailedJobProvider implements FailedJobProvider {
 
     @Override
     public List<FailedJobRecord> all() {
+
         return new ArrayList<>(records.values());
     }
 
     @Override
     public Optional<FailedJobRecord> find(String id) {
+
         return Optional.ofNullable(records.get(id));
     }
 
     @Override
     public boolean forget(String id) {
+
         return records.remove(id) != null;
     }
 
     @Override
     public void flush() {
+
         records.clear();
     }
 
     public static String formatException(Throwable exception) {
+
         if (exception == null) {
             return "";
         }

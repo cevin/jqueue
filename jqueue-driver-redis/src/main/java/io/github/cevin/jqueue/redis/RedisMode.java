@@ -14,6 +14,7 @@ public enum RedisMode {
     STREAM;
 
     public static RedisMode fromString(String value) {
+
         if (value == null || value.isBlank()) {
             return LUA;
         }

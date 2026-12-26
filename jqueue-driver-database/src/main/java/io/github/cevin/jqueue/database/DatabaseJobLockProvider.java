@@ -23,30 +23,39 @@ public class DatabaseJobLockProvider implements JobLockProvider {
     private final String table;
 
     public DatabaseJobLockProvider(DataSource dataSource) {
+
         this(JdbcConnectionProvider.fromDataSource(dataSource), DEFAULT_LOCKS_TABLE);
     }
 
     public DatabaseJobLockProvider(JdbcConnectionProvider connectionProvider) {
+
         this(connectionProvider, DEFAULT_LOCKS_TABLE);
     }
 
     public DatabaseJobLockProvider(JdbcConnectionProvider connectionProvider, String table) {
+
         this.connectionProvider = Objects.requireNonNull(connectionProvider, "connectionProvider must not be null");
         this.table = (table == null || table.isBlank()) ? DEFAULT_LOCKS_TABLE : table;
     }
 
     @Override
     public boolean isConflict(String key) {
+
         if (key == null || key.isBlank()) {
             return false;
         }
         long nowSec = Instant.now().getEpochSecond();
         String sql = "SELECT expires_at FROM " + table + " WHERE lock_key = ?";
+
         try {
+
             return connectionProvider.withConnection(conn -> {
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
+
                     ps.setString(1, key);
+
                     try (ResultSet rs = ps.executeQuery()) {
+
                         return rs.next() && rs.getLong(1) > nowSec;
                     }
                 }
@@ -58,6 +67,7 @@ public class DatabaseJobLockProvider implements JobLockProvider {
 
     @Override
     public boolean acquire(String key, Duration ttl) {
+
         if (key == null || key.isBlank()) {
             return true;
         }
@@ -70,13 +80,17 @@ public class DatabaseJobLockProvider implements JobLockProvider {
         String insertSql = "INSERT INTO " + table + " (lock_key, expires_at) VALUES (?, ?)";
 
         try {
+
             return connectionProvider.withConnection(conn -> {
                 try (PreparedStatement del = conn.prepareStatement(deleteExpiredSql)) {
+
                     del.setString(1, key);
                     del.setLong(2, nowSec);
                     del.executeUpdate();
                 }
+
                 try (PreparedStatement ins = conn.prepareStatement(insertSql)) {
+
                     ins.setString(1, key);
                     ins.setLong(2, expiresAtSec);
                     ins.executeUpdate();
@@ -92,13 +106,17 @@ public class DatabaseJobLockProvider implements JobLockProvider {
 
     @Override
     public void release(String key) {
+
         if (key == null || key.isBlank()) {
             return;
         }
         String sql = "DELETE FROM " + table + " WHERE lock_key = ?";
+
         try {
+
             connectionProvider.withConnection(conn -> {
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
+
                     ps.setString(1, key);
                     ps.executeUpdate();
                 }

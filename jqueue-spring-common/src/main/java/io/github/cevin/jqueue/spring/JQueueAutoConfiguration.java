@@ -59,42 +59,49 @@ public class JQueueAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public JobSerializer jqueueJobSerializer() {
+
         return new JacksonJobSerializer();
     }
 
     @Bean
     @ConditionalOnMissingBean
     public FailedJobProvider jqueueFailedJobProvider() {
+
         return new InMemoryFailedJobProvider();
     }
 
     @Bean
     @ConditionalOnMissingBean
     public JobLockProvider jqueueJobLockProvider() {
+
         return new InMemoryJobLockProvider();
     }
 
     @Bean
     @ConditionalOnMissingBean
     public JobBatchRepository jqueueBatchRepository() {
+
         return new InMemoryJobBatchRepository();
     }
 
     @Bean
     @ConditionalOnMissingBean
     public DispatchTransactionSupport jqueueTransactionSupport() {
+
         return SpringTxSupportBridge.create();
     }
 
     @Bean
     @ConditionalOnMissingBean
     public HttpTransport jqueueHttpTransport() {
+
         return new JdkHttpTransport();
     }
 
     @Bean
     @ConditionalOnMissingBean
     public ConsumerRegistry jqueueConsumerRegistry(JobSerializer serializer) {
+
         return new ConsumerRegistry(serializer);
     }
 
@@ -115,6 +122,7 @@ public class JQueueAutoConfiguration {
                                       ObjectProvider<List<NamedQueueConnector>> namedConnectors,
                                       ObjectProvider<List<WorkerListener>> listeners,
                                       ObjectProvider<List<QueueInterceptor>> interceptors) {
+
         QueueManager manager = new QueueManager(serializer);
         manager.setConsumerRegistry(consumerRegistry);
         manager.setFailedJobProvider(failedJobProvider);
@@ -171,12 +179,14 @@ public class JQueueAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public QueueDispatcher jqueueDispatcher(QueueManager queueManager) {
+
         return new QueueDispatcher(queueManager);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public QueueAdmin jqueueAdmin(QueueManager queueManager) {
+
         return new DefaultQueueAdmin(queueManager);
     }
 
@@ -187,7 +197,9 @@ public class JQueueAutoConfiguration {
         }
 
         private static boolean isPresent() {
+
             try {
+
                 Class.forName("org.springframework.transaction.support.TransactionSynchronizationManager",
                         false, SpringTxSupportBridge.class.getClassLoader());
                 return true;
@@ -209,11 +221,13 @@ public class JQueueAutoConfiguration {
 
         @Override
         public void runAfterCommit(Runnable action) {
+
             if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
                 org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
                         new org.springframework.transaction.support.TransactionSynchronization() {
                             @Override
                             public void afterCommit() {
+
                                 action.run();
                             }
                         }
@@ -227,6 +241,7 @@ public class JQueueAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public QueueWorkerLifecycle jqueueWorkerLifecycle(QueueManager queueManager, JQueueProperties properties) {
+
         return new QueueWorkerLifecycle(queueManager, properties);
     }
 
@@ -236,6 +251,7 @@ public class JQueueAutoConfiguration {
                                                             QueueManager queueManager,
                                                             QueueWorkerLifecycle workerLifecycle,
                                                             JQueueProperties properties) {
+
         return new QueueConsumerRegistrar(applicationContext, queueManager, workerLifecycle, properties);
     }
 
@@ -249,6 +265,7 @@ public class JQueueAutoConfiguration {
                 ObjectProvider<JdbcConnectionProvider> connectionProvider,
                 ObjectProvider<DataSource> dataSource,
                 ObjectProvider<Connection> connection) {
+
             io.github.cevin.jqueue.database.DatabaseJobStore customStore = jobStore.getIfAvailable();
             JdbcConnectionProvider resolved = connectionProvider.getIfAvailable();
             if (resolved == null) {
@@ -276,7 +293,9 @@ public class JQueueAutoConfiguration {
         }
 
         private static boolean isSpringJdbcPresent() {
+
             try {
+
                 Class.forName("org.springframework.jdbc.datasource.DataSourceUtils",
                         false, SpringJdbcConnectionAdapter.class.getClassLoader());
                 return true;
@@ -301,11 +320,13 @@ public class JQueueAutoConfiguration {
             return new JdbcConnectionProvider() {
                 @Override
                 public Connection getConnection() {
+
                     return org.springframework.jdbc.datasource.DataSourceUtils.getConnection(dataSource);
                 }
 
                 @Override
                 public void releaseConnection(Connection connection) {
+
                     org.springframework.jdbc.datasource.DataSourceUtils.releaseConnection(connection, dataSource);
                 }
             };
@@ -320,6 +341,7 @@ public class JQueueAutoConfiguration {
         public QueueServiceProvider redisQueueServiceProvider(
                 ObjectProvider<RedisClientAdapter> redisClientAdapter,
                 ApplicationContext applicationContext) {
+
             RedisClientAdapter adapter = redisClientAdapter.getIfAvailable();
             if (adapter == null) {
                 adapter = SpringRedisConnectionBridge.resolveFromContext(applicationContext);
@@ -339,7 +361,9 @@ public class JQueueAutoConfiguration {
         }
 
         private static boolean isPresent() {
+
             try {
+
                 Class.forName("org.springframework.data.redis.connection.RedisConnectionFactory",
                         false, SpringRedisConnectionBridge.class.getClassLoader());
                 return true;
@@ -376,11 +400,13 @@ public class JQueueAutoConfiguration {
         public QueueServiceProvider rabbitMqQueueServiceProvider(
                 ObjectProvider<com.rabbitmq.client.Connection> rabbitConnection,
                 ObjectProvider<com.rabbitmq.client.ConnectionFactory> rabbitConnectionFactory) {
+
             com.rabbitmq.client.Connection conn = rabbitConnection.getIfAvailable();
             if (conn == null) {
                 com.rabbitmq.client.ConnectionFactory factory = rabbitConnectionFactory.getIfAvailable();
                 if (factory != null) {
                     try {
+
                         conn = factory.newConnection();
                     } catch (Exception e) {
                         throw new io.github.cevin.jqueue.core.QueueException(
@@ -400,6 +426,7 @@ public class JQueueAutoConfiguration {
         public QueueServiceProvider rocketMqQueueServiceProvider(
                 ObjectProvider<org.apache.rocketmq.client.producer.DefaultMQProducer> producer,
                 ObjectProvider<org.apache.rocketmq.client.consumer.DefaultLitePullConsumer> consumer) {
+
             return new RocketMqQueueServiceProvider(producer.getIfAvailable(), consumer.getIfAvailable());
         }
     }
@@ -412,6 +439,7 @@ public class JQueueAutoConfiguration {
         public QueueServiceProvider sqsQueueServiceProvider(
                 ObjectProvider<io.github.cevin.jqueue.sqs.SqsOperations> sqsOperations,
                 ApplicationContext applicationContext) {
+
             io.github.cevin.jqueue.sqs.SqsOperations ops = sqsOperations.getIfAvailable();
             if (ops != null) {
                 return new SqsQueueServiceProvider(ops);
@@ -427,7 +455,9 @@ public class JQueueAutoConfiguration {
         }
 
         private static boolean isPresent() {
+
             try {
+
                 Class.forName("software.amazon.awssdk.services.sqs.SqsClient",
                         false, AwsSdkClientLookup.class.getClassLoader());
                 return true;
@@ -440,7 +470,9 @@ public class JQueueAutoConfiguration {
             if (!AWS_SDK_PRESENT) {
                 return new SqsQueueServiceProvider();
             }
+
             try {
+
                 Class<?> sqsClientClass = Class.forName("software.amazon.awssdk.services.sqs.SqsClient");
                 Object client = context.getBeanProvider(sqsClientClass).getIfAvailable();
                 if (client != null) {
@@ -463,6 +495,7 @@ public class JQueueAutoConfiguration {
         @ConditionalOnMissingBean(name = "cloudflareQueueServiceProvider")
         public QueueServiceProvider cloudflareQueueServiceProvider(
                 ObjectProvider<CloudflareQueueClient> cloudflareClient) {
+
             return new CloudflareQueueServiceProvider(cloudflareClient.getIfAvailable());
         }
     }

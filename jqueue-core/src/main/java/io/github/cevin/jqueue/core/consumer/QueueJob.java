@@ -30,42 +30,52 @@ public interface QueueJob {
     void handle(JobContext context) throws Exception;
 
     default String queue() {
+
         return "default";
     }
 
     default String connection() {
+
         return null;
     }
 
     default Duration delay() {
+
         return Duration.ZERO;
     }
 
     default int maxTries() {
+
         return 3;
     }
 
     default Duration backoff() {
+
         return Duration.ZERO;
     }
 
     default List<Duration> backoffSchedule() {
+
         return List.of();
     }
 
     default Instant retryUntil(JobContext context) {
+
         return null;
     }
 
     default boolean shouldRetry(Throwable exception, int attempt) {
+
         return true;
     }
 
     default long timeoutSeconds() {
+
         return 60L;
     }
 
     default List<JobMiddleware> middleware() {
+
         return List.of();
     }
 

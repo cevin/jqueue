@@ -26,10 +26,12 @@ public record JobBatch(
 ) {
 
     public int processedJobs() {
+
         return Math.max(0, totalJobs - pendingJobs);
     }
 
     public int progressPercent() {
+
         if (totalJobs <= 0) {
             return 100;
         }

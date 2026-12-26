@@ -27,30 +27,38 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
     private final String table;
 
     public DatabaseFailedJobProvider(DataSource dataSource) {
+
         this(JdbcConnectionProvider.fromDataSource(dataSource), DEFAULT_FAILED_JOBS_TABLE);
     }
 
     public DatabaseFailedJobProvider(JdbcConnectionProvider connectionProvider) {
+
         this(connectionProvider, DEFAULT_FAILED_JOBS_TABLE);
     }
 
     public DatabaseFailedJobProvider(DataSource dataSource, String table) {
+
         this(JdbcConnectionProvider.fromDataSource(dataSource), table);
     }
 
     public DatabaseFailedJobProvider(JdbcConnectionProvider connectionProvider, String table) {
+
         this.connectionProvider = Objects.requireNonNull(connectionProvider, "connectionProvider must not be null");
         this.table = (table == null || table.isBlank()) ? DEFAULT_FAILED_JOBS_TABLE : table;
     }
 
     @Override
     public String log(String connection, String queue, String payload, Throwable exception) {
+
         String id = UUID.randomUUID().toString();
         String sql = "INSERT INTO " + table
                 + " (id, connection, queue, payload, exception, failed_at) VALUES (?, ?, ?, ?, ?, ?)";
+
         try {
+
             return connectionProvider.withConnection(conn -> {
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
+
                     ps.setString(1, id);
                     ps.setString(2, connection);
                     ps.setString(3, queue);
@@ -68,12 +76,16 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
 
     @Override
     public List<FailedJobRecord> all() {
+
         String sql = "SELECT id, connection, queue, payload, exception, failed_at FROM " + table + " ORDER BY failed_at DESC";
+
         try {
+
             return connectionProvider.withConnection(conn -> {
                 List<FailedJobRecord> result = new ArrayList<>();
                 try (PreparedStatement ps = conn.prepareStatement(sql);
                      ResultSet rs = ps.executeQuery()) {
+
                     while (rs.next()) {
                         result.add(mapRow(rs));
                     }
@@ -87,12 +99,18 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
 
     @Override
     public Optional<FailedJobRecord> find(String id) {
+
         String sql = "SELECT id, connection, queue, payload, exception, failed_at FROM " + table + " WHERE id = ?";
+
         try {
+
             return connectionProvider.withConnection(conn -> {
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
+
                     ps.setString(1, id);
+
                     try (ResultSet rs = ps.executeQuery()) {
+
                         return rs.next() ? Optional.of(mapRow(rs)) : Optional.empty();
                     }
                 }
@@ -104,10 +122,14 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
 
     @Override
     public boolean forget(String id) {
+
         String sql = "DELETE FROM " + table + " WHERE id = ?";
+
         try {
+
             return connectionProvider.withConnection(conn -> {
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
+
                     ps.setString(1, id);
                     return ps.executeUpdate() > 0;
                 }
@@ -119,10 +141,14 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
 
     @Override
     public void flush() {
+
         String sql = "DELETE FROM " + table;
+
         try {
+
             connectionProvider.withConnection(conn -> {
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
+
                     ps.executeUpdate();
                 }
                 return null;
@@ -133,6 +159,7 @@ public class DatabaseFailedJobProvider implements FailedJobProvider {
     }
 
     private FailedJobRecord mapRow(ResultSet rs) throws SQLException {
+
         return new FailedJobRecord(
                 rs.getString("id"),
                 rs.getString("connection"),

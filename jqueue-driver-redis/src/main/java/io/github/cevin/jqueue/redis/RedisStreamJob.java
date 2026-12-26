@@ -21,6 +21,7 @@ public class RedisStreamJob extends AbstractJob {
                           String rawBody,
                           JobPayload payload,
                           int attempts) {
+
         super(entryId, queue, connectionName, rawBody, payload);
         this.streamQueue = streamQueue;
         this.entryId = entryId;
@@ -28,21 +29,25 @@ public class RedisStreamJob extends AbstractJob {
     }
 
     public String getEntryId() {
+
         return entryId;
     }
 
     @Override
     public int attempts() {
+
         return attempts;
     }
 
     @Override
     protected void doDelete() {
+
         streamQueue.ackAndDelete(getQueue(), entryId);
     }
 
     @Override
     protected void doRelease(Duration delay) {
+
         streamQueue.releaseEntry(getQueue(), entryId, getRawBody(), delay);
     }
 }

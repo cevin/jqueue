@@ -30,20 +30,24 @@ public class MemoryQueue extends AbstractQueue {
                        String defaultQueue,
                        Duration retryAfter,
                        JobSerializer serializer) {
+
         super(connectionName, defaultQueue, serializer);
         this.retryAfter = (retryAfter == null || retryAfter.isNegative()) ? Duration.ofSeconds(90) : retryAfter;
     }
 
     public Duration getRetryAfter() {
+
         return retryAfter;
     }
 
     private QueueBucket bucket(String queue) {
+
         return buckets.computeIfAbsent(resolveQueue(queue), k -> new QueueBucket());
     }
 
     @Override
     protected String doPush(String queue, JobPayload payload) {
+
         String raw = serializePayload(payload);
         enqueue(queue, payload.getId(), raw, Instant.now());
         return payload.getId();
@@ -51,6 +55,7 @@ public class MemoryQueue extends AbstractQueue {
 
     @Override
     public String pushRaw(String queue, String rawPayload) {
+
         String targetQueue = resolveQueue(queue);
         JobPayload payload = deserializePayload(rawPayload);
         enqueue(targetQueue, payload.getId(), rawPayload, Instant.now());
@@ -59,12 +64,14 @@ public class MemoryQueue extends AbstractQueue {
 
     @Override
     protected String doLater(String queue, Duration delay, JobPayload payload) {
+
         String raw = serializePayload(payload);
         enqueue(queue, payload.getId(), raw, Instant.now().plus(delay));
         return payload.getId();
     }
 
     private void enqueue(String queue, String id, String rawBody, Instant availableAt) {
+
         QueueBucket b = bucket(queue);
         synchronized (b) {
             Entry entry = new Entry(id, rawBody, availableAt, 0, sequence.incrementAndGet());
@@ -78,6 +85,7 @@ public class MemoryQueue extends AbstractQueue {
 
     @Override
     protected Job doPop(String queue) {
+
         QueueBucket b = bucket(queue);
         Instant now = Instant.now();
         synchronized (b) {
@@ -95,6 +103,7 @@ public class MemoryQueue extends AbstractQueue {
     }
 
     void deleteEntry(String queue, Entry entry) {
+
         QueueBucket b = bucket(queue);
         synchronized (b) {
             b.reserved.remove(entry);
@@ -104,6 +113,7 @@ public class MemoryQueue extends AbstractQueue {
     }
 
     void releaseEntry(String queue, Entry entry, Duration delay) {
+
         QueueBucket b = bucket(queue);
         Instant now = Instant.now();
         synchronized (b) {
@@ -119,6 +129,7 @@ public class MemoryQueue extends AbstractQueue {
     }
 
     private void migrateExpired(QueueBucket b, Instant now) {
+
         while (!b.delayed.isEmpty() && !b.delayed.peek().availableAt.isAfter(now)) {
             b.ready.addLast(b.delayed.poll());
         }
@@ -132,6 +143,7 @@ public class MemoryQueue extends AbstractQueue {
 
     @Override
     public long size(String queue) {
+
         QueueBucket b = bucket(queue);
         synchronized (b) {
             return b.ready.size() + b.delayed.size() + b.reserved.size();
@@ -139,6 +151,7 @@ public class MemoryQueue extends AbstractQueue {
     }
 
     public void clear(String queue) {
+
         QueueBucket b = bucket(queue);
         synchronized (b) {
             b.ready.clear();
@@ -148,6 +161,7 @@ public class MemoryQueue extends AbstractQueue {
     }
 
     public void clearAll() {
+
         buckets.clear();
     }
 
@@ -160,6 +174,7 @@ public class MemoryQueue extends AbstractQueue {
         int attempts;
 
         Entry(String id, String rawBody, Instant availableAt, int attempts, long seq) {
+
             this.id = id;
             this.rawBody = rawBody;
             this.availableAt = availableAt;

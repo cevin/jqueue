@@ -13,11 +13,13 @@ public class SyncConnector implements QueueConnector {
     private final QueueManager queueManager;
 
     public SyncConnector(QueueManager queueManager) {
+
         this.queueManager = queueManager;
     }
 
     @Override
     public Queue connect(QueueConnectionConfig config) {
+
         return new SyncQueue(config.getName(), config.getDefaultQueue(), queueManager);
     }
 }

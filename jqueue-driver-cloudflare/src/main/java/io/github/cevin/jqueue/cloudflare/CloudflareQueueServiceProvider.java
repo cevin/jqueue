@@ -11,19 +11,23 @@ public class CloudflareQueueServiceProvider implements QueueServiceProvider {
     private final CloudflareQueueClient defaultClient;
 
     public CloudflareQueueServiceProvider() {
+
         this(null);
     }
 
     public CloudflareQueueServiceProvider(CloudflareQueueClient defaultClient) {
+
         this.defaultClient = defaultClient;
     }
 
     @Override
     public void register(QueueManager manager) {
+
         manager.addConnector("cloudflare", createConnector(manager));
     }
 
     protected CloudflareConnector createConnector(QueueManager manager) {
+
         return new CloudflareConnector(manager, defaultClient);
     }
 }

@@ -23,6 +23,7 @@ public class InMemoryJobBatchRepository implements JobBatchRepository {
                            String finallyHandler,
                            String callbackConnection,
                            String callbackQueue) {
+
         MutableBatch b = new MutableBatch(id, name, totalJobs, thenHandler, catchHandler, finallyHandler,
                 callbackConnection, callbackQueue);
         batches.put(id, b);
@@ -31,12 +32,14 @@ public class InMemoryJobBatchRepository implements JobBatchRepository {
 
     @Override
     public Optional<JobBatch> find(String batchId) {
+
         MutableBatch b = batches.get(batchId);
         return b == null ? Optional.empty() : Optional.of(b.snapshot());
     }
 
     @Override
     public List<JobBatch> all() {
+
         List<JobBatch> out = new ArrayList<>();
         for (MutableBatch b : batches.values()) {
             out.add(b.snapshot());
@@ -46,6 +49,7 @@ public class InMemoryJobBatchRepository implements JobBatchRepository {
 
     @Override
     public JobBatch recordSuccess(String batchId) {
+
         MutableBatch b = batches.get(batchId);
         if (b == null) {
             return null;
@@ -63,6 +67,7 @@ public class InMemoryJobBatchRepository implements JobBatchRepository {
 
     @Override
     public JobBatch recordFailure(String batchId, String jobId) {
+
         MutableBatch b = batches.get(batchId);
         if (b == null) {
             return null;
@@ -84,6 +89,7 @@ public class InMemoryJobBatchRepository implements JobBatchRepository {
 
     @Override
     public JobBatch cancel(String batchId) {
+
         MutableBatch b = batches.get(batchId);
         if (b == null) {
             return null;
@@ -121,6 +127,7 @@ public class InMemoryJobBatchRepository implements JobBatchRepository {
                      String finallyHandler,
                      String callbackConnection,
                      String callbackQueue) {
+
             this.id = id;
             this.name = name;
             this.totalJobs = Math.max(0, totalJobs);

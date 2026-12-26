@@ -25,21 +25,25 @@ public class CloudflareConnector implements QueueConnector {
     private final CloudflareQueueClient defaultClient;
 
     public CloudflareConnector(QueueManager queueManager) {
+
         this(queueManager, null);
     }
 
     public CloudflareConnector(QueueManager queueManager, CloudflareQueueClient defaultClient) {
+
         this.queueManager = queueManager;
         this.defaultClient = defaultClient;
     }
 
     @Override
     public Queue connect(QueueConnectionConfig config) {
+
         CloudflareQueueClient client = resolveClient(config);
         return createQueue(config, client);
     }
 
     protected CloudflareQueueClient resolveClient(QueueConnectionConfig config) {
+
         CloudflareQueueClient optionClient = config.getOption("client", CloudflareQueueClient.class);
         if (optionClient != null) {
             return optionClient;
@@ -56,6 +60,7 @@ public class CloudflareConnector implements QueueConnector {
     }
 
     protected CloudflareQueueClient createHttpClient(QueueConnectionConfig config, String accountId, String apiToken) {
+
         io.github.cevin.jqueue.core.http.HttpTransport transport =
                 config.getOption("httpTransport", io.github.cevin.jqueue.core.http.HttpTransport.class);
         if (transport == null) {
@@ -71,6 +76,7 @@ public class CloudflareConnector implements QueueConnector {
     }
 
     protected Queue createQueue(QueueConnectionConfig config, CloudflareQueueClient client) {
+
         Map<String, String> queueIds = new LinkedHashMap<>();
         Object mapOpt = config.getOption("queueIds");
         if (mapOpt instanceof Map<?, ?> rawMap) {

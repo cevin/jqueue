@@ -25,6 +25,7 @@ public class DatabaseQueue extends AbstractQueue {
                          Duration retryAfter,
                          JobSerializer serializer,
                          DatabaseJobStore jobStore) {
+
         super(connectionName, defaultQueue, serializer);
         this.jobStore = Objects.requireNonNull(jobStore, "jobStore must not be null");
         this.retryAfter = (retryAfter == null || retryAfter.isNegative()) ? Duration.ofSeconds(90) : retryAfter;
@@ -36,6 +37,7 @@ public class DatabaseQueue extends AbstractQueue {
                          JobSerializer serializer,
                          JdbcConnectionProvider connectionProvider,
                          String table) {
+
         this(connectionName, defaultQueue, retryAfter, serializer,
                 new JdbcDatabaseJobStore(connectionProvider, table));
     }
@@ -46,20 +48,24 @@ public class DatabaseQueue extends AbstractQueue {
                          JobSerializer serializer,
                          DataSource dataSource,
                          String table) {
+
         this(connectionName, defaultQueue, retryAfter, serializer,
                 new JdbcDatabaseJobStore(JdbcConnectionProvider.fromDataSource(dataSource), table));
     }
 
     public DatabaseJobStore getJobStore() {
+
         return jobStore;
     }
 
     public Duration getRetryAfter() {
+
         return retryAfter;
     }
 
     @Override
     protected String doPush(String queue, JobPayload payload) {
+
         String raw = serializePayload(payload);
         long nowSec = Instant.now().getEpochSecond();
         return jobStore.insert(queue, raw, nowSec, nowSec);
@@ -67,12 +73,14 @@ public class DatabaseQueue extends AbstractQueue {
 
     @Override
     public String pushRaw(String queue, String rawPayload) {
+
         long nowSec = Instant.now().getEpochSecond();
         return jobStore.insert(resolveQueue(queue), rawPayload, nowSec, nowSec);
     }
 
     @Override
     protected String doLater(String queue, Duration delay, JobPayload payload) {
+
         String raw = serializePayload(payload);
         long nowSec = Instant.now().getEpochSecond();
         long availableSec = nowSec + Math.max(0L, delay.toSeconds());
@@ -81,6 +89,7 @@ public class DatabaseQueue extends AbstractQueue {
 
     @Override
     protected Job doPop(String queue) {
+
         long nowSec = Instant.now().getEpochSecond();
         long expiredReservationSec = nowSec - Math.max(0L, retryAfter.toSeconds());
         DatabaseJobStore.StoredJob stored = jobStore.reserveNext(queue, nowSec, expiredReservationSec);
@@ -93,10 +102,12 @@ public class DatabaseQueue extends AbstractQueue {
     }
 
     protected void deleteRecord(String recordId) {
+
         jobStore.delete(recordId);
     }
 
     protected void releaseRecord(String recordId, Duration delay) {
+
         long nowSec = Instant.now().getEpochSecond();
         long delaySec = (delay == null || delay.isNegative()) ? 0L : delay.toSeconds();
         jobStore.release(recordId, nowSec + delaySec);
@@ -104,6 +115,7 @@ public class DatabaseQueue extends AbstractQueue {
 
     @Override
     public long size(String queue) {
+
         return jobStore.count(resolveQueue(queue));
     }
 }

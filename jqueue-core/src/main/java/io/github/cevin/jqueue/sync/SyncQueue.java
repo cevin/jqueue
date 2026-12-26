@@ -21,12 +21,14 @@ public class SyncQueue extends AbstractQueue {
     private final QueueManager queueManager;
 
     public SyncQueue(String connectionName, String defaultQueue, QueueManager queueManager) {
+
         super(connectionName, defaultQueue, queueManager.getSerializer());
         this.queueManager = queueManager;
     }
 
     @Override
     protected String doPush(String queue, JobPayload payload) {
+
         String raw = serializePayload(payload);
         executeSync(queue, payload, raw);
         return payload.getId();
@@ -34,6 +36,7 @@ public class SyncQueue extends AbstractQueue {
 
     @Override
     public String pushRaw(String queue, String rawPayload) {
+
         String targetQueue = resolveQueue(queue);
         JobPayload payload = deserializePayload(rawPayload);
         executeSync(targetQueue, payload, rawPayload);
@@ -42,21 +45,25 @@ public class SyncQueue extends AbstractQueue {
 
     @Override
     protected String doLater(String queue, Duration delay, JobPayload payload) {
+
         // Sync queue runs immediately without blocking the caller
         return doPush(queue, payload);
     }
 
     @Override
     protected Job doPop(String queue) {
+
         return null;
     }
 
     @Override
     public long size(String queue) {
+
         return 0L;
     }
 
     protected void executeSync(String queue, JobPayload payload, String rawBody) {
+
         SyncJob job = new SyncJob(payload.getId(), queue, getConnectionName(), rawBody, payload, 1);
         JobContext context = new JobContext(job, queueManager);
         Optional<QueueConsumer<?>> consumerOpt = queueManager.getConsumerRegistry().resolve(payload);
@@ -69,7 +76,9 @@ public class SyncQueue extends AbstractQueue {
         }
         QueueConsumer<?> consumer = consumerOpt.get();
         notifyBefore(job);
+
         try {
+
             queueManager.getConsumerRegistry().invoke(consumer, job, context);
             if (!job.isDeleted() && !job.isReleased() && !job.hasFailed()) {
                 job.delete();
@@ -96,24 +105,28 @@ public class SyncQueue extends AbstractQueue {
     }
 
     private void notifyBefore(Job job) {
+
         for (WorkerListener listener : queueManager.getWorkerListeners()) {
             listener.beforeProcess(job);
         }
     }
 
     private void notifyAfter(Job job) {
+
         for (WorkerListener listener : queueManager.getWorkerListeners()) {
             listener.afterProcess(job);
         }
     }
 
     private void notifyException(Job job, Throwable ex) {
+
         for (WorkerListener listener : queueManager.getWorkerListeners()) {
             listener.onException(job, ex);
         }
     }
 
     private void notifyFailed(Job job, Throwable ex) {
+
         for (WorkerListener listener : queueManager.getWorkerListeners()) {
             listener.onFailed(job, ex);
         }

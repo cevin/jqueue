@@ -22,6 +22,7 @@ public class QueueConnectionConfig {
                                  String defaultQueue,
                                  Duration retryAfter,
                                  Map<String, Object> options) {
+
         this.name = Objects.requireNonNull(name, "connection name must not be null");
         this.driver = Objects.requireNonNull(driver, "driver must not be null");
         this.defaultQueue = (defaultQueue == null || defaultQueue.isBlank()) ? "default" : defaultQueue;
@@ -30,35 +31,43 @@ public class QueueConnectionConfig {
     }
 
     public static Builder builder(String name, String driver) {
+
         return new Builder(name, driver);
     }
 
     public String getName() {
+
         return name;
     }
 
     public String getDriver() {
+
         return driver;
     }
 
     public String getDefaultQueue() {
+
         return defaultQueue;
     }
 
     public Duration getRetryAfter() {
+
         return retryAfter;
     }
 
     public Map<String, Object> getOptions() {
+
         return Collections.unmodifiableMap(options);
     }
 
     public Object getOption(String key) {
+
         return options.get(key);
     }
 
     @SuppressWarnings("unchecked")
     public <T> T getOption(String key, Class<T> type) {
+
         Object value = options.get(key);
         if (value != null && type.isInstance(value)) {
             return (T) value;
@@ -67,11 +76,13 @@ public class QueueConnectionConfig {
     }
 
     public String getString(String key, String defaultValue) {
+
         Object value = options.get(key);
         return value == null ? defaultValue : String.valueOf(value);
     }
 
     public int getInt(String key, int defaultValue) {
+
         Object value = options.get(key);
         if (value instanceof Number number) {
             return number.intValue();
@@ -83,6 +94,7 @@ public class QueueConnectionConfig {
     }
 
     public long getLong(String key, long defaultValue) {
+
         Object value = options.get(key);
         if (value instanceof Number number) {
             return number.longValue();
@@ -94,6 +106,7 @@ public class QueueConnectionConfig {
     }
 
     public boolean getBoolean(String key, boolean defaultValue) {
+
         Object value = options.get(key);
         if (value instanceof Boolean b) {
             return b;
@@ -105,6 +118,7 @@ public class QueueConnectionConfig {
     }
 
     public Duration getDuration(String key, Duration defaultValue) {
+
         Object value = options.get(key);
         if (value instanceof Duration d) {
             return d;
@@ -130,26 +144,31 @@ public class QueueConnectionConfig {
         private final Map<String, Object> options = new LinkedHashMap<>();
 
         private Builder(String name, String driver) {
+
             this.name = name;
             this.driver = driver;
         }
 
         public Builder defaultQueue(String defaultQueue) {
+
             this.defaultQueue = defaultQueue;
             return this;
         }
 
         public Builder retryAfter(Duration retryAfter) {
+
             this.retryAfter = retryAfter;
             return this;
         }
 
         public Builder option(String key, Object value) {
+
             this.options.put(key, value);
             return this;
         }
 
         public Builder options(Map<String, ?> map) {
+
             if (map != null) {
                 this.options.putAll(map);
             }
@@ -157,6 +176,7 @@ public class QueueConnectionConfig {
         }
 
         public QueueConnectionConfig build() {
+
             return new QueueConnectionConfig(name, driver, defaultQueue, retryAfter, options);
         }
     }

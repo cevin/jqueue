@@ -24,6 +24,7 @@ public abstract class AbstractRedisQueue extends AbstractQueue {
                                  JobSerializer serializer,
                                  RedisClientAdapter client,
                                  String keyPrefix) {
+
         super(connectionName, defaultQueue, serializer);
         this.client = Objects.requireNonNull(client, "client must not be null");
         this.retryAfter = (retryAfter == null || retryAfter.isNegative()) ? Duration.ofSeconds(90) : retryAfter;
@@ -37,35 +38,43 @@ public abstract class AbstractRedisQueue extends AbstractQueue {
                                  JedisPool jedisPool,
                                  boolean ownsPool,
                                  String keyPrefix) {
+
         this(connectionName, defaultQueue, retryAfter, serializer,
                 new JedisClientAdapter(jedisPool, ownsPool), keyPrefix);
     }
 
     public RedisClientAdapter getClient() {
+
         return client;
     }
 
     public String getKeyPrefix() {
+
         return keyPrefix;
     }
 
     public Duration getRetryAfter() {
+
         return retryAfter;
     }
 
     protected String queueKey(String queue) {
+
         return keyPrefix + resolveQueue(queue);
     }
 
     protected String delayedKey(String queue) {
+
         return queueKey(queue) + ":delayed";
     }
 
     protected String reservedKey(String queue) {
+
         return queueKey(queue) + ":reserved";
     }
 
     protected String attemptsKey(String queue) {
+
         return queueKey(queue) + ":attempts";
     }
 
@@ -73,6 +82,7 @@ public abstract class AbstractRedisQueue extends AbstractQueue {
 
     @Override
     public void close() {
+
         client.close();
     }
 }

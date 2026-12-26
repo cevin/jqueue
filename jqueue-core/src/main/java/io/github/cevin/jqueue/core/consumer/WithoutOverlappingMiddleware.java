@@ -25,6 +25,7 @@ public class WithoutOverlappingMiddleware implements JobMiddleware {
                                         Duration lockTtl,
                                         Duration releaseDelay,
                                         boolean skipWhenLocked) {
+
         this.lockProvider = Objects.requireNonNull(lockProvider, "lockProvider must not be null");
         this.keyExtractor = Objects.requireNonNull(keyExtractor, "keyExtractor must not be null");
         this.lockTtl = (lockTtl == null || lockTtl.isNegative() || lockTtl.isZero())
@@ -38,17 +39,20 @@ public class WithoutOverlappingMiddleware implements JobMiddleware {
                                                                    Function<JobContext, String> keyExtractor,
                                                                    Duration lockTtl,
                                                                    Duration releaseDelay) {
+
         return new WithoutOverlappingMiddleware(lockProvider, keyExtractor, lockTtl, releaseDelay, false);
     }
 
     public static WithoutOverlappingMiddleware skipOnConflict(JobLockProvider lockProvider,
                                                                 Function<JobContext, String> keyExtractor,
                                                                 Duration lockTtl) {
+
         return new WithoutOverlappingMiddleware(lockProvider, keyExtractor, lockTtl, Duration.ZERO, true);
     }
 
     @Override
     public void handle(Object payload, JobContext context, Next next) throws Exception {
+
         String key = "overlap:" + keyExtractor.apply(context);
         if (!lockProvider.acquire(key, lockTtl)) {
             if (skipWhenLocked) {
@@ -58,7 +62,9 @@ public class WithoutOverlappingMiddleware implements JobMiddleware {
             }
             return;
         }
+
         try {
+
             next.proceed();
         } finally {
             lockProvider.release(key);

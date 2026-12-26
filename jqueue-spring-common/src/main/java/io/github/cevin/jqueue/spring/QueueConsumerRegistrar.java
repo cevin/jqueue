@@ -30,6 +30,7 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
                                     QueueManager queueManager,
                                     QueueWorkerLifecycle workerLifecycle,
                                     JQueueProperties properties) {
+
         this.applicationContext = applicationContext;
         this.queueManager = queueManager;
         this.workerLifecycle = workerLifecycle;
@@ -38,11 +39,13 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
 
     @Override
     public void afterSingletonsInstantiated() {
+
         registerConsumerBeans();
         registerAnnotatedListeners();
     }
 
     protected void registerConsumerBeans() {
+
         Map<String, QueueConsumer> consumers = applicationContext.getBeansOfType(QueueConsumer.class);
         for (QueueConsumer<?> consumer : consumers.values()) {
             queueManager.getConsumerRegistry().register(consumer);
@@ -61,6 +64,7 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
     }
 
     protected void registerAnnotatedListeners() {
+
         String[] beanNames = applicationContext.getBeanNamesForType(Object.class);
         for (String beanName : beanNames) {
             if (beanName.startsWith("org.springframework.")) {
@@ -82,6 +86,7 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
     }
 
     protected void registerMethodListener(Object bean, Class<?> targetClass, Method method, QueueListener ann) {
+
         String handlerName = ann.handler().isBlank()
                 ? targetClass.getName() + "#" + method.getName()
                 : ann.handler();
@@ -112,6 +117,7 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
     }
 
     private Class<?> resolvePayloadType(Method method) {
+
         Class<?>[] params = method.getParameterTypes();
         if (params.length == 0) {
             return Void.class;

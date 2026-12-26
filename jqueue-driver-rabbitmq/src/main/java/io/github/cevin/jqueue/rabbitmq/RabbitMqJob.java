@@ -21,6 +21,7 @@ public class RabbitMqJob extends AbstractJob {
                        String rawBody,
                        JobPayload payload,
                        int attempts) {
+
         super(payload.getId(), queue, connectionName, rawBody, payload);
         this.rabbitQueue = rabbitQueue;
         this.deliveryTag = deliveryTag;
@@ -28,21 +29,25 @@ public class RabbitMqJob extends AbstractJob {
     }
 
     public long getDeliveryTag() {
+
         return deliveryTag;
     }
 
     @Override
     public int attempts() {
+
         return attempts;
     }
 
     @Override
     protected void doDelete() {
+
         rabbitQueue.ack(deliveryTag);
     }
 
     @Override
     protected void doRelease(Duration delay) {
+
         rabbitQueue.releaseMessage(getQueue(), deliveryTag, getRawBody(), attempts, delay);
     }
 }

@@ -30,10 +30,12 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public JdkCloudflareQueueClient(String accountId, String apiToken) {
+
         this(DEFAULT_BASE_URL, accountId, apiToken, Duration.ofSeconds(30), null);
     }
 
     public JdkCloudflareQueueClient(String baseUrl, String accountId, String apiToken, Duration timeout) {
+
         this(baseUrl, accountId, apiToken, timeout, null);
     }
 
@@ -42,6 +44,7 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
                                     String apiToken,
                                     Duration timeout,
                                     HttpTransport httpTransport) {
+
         String normalizedBase = (baseUrl == null || baseUrl.isBlank()) ? DEFAULT_BASE_URL : baseUrl.trim();
         this.baseUrl = normalizedBase.endsWith("/")
                 ? normalizedBase.substring(0, normalizedBase.length() - 1) : normalizedBase;
@@ -53,15 +56,18 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
     }
 
     public HttpTransport getHttpTransport() {
+
         return httpTransport;
     }
 
     private String queueUrl(String queueId, String suffix) {
+
         return baseUrl + "/client/v4/accounts/" + accountId + "/queues/" + queueId + suffix;
     }
 
     @Override
     public String sendMessage(String queueId, String body, int delaySeconds) {
+
         Map<String, Object> req = new LinkedHashMap<>();
         req.put("body", body);
         if (delaySeconds > 0) {
@@ -74,6 +80,7 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
 
     @Override
     public void sendBatch(String queueId, List<String> bodies) {
+
         if (bodies == null || bodies.isEmpty()) {
             return;
         }
@@ -86,6 +93,7 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
 
     @Override
     public PulledMessage pullOne(String queueId, Duration visibilityTimeout) {
+
         long visibilityMs = (visibilityTimeout == null || visibilityTimeout.isNegative() || visibilityTimeout.isZero())
                 ? 30000L : visibilityTimeout.toMillis();
         Map<String, Object> req = new LinkedHashMap<>();
@@ -111,6 +119,7 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
 
     @Override
     public void ack(String queueId, String leaseId) {
+
         post(queueUrl(queueId, "/messages/ack"), Map.of(
                 "acks", List.of(Map.of("lease_id", leaseId))
         ));
@@ -118,6 +127,7 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
 
     @Override
     public void retry(String queueId, String leaseId, Duration delay) {
+
         Map<String, Object> retryEntry = new LinkedHashMap<>();
         retryEntry.put("lease_id", leaseId);
         if (delay != null && !delay.isZero() && !delay.isNegative()) {
@@ -129,7 +139,9 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
     }
 
     protected JsonNode post(String url, Object body) {
+
         try {
+
             String json = objectMapper.writeValueAsString(body);
             HttpTransport.HttpResponseData response = httpTransport.execute(
                     new HttpTransport.HttpRequestData(

@@ -38,18 +38,22 @@ public final class JobChain {
     private Duration initialDelay = Duration.ZERO;
 
     private JobChain(QueueManager queueManager) {
+
         this.queueManager = Objects.requireNonNull(queueManager, "queueManager must not be null");
     }
 
     public static JobChain create(QueueManager queueManager) {
+
         return new JobChain(queueManager);
     }
 
     public JobChain then(String handler, Object data) {
+
         return then(handler, data, null, null);
     }
 
     public JobChain then(String handler, Object data, String connection, String queue) {
+
         Objects.requireNonNull(handler, "handler must not be null");
         String serialized = queueManager.getSerializer().serializeData(data);
         String type = data == null ? null : data.getClass().getName();
@@ -58,26 +62,31 @@ public final class JobChain {
     }
 
     public JobChain onConnection(String connectionName) {
+
         this.connectionName = connectionName;
         return this;
     }
 
     public JobChain onQueue(String queueName) {
+
         this.queueName = queueName;
         return this;
     }
 
     public JobChain delay(Duration delay) {
+
         this.initialDelay = (delay == null || delay.isNegative()) ? Duration.ZERO : delay;
         return this;
     }
 
     public JobChain onCatch(String catchHandler) {
+
         this.catchHandler = catchHandler;
         return this;
     }
 
     public String dispatch() {
+
         if (steps.isEmpty()) {
             throw new IllegalArgumentException("JobChain must contain at least one step");
         }
@@ -86,6 +95,7 @@ public final class JobChain {
     }
 
     public static void advanceOnSuccess(QueueManager manager, Job job) {
+
         String stepsJson = job.getPayload().getMetadata().get(META_CHAIN_STEPS);
         if (stepsJson == null || stepsJson.isBlank()) {
             return;
@@ -103,6 +113,7 @@ public final class JobChain {
     }
 
     public static void notifyCatchOnFailure(QueueManager manager, Job job, Throwable exception) {
+
         String catchHandler = job.getPayload().getMetadata().get(META_CHAIN_CATCH);
         if (catchHandler == null || catchHandler.isBlank()) {
             return;
@@ -127,6 +138,7 @@ public final class JobChain {
                                        String defaultQueue,
                                        String catchHandler,
                                        Duration delay) {
+
         ChainStep step = steps.get(index);
         String conn = step.connection() != null && !step.connection().isBlank() ? step.connection() : defaultConn;
         String queue = step.queue() != null && !step.queue().isBlank() ? step.queue() : defaultQueue;
@@ -151,7 +163,9 @@ public final class JobChain {
     }
 
     private static int parseIndex(String value) {
+
         try {
+
             return value == null ? 0 : Integer.parseInt(value.trim());
         } catch (NumberFormatException e) {
             return 0;
@@ -159,8 +173,10 @@ public final class JobChain {
     }
 
     private static String serializeSteps(List<ChainStep> steps, JobSerializer serializer) {
+
         if (serializer instanceof JacksonJobSerializer jackson) {
             try {
+
                 return jackson.getObjectMapper().writeValueAsString(steps);
             } catch (Exception e) {
                 throw new QueueException("Failed to serialize JobChain steps", e);
@@ -170,8 +186,10 @@ public final class JobChain {
     }
 
     private static List<ChainStep> deserializeSteps(String json, JobSerializer serializer) {
+
         if (serializer instanceof JacksonJobSerializer jackson) {
             try {
+
                 ChainStep[] arr = jackson.getObjectMapper().readValue(json, ChainStep[].class);
                 return List.of(arr);
             } catch (Exception e) {

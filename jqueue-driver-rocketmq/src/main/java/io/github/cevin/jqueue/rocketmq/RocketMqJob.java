@@ -22,6 +22,7 @@ public class RocketMqJob extends AbstractJob {
                        String rawBody,
                        JobPayload payload,
                        int attempts) {
+
         super(message.getMsgId() != null ? message.getMsgId() : payload.getId(),
                 queue, connectionName, rawBody, payload);
         this.rocketQueue = rocketQueue;
@@ -30,22 +31,26 @@ public class RocketMqJob extends AbstractJob {
     }
 
     public MessageExt getMessage() {
+
         return message;
     }
 
     @Override
     public int attempts() {
+
         return attempts;
     }
 
     @Override
     protected void doDelete() {
+
         // Message offset is committed upon successful pop/ack handling in the consumer buffer
         rocketQueue.ackMessage(getQueue(), message);
     }
 
     @Override
     protected void doRelease(Duration delay) {
+
         rocketQueue.releaseMessage(getQueue(), getRawBody(), attempts, delay);
     }
 }

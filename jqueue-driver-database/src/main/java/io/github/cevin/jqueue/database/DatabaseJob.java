@@ -21,6 +21,7 @@ public class DatabaseJob extends AbstractJob {
                        String rawBody,
                        JobPayload payload,
                        int attempts) {
+
         super(recordId, queue, connectionName, rawBody, payload);
         this.databaseQueue = databaseQueue;
         this.recordId = recordId;
@@ -28,21 +29,25 @@ public class DatabaseJob extends AbstractJob {
     }
 
     public String getRecordId() {
+
         return recordId;
     }
 
     @Override
     public int attempts() {
+
         return attempts;
     }
 
     @Override
     protected void doDelete() {
+
         databaseQueue.deleteRecord(recordId);
     }
 
     @Override
     protected void doRelease(Duration delay) {
+
         databaseQueue.releaseRecord(recordId, delay);
     }
 }

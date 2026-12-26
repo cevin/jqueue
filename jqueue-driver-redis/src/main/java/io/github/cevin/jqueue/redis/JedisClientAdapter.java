@@ -27,47 +27,57 @@ public class JedisClientAdapter implements RedisClientAdapter {
     private final Jedis singleJedis;
 
     public JedisClientAdapter(JedisPool pool, boolean ownsPool) {
+
         this.pool = Objects.requireNonNull(pool, "pool must not be null");
         this.ownsPool = ownsPool;
         this.singleJedis = null;
     }
 
     public JedisClientAdapter(Jedis singleJedis) {
+
         this.singleJedis = Objects.requireNonNull(singleJedis, "jedis must not be null");
         this.pool = null;
         this.ownsPool = false;
     }
 
     public JedisPool getPool() {
+
         return pool;
     }
 
     private <R> R execute(JedisFunction<R> fn) {
+
         if (singleJedis != null) {
             return fn.apply(singleJedis);
         }
+
         try (Jedis jedis = pool.getResource()) {
+
             return fn.apply(jedis);
         }
     }
 
     @Override
     public long rpush(String key, String value) {
+
         return execute(j -> j.rpush(key, value));
     }
 
     @Override
     public long zadd(String key, double score, String member) {
+
         return execute(j -> j.zadd(key, score, member));
     }
 
     @Override
     public long zcard(String key) {
+
         return execute(j -> j.zcard(key));
     }
 
     @Override
     public List<String> evalList(String script, List<String> keys, List<String> args) {
+
         return execute(j -> {
             Object res = j.eval(script, keys, args);
             if (!(res instanceof List<?> list) || list.isEmpty()) {
@@ -83,6 +93,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public long evalLong(String script, List<String> keys, List<String> args) {
+
         return execute(j -> {
             Object res = j.eval(script, keys, args);
             return res instanceof Number n ? n.longValue() : 0L;
@@ -91,11 +102,13 @@ public class JedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public long hincrBy(String key, String field, long delta) {
+
         return execute(j -> j.hincrBy(key, field, delta));
     }
 
     @Override
     public String xadd(String key, String field, String value) {
+
         return execute(j -> {
             StreamEntryID id = j.xadd(key, StreamEntryID.NEW_ENTRY, Map.of(field, value));
             return id.toString();
@@ -104,8 +117,10 @@ public class JedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public void xgroupCreate(String key, String group, String startId, boolean mkStream) {
+
         execute(j -> {
             try {
+
                 j.xgroupCreate(key, group, new StreamEntryID(startId), mkStream);
             } catch (JedisDataException ex) {
                 if (ex.getMessage() == null || !ex.getMessage().contains("BUSYGROUP")) {
@@ -118,6 +133,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public List<StreamMessage> xreadGroup(String group, String consumer, String key, int count, long blockMillis) {
+
         return execute(j -> {
             XReadGroupParams params = XReadGroupParams.xReadGroupParams().count(count);
             if (blockMillis > 0) {
@@ -146,21 +162,25 @@ public class JedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public long xack(String key, String group, String id) {
+
         return execute(j -> j.xack(key, group, new StreamEntryID(id)));
     }
 
     @Override
     public long xdel(String key, String id) {
+
         return execute(j -> j.xdel(key, new StreamEntryID(id)));
     }
 
     @Override
     public long xlen(String key) {
+
         return execute(j -> j.xlen(key));
     }
 
     @Override
     public boolean setIfAbsent(String key, String value, long ttlMillis) {
+
         return execute(j -> {
             SetParams params = SetParams.setParams().nx().px(Math.max(1L, ttlMillis));
             return "OK".equalsIgnoreCase(j.set(key, value, params));
@@ -169,16 +189,19 @@ public class JedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public boolean exists(String key) {
+
         return execute(j -> j.exists(key));
     }
 
     @Override
     public long deleteKey(String key) {
+
         return execute(j -> j.del(key));
     }
 
     @Override
     public StreamMessage claimExpired(String key, String group, String consumer, long minIdleMillis) {
+
         if (minIdleMillis <= 0) {
             return null;
         }
@@ -197,8 +220,10 @@ public class JedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public Long xpendingDeliveryCount(String key, String group, String id, String consumer) {
+
         return execute(j -> {
             try {
+
                 StreamEntryID entryId = new StreamEntryID(id);
                 List<StreamPendingEntry> pending = j.xpending(
                         key,
@@ -221,6 +246,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public void close() {
+
         if (ownsPool && pool != null && !pool.isClosed()) {
             pool.close();
         }

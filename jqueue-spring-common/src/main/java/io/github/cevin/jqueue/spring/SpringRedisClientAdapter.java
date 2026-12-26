@@ -38,16 +38,21 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
     private final RedisConnectionFactory connectionFactory;
 
     public SpringRedisClientAdapter(RedisConnectionFactory connectionFactory) {
+
         this.connectionFactory = Objects.requireNonNull(connectionFactory, "connectionFactory must not be null");
     }
 
     public RedisConnectionFactory getConnectionFactory() {
+
         return connectionFactory;
     }
 
     private <R> R execute(ConnectionCallback<R> callback) {
+
         RedisConnection conn = RedisConnectionUtils.getConnection(connectionFactory);
+
         try {
+
             return callback.doInRedis(conn);
         } finally {
             RedisConnectionUtils.releaseConnection(conn, connectionFactory);
@@ -55,14 +60,17 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
     }
 
     private static byte[] bytes(String value) {
+
         return value.getBytes(StandardCharsets.UTF_8);
     }
 
     private static String str(byte[] value) {
+
         return value == null ? null : new String(value, StandardCharsets.UTF_8);
     }
 
     private byte[][] packKeysAndArgs(List<String> keys, List<String> args) {
+
         byte[][] packed = new byte[keys.size() + args.size()][];
         int i = 0;
         for (String key : keys) {
@@ -76,6 +84,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public long rpush(String key, String value) {
+
         return execute(conn -> {
             Long res = conn.listCommands().rPush(bytes(key), bytes(value));
             return res == null ? 0L : res;
@@ -84,11 +93,13 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public long zadd(String key, double score, String member) {
+
         return execute(conn -> Boolean.TRUE.equals(conn.zSetCommands().zAdd(bytes(key), score, bytes(member))) ? 1L : 0L);
     }
 
     @Override
     public long zcard(String key) {
+
         return execute(conn -> {
             Long res = conn.zSetCommands().zCard(bytes(key));
             return res == null ? 0L : res;
@@ -97,6 +108,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public List<String> evalList(String script, List<String> keys, List<String> args) {
+
         return execute(conn -> {
             Object res = conn.scriptingCommands().eval(
                     bytes(script), ReturnType.MULTI, keys.size(), packKeysAndArgs(keys, args)
@@ -118,6 +130,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public long evalLong(String script, List<String> keys, List<String> args) {
+
         return execute(conn -> {
             Long res = conn.scriptingCommands().eval(
                     bytes(script), ReturnType.INTEGER, keys.size(), packKeysAndArgs(keys, args)
@@ -128,6 +141,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public long hincrBy(String key, String field, long delta) {
+
         return execute(conn -> {
             Long res = conn.hashCommands().hIncrBy(bytes(key), bytes(field), delta);
             return res == null ? 0L : res;
@@ -136,6 +150,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public String xadd(String key, String field, String value) {
+
         return execute(conn -> {
             MapRecord<byte[], byte[], byte[]> record = StreamRecords.rawBytes(Map.of(bytes(field), bytes(value)))
                     .withStreamKey(bytes(key));
@@ -146,8 +161,10 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public void xgroupCreate(String key, String group, String startId, boolean mkStream) {
+
         execute(conn -> {
             try {
+
                 conn.streamCommands().xGroupCreate(bytes(key), group, ReadOffset.from(startId), mkStream);
             } catch (RuntimeException ex) {
                 if (!isBusyGroup(ex)) {
@@ -159,6 +176,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
     }
 
     private static boolean isBusyGroup(Throwable ex) {
+
         Throwable curr = ex;
         while (curr != null) {
             String msg = curr.getMessage();
@@ -173,6 +191,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
     @Override
     @SuppressWarnings("unchecked")
     public List<StreamMessage> xreadGroup(String group, String consumer, String key, int count, long blockMillis) {
+
         return execute(conn -> {
             StreamReadOptions options = StreamReadOptions.empty().count(count);
             if (blockMillis > 0) {
@@ -196,6 +215,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public long xack(String key, String group, String id) {
+
         return execute(conn -> {
             Long res = conn.streamCommands().xAck(bytes(key), group, RecordId.of(id));
             return res == null ? 0L : res;
@@ -204,6 +224,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public long xdel(String key, String id) {
+
         return execute(conn -> {
             Long res = conn.streamCommands().xDel(bytes(key), RecordId.of(id));
             return res == null ? 0L : res;
@@ -212,6 +233,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public long xlen(String key) {
+
         return execute(conn -> {
             Long res = conn.streamCommands().xLen(bytes(key));
             return res == null ? 0L : res;
@@ -220,6 +242,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public boolean setIfAbsent(String key, String value, long ttlMillis) {
+
         return execute(conn -> Boolean.TRUE.equals(conn.stringCommands().set(
                 bytes(key),
                 bytes(value),
@@ -230,11 +253,13 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public boolean exists(String key) {
+
         return execute(conn -> Boolean.TRUE.equals(conn.keyCommands().exists(bytes(key))));
     }
 
     @Override
     public long deleteKey(String key) {
+
         return execute(conn -> {
             Long res = conn.keyCommands().del(bytes(key));
             return res == null ? 0L : res;
@@ -243,6 +268,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public StreamMessage claimExpired(String key, String group, String consumer, long minIdleMillis) {
+
         if (minIdleMillis <= 0) {
             return null;
         }
@@ -277,8 +303,10 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
 
     @Override
     public Long xpendingDeliveryCount(String key, String group, String id, String consumer) {
+
         return execute(conn -> {
             try {
+
                 PendingMessages pending = conn.streamCommands().xPending(
                         bytes(key),
                         Consumer.from(group, consumer),
@@ -296,6 +324,7 @@ public class SpringRedisClientAdapter implements RedisClientAdapter {
     }
 
     private StreamMessage toStreamMessage(ByteRecord record) {
+
         Map<String, String> fields = new LinkedHashMap<>();
         record.getValue().forEach((k, v) -> fields.put(str(k), str(v)));
         return new StreamMessage(record.getId().getValue(), fields);

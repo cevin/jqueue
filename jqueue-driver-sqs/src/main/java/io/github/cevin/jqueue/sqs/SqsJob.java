@@ -24,6 +24,7 @@ public class SqsJob extends AbstractJob {
                   String rawBody,
                   JobPayload payload,
                   int attempts) {
+
         super(messageId != null ? messageId : payload.getId(), queue, connectionName, rawBody, payload);
         this.sqsQueue = sqsQueue;
         this.queueUrl = queueUrl;
@@ -32,21 +33,25 @@ public class SqsJob extends AbstractJob {
     }
 
     public String getReceiptHandle() {
+
         return receiptHandle;
     }
 
     @Override
     public int attempts() {
+
         return attempts;
     }
 
     @Override
     protected void doDelete() {
+
         sqsQueue.deleteMessage(queueUrl, receiptHandle);
     }
 
     @Override
     protected void doRelease(Duration delay) {
+
         sqsQueue.releaseMessage(queueUrl, receiptHandle, delay);
     }
 }

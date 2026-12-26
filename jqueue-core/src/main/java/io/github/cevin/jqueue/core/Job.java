@@ -31,6 +31,7 @@ public interface Job {
     void release(Duration delay);
 
     default void release() {
+
         release(Duration.ZERO);
     }
 

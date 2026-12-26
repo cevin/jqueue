@@ -26,25 +26,30 @@ public class SqsConnector implements QueueConnector {
     private final SqsOperations defaultOperations;
 
     public SqsConnector(QueueManager queueManager) {
+
         this(queueManager, (SqsOperations) null);
     }
 
     public SqsConnector(QueueManager queueManager, SqsOperations defaultOperations) {
+
         this.queueManager = queueManager;
         this.defaultOperations = defaultOperations;
     }
 
     public SqsConnector(QueueManager queueManager, SqsClient defaultClient) {
+
         this(queueManager, defaultClient == null ? null : new AwsSdkSqsAdapter(defaultClient, false));
     }
 
     @Override
     public Queue connect(QueueConnectionConfig config) {
+
         SqsOperations operations = resolveOperations(config);
         return createQueue(config, operations);
     }
 
     protected SqsOperations resolveOperations(QueueConnectionConfig config) {
+
         SqsOperations opsOpt = config.getOption("sqsOperations", SqsOperations.class);
         if (opsOpt != null) {
             return opsOpt;
@@ -71,6 +76,7 @@ public class SqsConnector implements QueueConnector {
     }
 
     protected SqsOperations createSimpleHttpClient(QueueConnectionConfig config, String accessKey, String secretKey) {
+
         io.github.cevin.jqueue.core.http.HttpTransport transport =
                 config.getOption("httpTransport", io.github.cevin.jqueue.core.http.HttpTransport.class);
         if (transport == null) {
@@ -88,6 +94,7 @@ public class SqsConnector implements QueueConnector {
     }
 
     protected Queue createQueue(QueueConnectionConfig config, SqsOperations operations) {
+
         return new SqsQueue(
                 config.getName(),
                 config.getDefaultQueue(),
@@ -106,7 +113,9 @@ public class SqsConnector implements QueueConnector {
         }
 
         private static boolean check() {
+
             try {
+
                 Class.forName("software.amazon.awssdk.services.sqs.SqsClient",
                         false, AwsSdkFactoryBridge.class.getClassLoader());
                 return true;

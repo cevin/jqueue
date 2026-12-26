@@ -37,6 +37,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
                             String consumerName,
                             long blockMillis,
                             boolean deleteOnAck) {
+
         super(connectionName, defaultQueue, retryAfter, serializer, client, keyPrefix);
         this.consumerGroup = (consumerGroup == null || consumerGroup.isBlank()) ? "jqueue-group" : consumerGroup;
         this.consumerName = (consumerName == null || consumerName.isBlank())
@@ -56,6 +57,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
                             String consumerName,
                             long blockMillis,
                             boolean deleteOnAck) {
+
         this(connectionName, defaultQueue, retryAfter, serializer,
                 new JedisClientAdapter(jedisPool, ownsPool), keyPrefix,
                 consumerGroup, consumerName, blockMillis, deleteOnAck);
@@ -63,28 +65,34 @@ public class RedisStreamQueue extends AbstractRedisQueue {
 
     @Override
     public RedisMode getMode() {
+
         return RedisMode.STREAM;
     }
 
     public String getConsumerGroup() {
+
         return consumerGroup;
     }
 
     public String getConsumerName() {
+
         return consumerName;
     }
 
     protected String streamKey(String queue) {
+
         return queueKey(queue) + ":stream";
     }
 
     @Override
     protected String doPush(String queue, JobPayload payload) {
+
         return pushRaw(queue, serializePayload(payload));
     }
 
     @Override
     public String pushRaw(String queue, String rawPayload) {
+
         String key = streamKey(queue);
         ensureConsumerGroup(key);
         return getClient().xadd(key, PAYLOAD_FIELD, rawPayload);
@@ -92,6 +100,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
 
     @Override
     protected String doLater(String queue, Duration delay, JobPayload payload) {
+
         String raw = serializePayload(payload);
         long availableAt = Instant.now().plus(delay).toEpochMilli();
         ensureConsumerGroup(streamKey(queue));
@@ -101,6 +110,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
 
     @Override
     protected Job doPop(String queue) {
+
         String key = streamKey(queue);
         long nowMillis = Instant.now().toEpochMilli();
         ensureConsumerGroup(key);
@@ -123,6 +133,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
     }
 
     protected void ensureConsumerGroup(String streamKey) {
+
         if (initializedGroups.contains(streamKey)) {
             return;
         }
@@ -131,6 +142,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
     }
 
     protected void migrateDelayedToStream(String delayedZSet, String streamKey, long nowMillis) {
+
         getClient().evalLong(
                 RedisLuaScripts.MIGRATE_EXPIRED_TO_STREAM,
                 List.of(delayedZSet, streamKey),
@@ -139,6 +151,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
     }
 
     private Job toStreamJob(String queue, String streamKey, RedisClientAdapter.StreamMessage entry) {
+
         String raw = entry.fields().get(PAYLOAD_FIELD);
         JobPayload payload = deserializePayload(raw);
         Long pendingCount = getClient().xpendingDeliveryCount(streamKey, consumerGroup, entry.id(), consumerName);
@@ -149,6 +162,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
     }
 
     protected void ackAndDelete(String queue, String entryId) {
+
         String key = streamKey(queue);
         getClient().xack(key, consumerGroup, entryId);
         if (deleteOnAck) {
@@ -157,6 +171,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
     }
 
     protected void releaseEntry(String queue, String entryId, String rawBody, Duration delay) {
+
         String key = streamKey(queue);
         getClient().xack(key, consumerGroup, entryId);
         if (deleteOnAck) {
@@ -172,6 +187,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
 
     @Override
     public long size(String queue) {
+
         long streamLen = getClient().xlen(streamKey(queue));
         long delayedLen = getClient().zcard(delayedKey(queue));
         return streamLen + delayedLen;

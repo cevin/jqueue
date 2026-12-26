@@ -24,6 +24,7 @@ public interface CloudflareQueueClient extends AutoCloseable {
 
     @Override
     default void close() {
+
         // Default no-op
     }
 }

@@ -23,11 +23,13 @@ public class QueueWorkerLifecycle implements SmartLifecycle {
     private volatile boolean running;
 
     public QueueWorkerLifecycle(QueueManager queueManager, JQueueProperties properties) {
+
         this.queueManager = queueManager;
         this.properties = properties;
     }
 
     public void registerWorker(String connectionName, String queueName, WorkerOptions options) {
+
         String resolvedConnection = (connectionName == null || connectionName.isBlank())
                 ? queueManager.getDefaultConnection() : connectionName;
         String resolvedQueue = (queueName == null || queueName.isBlank()) ? "default" : queueName;
@@ -52,6 +54,7 @@ public class QueueWorkerLifecycle implements SmartLifecycle {
     }
 
     public List<QueueWorker> getWorkers() {
+
         synchronized (workers) {
             return new ArrayList<>(workers);
         }
@@ -59,6 +62,7 @@ public class QueueWorkerLifecycle implements SmartLifecycle {
 
     @Override
     public void start() {
+
         if (running) {
             return;
         }
@@ -74,6 +78,7 @@ public class QueueWorkerLifecycle implements SmartLifecycle {
 
     @Override
     public void stop() {
+
         running = false;
         synchronized (workers) {
             for (QueueWorker worker : workers) {
@@ -84,11 +89,13 @@ public class QueueWorkerLifecycle implements SmartLifecycle {
 
     @Override
     public boolean isRunning() {
+
         return running;
     }
 
     @Override
     public int getPhase() {
+
         return Integer.MAX_VALUE - 100;
     }
 }

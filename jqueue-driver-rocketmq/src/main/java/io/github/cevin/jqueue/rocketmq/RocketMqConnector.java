@@ -19,12 +19,14 @@ public class RocketMqConnector implements QueueConnector {
     private final DefaultLitePullConsumer defaultConsumer;
 
     public RocketMqConnector(QueueManager queueManager) {
+
         this(queueManager, null, null);
     }
 
     public RocketMqConnector(QueueManager queueManager,
                              DefaultMQProducer defaultProducer,
                              DefaultLitePullConsumer defaultConsumer) {
+
         this.queueManager = queueManager;
         this.defaultProducer = defaultProducer;
         this.defaultConsumer = defaultConsumer;
@@ -32,6 +34,7 @@ public class RocketMqConnector implements QueueConnector {
 
     @Override
     public Queue connect(QueueConnectionConfig config) {
+
         DefaultMQProducer optionProducer = config.getOption("producer", DefaultMQProducer.class);
         DefaultLitePullConsumer optionConsumer = config.getOption("consumer", DefaultLitePullConsumer.class);
         boolean ownsClient = false;
@@ -47,7 +50,9 @@ public class RocketMqConnector implements QueueConnector {
         } else {
             producer = createProducer(config);
             consumer = createConsumer(config);
+
             try {
+
                 producer.start();
                 consumer.start();
             } catch (MQClientException e) {
@@ -63,6 +68,7 @@ public class RocketMqConnector implements QueueConnector {
                                 DefaultMQProducer producer,
                                 DefaultLitePullConsumer consumer,
                                 boolean ownsClient) {
+
         return new RocketMqQueue(
                 config.getName(),
                 config.getDefaultQueue(),
@@ -77,6 +83,7 @@ public class RocketMqConnector implements QueueConnector {
     }
 
     protected DefaultMQProducer createProducer(QueueConnectionConfig config) {
+
         String namesrvAddr = config.getString("namesrvAddr", "127.0.0.1:9876");
         String group = config.getString("producerGroup", "jqueue-producer-group");
         DefaultMQProducer producer = new DefaultMQProducer(group);
@@ -85,6 +92,7 @@ public class RocketMqConnector implements QueueConnector {
     }
 
     protected DefaultLitePullConsumer createConsumer(QueueConnectionConfig config) {
+
         String namesrvAddr = config.getString("namesrvAddr", "127.0.0.1:9876");
         String group = config.getString("consumerGroup", "jqueue-consumer-group");
         DefaultLitePullConsumer consumer = new DefaultLitePullConsumer(group);

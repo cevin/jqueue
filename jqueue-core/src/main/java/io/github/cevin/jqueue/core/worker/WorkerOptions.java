@@ -22,6 +22,7 @@ public class WorkerOptions {
                          boolean exponentialBackoff,
                          int maxJobs,
                          Duration shutdownTimeout) {
+
         this.concurrency = Math.max(1, concurrency);
         this.sleep = (sleep == null || sleep.isNegative()) ? Duration.ofMillis(200) : sleep;
         this.maxTries = Math.max(1, maxTries);
@@ -33,38 +34,47 @@ public class WorkerOptions {
     }
 
     public static WorkerOptions defaults() {
+
         return builder().build();
     }
 
     public static Builder builder() {
+
         return new Builder();
     }
 
     public int getConcurrency() {
+
         return concurrency;
     }
 
     public Duration getSleep() {
+
         return sleep;
     }
 
     public int getMaxTries() {
+
         return maxTries;
     }
 
     public Duration getBackoff() {
+
         return backoff;
     }
 
     public boolean isExponentialBackoff() {
+
         return exponentialBackoff;
     }
 
     public int getMaxJobs() {
+
         return maxJobs;
     }
 
     public Duration getShutdownTimeout() {
+
         return shutdownTimeout;
     }
 
@@ -78,41 +88,49 @@ public class WorkerOptions {
         private Duration shutdownTimeout = Duration.ofSeconds(10);
 
         public Builder concurrency(int concurrency) {
+
             this.concurrency = concurrency;
             return this;
         }
 
         public Builder sleep(Duration sleep) {
+
             this.sleep = sleep;
             return this;
         }
 
         public Builder maxTries(int maxTries) {
+
             this.maxTries = maxTries;
             return this;
         }
 
         public Builder backoff(Duration backoff) {
+
             this.backoff = backoff;
             return this;
         }
 
         public Builder exponentialBackoff(boolean exponentialBackoff) {
+
             this.exponentialBackoff = exponentialBackoff;
             return this;
         }
 
         public Builder maxJobs(int maxJobs) {
+
             this.maxJobs = maxJobs;
             return this;
         }
 
         public Builder shutdownTimeout(Duration shutdownTimeout) {
+
             this.shutdownTimeout = shutdownTimeout;
             return this;
         }
 
         public WorkerOptions build() {
+
             return new WorkerOptions(
                     concurrency, sleep, maxTries, backoff, exponentialBackoff, maxJobs, shutdownTimeout
             );

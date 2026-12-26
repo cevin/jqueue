@@ -46,6 +46,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public SimpleSqsHttpClient(String accessKey, String secretKey, String region) {
+
         this(accessKey, secretKey, null, region, null, null, null);
     }
 
@@ -55,6 +56,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
                                String region,
                                String endpointOverride,
                                Duration timeout) {
+
         this(accessKey, secretKey, sessionToken, region, endpointOverride, timeout, null);
     }
 
@@ -65,6 +67,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
                                String endpointOverride,
                                Duration timeout,
                                HttpTransport httpTransport) {
+
         this.accessKey = Objects.requireNonNull(accessKey, "accessKey must not be null");
         this.secretKey = Objects.requireNonNull(secretKey, "secretKey must not be null");
         this.sessionToken = sessionToken;
@@ -79,17 +82,20 @@ public class SimpleSqsHttpClient implements SqsOperations {
     }
 
     public HttpTransport getHttpTransport() {
+
         return httpTransport;
     }
 
     @Override
     public String getQueueUrl(String queueName) {
+
         JsonNode root = call("AmazonSQS.GetQueueUrl", Map.of("QueueName", queueName));
         return root.path("QueueUrl").asText();
     }
 
     @Override
     public String sendMessage(String queueUrl, String messageBody, int delaySeconds) {
+
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("QueueUrl", queueUrl);
         body.put("MessageBody", messageBody);
@@ -102,6 +108,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
 
     @Override
     public ReceivedMessage receiveOne(String queueUrl, int waitTimeSeconds) {
+
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("QueueUrl", queueUrl);
         body.put("MaxNumberOfMessages", 1);
@@ -118,6 +125,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
         String countStr = m.path("Attributes").path("ApproximateReceiveCount").asText("");
         if (!countStr.isBlank()) {
             try {
+
                 attempts = Math.max(1, Integer.parseInt(countStr.trim()));
             } catch (NumberFormatException ignored) {
             }
@@ -132,6 +140,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
 
     @Override
     public void deleteMessage(String queueUrl, String receiptHandle) {
+
         call("AmazonSQS.DeleteMessage", Map.of(
                 "QueueUrl", queueUrl,
                 "ReceiptHandle", receiptHandle
@@ -140,6 +149,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
 
     @Override
     public void changeMessageVisibility(String queueUrl, String receiptHandle, Duration visibilityTimeout) {
+
         int seconds = (int) Math.min(43200L, Math.max(0L, visibilityTimeout.toSeconds()));
         call("AmazonSQS.ChangeMessageVisibility", Map.of(
                 "QueueUrl", queueUrl,
@@ -150,6 +160,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
 
     @Override
     public long getQueueSize(String queueUrl) {
+
         JsonNode root = call("AmazonSQS.GetQueueAttributes", Map.of(
                 "QueueUrl", queueUrl,
                 "AttributeNames", List.of(
@@ -165,7 +176,9 @@ public class SimpleSqsHttpClient implements SqsOperations {
     }
 
     private JsonNode call(String target, Map<String, Object> body) {
+
         try {
+
             String json = objectMapper.writeValueAsString(body);
             String responseBody = executeRequest(target, json);
             return responseBody == null || responseBody.isBlank()
@@ -183,6 +196,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
      * Override this method to plug in OkHttp or custom interceptors.
      */
     protected String executeRequest(String target, String jsonBody) throws Exception {
+
         Instant now = Instant.now();
         String amzDate = AMZ_DATE_FMT.format(now);
         String dateStamp = DATE_STAMP_FMT.format(now);
@@ -241,6 +255,7 @@ public class SimpleSqsHttpClient implements SqsOperations {
     }
 
     public static byte[] deriveSigningKey(String secretKey, String dateStamp, String region, String service) throws Exception {
+
         byte[] kDate = hmacSha256(("AWS4" + secretKey).getBytes(StandardCharsets.UTF_8), dateStamp);
         byte[] kRegion = hmacSha256(kDate, region);
         byte[] kService = hmacSha256(kRegion, service);
@@ -248,12 +263,14 @@ public class SimpleSqsHttpClient implements SqsOperations {
     }
 
     public static byte[] hmacSha256(byte[] key, String data) throws Exception {
+
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(key, "HmacSHA256"));
         return mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
     }
 
     public static String sha256Hex(String input) throws Exception {
+
         MessageDigest md = MessageDigest.getInstance("SHA-256");
         return HexFormat.of().formatHex(md.digest(input.getBytes(StandardCharsets.UTF_8)));
     }
