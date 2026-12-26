@@ -1,0 +1,13 @@
+[
+  {
+    "name": "io.github.cevin.jqueue.sqs.SqsQueueServiceProvider",
+    "allDeclaredConstructors": true
+  },
+  {
+    "condition": {
+      "typeReachable": "software.amazon.awssdk.services.sqs.SqsClient"
+    },
+    "name": "io.github.cevin.jqueue.sqs.AwsSdkSqsAdapter",
+    "allDeclaredConstructors": true
+  }
+]

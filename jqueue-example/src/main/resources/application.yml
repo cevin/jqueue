@@ -1,0 +1,15 @@
+jqueue:
+  default-connection: memory
+  auto-start-workers: true
+  worker:
+    concurrency: 1
+    sleep-millis: 50
+    max-tries: 3
+  connections:
+    memory:
+      driver: memory
+      default-queue: default
+    db:
+      driver: database
+      default-queue: invoices
+      retry-after-seconds: 60

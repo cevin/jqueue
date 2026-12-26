@@ -1,0 +1,109 @@
+package io.github.cevin.jqueue.database;
+
+import io.github.cevin.jqueue.core.AbstractQueue;
+import io.github.cevin.jqueue.core.Job;
+import io.github.cevin.jqueue.core.JobPayload;
+import io.github.cevin.jqueue.core.JobSerializer;
+
+import javax.sql.DataSource;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * Database queue driver mirroring Laravel's Illuminate\Queue\DatabaseQueue.
+ * Delegates all SQL persistence to {@link DatabaseJobStore} (so users can plug in
+ * custom SQL, table schemas, MyBatis, JPA, or jOOQ) and uses Unix epoch <strong>seconds</strong>.
+ */
+public class DatabaseQueue extends AbstractQueue {
+
+    private final DatabaseJobStore jobStore;
+    private final Duration retryAfter;
+
+    public DatabaseQueue(String connectionName,
+                         String defaultQueue,
+                         Duration retryAfter,
+                         JobSerializer serializer,
+                         DatabaseJobStore jobStore) {
+        super(connectionName, defaultQueue, serializer);
+        this.jobStore = Objects.requireNonNull(jobStore, "jobStore must not be null");
+        this.retryAfter = (retryAfter == null || retryAfter.isNegative()) ? Duration.ofSeconds(90) : retryAfter;
+    }
+
+    public DatabaseQueue(String connectionName,
+                         String defaultQueue,
+                         Duration retryAfter,
+                         JobSerializer serializer,
+                         JdbcConnectionProvider connectionProvider,
+                         String table) {
+        this(connectionName, defaultQueue, retryAfter, serializer,
+                new JdbcDatabaseJobStore(connectionProvider, table));
+    }
+
+    public DatabaseQueue(String connectionName,
+                         String defaultQueue,
+                         Duration retryAfter,
+                         JobSerializer serializer,
+                         DataSource dataSource,
+                         String table) {
+        this(connectionName, defaultQueue, retryAfter, serializer,
+                new JdbcDatabaseJobStore(JdbcConnectionProvider.fromDataSource(dataSource), table));
+    }
+
+    public DatabaseJobStore getJobStore() {
+        return jobStore;
+    }
+
+    public Duration getRetryAfter() {
+        return retryAfter;
+    }
+
+    @Override
+    protected String doPush(String queue, JobPayload payload) {
+        String raw = serializePayload(payload);
+        long nowSec = Instant.now().getEpochSecond();
+        return jobStore.insert(queue, raw, nowSec, nowSec);
+    }
+
+    @Override
+    public String pushRaw(String queue, String rawPayload) {
+        long nowSec = Instant.now().getEpochSecond();
+        return jobStore.insert(resolveQueue(queue), rawPayload, nowSec, nowSec);
+    }
+
+    @Override
+    protected String doLater(String queue, Duration delay, JobPayload payload) {
+        String raw = serializePayload(payload);
+        long nowSec = Instant.now().getEpochSecond();
+        long availableSec = nowSec + Math.max(0L, delay.toSeconds());
+        return jobStore.insert(queue, raw, availableSec, nowSec);
+    }
+
+    @Override
+    protected Job doPop(String queue) {
+        long nowSec = Instant.now().getEpochSecond();
+        long expiredReservationSec = nowSec - Math.max(0L, retryAfter.toSeconds());
+        DatabaseJobStore.StoredJob stored = jobStore.reserveNext(queue, nowSec, expiredReservationSec);
+        if (stored == null) {
+            return null;
+        }
+        JobPayload payload = deserializePayload(stored.payload());
+        return new DatabaseJob(this, stored.id(), queue, getConnectionName(),
+                stored.payload(), payload, stored.attempts());
+    }
+
+    protected void deleteRecord(String recordId) {
+        jobStore.delete(recordId);
+    }
+
+    protected void releaseRecord(String recordId, Duration delay) {
+        long nowSec = Instant.now().getEpochSecond();
+        long delaySec = (delay == null || delay.isNegative()) ? 0L : delay.toSeconds();
+        jobStore.release(recordId, nowSec + delaySec);
+    }
+
+    @Override
+    public long size(String queue) {
+        return jobStore.count(resolveQueue(queue));
+    }
+}

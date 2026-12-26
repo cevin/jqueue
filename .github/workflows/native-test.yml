@@ -1,0 +1,51 @@
+name: Native Image AOT Test
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "jqueue-core/**"
+      - "jqueue-driver-*/**"
+      - "jqueue-spring-common/**"
+      - "jqueue-spring-boot3-starter/**"
+      - "jqueue-example/**"
+      - ".github/workflows/native-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  native-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        java-version: ["17", "21", "25"]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up GraalVM ${{ matrix.java-version }}
+        uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: ${{ matrix.java-version }}
+          distribution: "graalvm"
+          cache: "maven"
+
+      - name: Install all JQueue modules
+        run: mvn -B install -DskipTests
+
+      - name: Run unit tests (including AOT hints tests)
+        run: mvn -B test
+
+      - name: Compile native image for jqueue-example
+        run: mvn -B -pl jqueue-example -Pnative -DskipTests clean native:compile
+
+      - name: Run native executable and verify output
+        run: |
+          set -euo pipefail
+          ./jqueue-example/target/jqueue-example | tee native-run.log
+          grep -q "All jobs finished=true" native-run.log

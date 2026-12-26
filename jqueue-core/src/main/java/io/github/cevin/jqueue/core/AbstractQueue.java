@@ -1,0 +1,120 @@
+package io.github.cevin.jqueue.core;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * Base template class for all queue adapters.
+ * Provides protected hook methods so subclasses can override individual steps
+ * (queue name resolution, payload decoration, serialization, lifecycle callbacks)
+ * without reimplementing the entire driver.
+ */
+public abstract class AbstractQueue implements Queue {
+
+    private final String connectionName;
+    private final String defaultQueue;
+    private final JobSerializer serializer;
+
+    protected AbstractQueue(String connectionName, String defaultQueue, JobSerializer serializer) {
+        this.connectionName = Objects.requireNonNull(connectionName, "connectionName must not be null");
+        this.defaultQueue = (defaultQueue == null || defaultQueue.isBlank()) ? "default" : defaultQueue;
+        this.serializer = Objects.requireNonNull(serializer, "serializer must not be null");
+    }
+
+    @Override
+    public String getConnectionName() {
+        return connectionName;
+    }
+
+    @Override
+    public String getDefaultQueue() {
+        return defaultQueue;
+    }
+
+    public JobSerializer getSerializer() {
+        return serializer;
+    }
+
+    protected String resolveQueue(String queue) {
+        return (queue == null || queue.isBlank()) ? defaultQueue : queue;
+    }
+
+    protected JobPayload preparePayload(String queue, JobPayload payload, Duration delay) {
+        String targetQueue = resolveQueue(queue);
+        payload.setQueue(targetQueue);
+        Instant now = Instant.now();
+        if (payload.getPushedAt() == null) {
+            payload.setPushedAt(now);
+        }
+        if (delay != null && !delay.isZero() && !delay.isNegative()) {
+            payload.setAvailableAt(now.plus(delay));
+        } else if (payload.getAvailableAt() == null) {
+            payload.setAvailableAt(now);
+        }
+        return payload;
+    }
+
+    protected String serializePayload(JobPayload payload) {
+        return serializer.serializePayload(payload);
+    }
+
+    protected JobPayload deserializePayload(String rawBody) {
+        return serializer.deserializePayload(rawBody);
+    }
+
+    protected void beforePush(String queue, JobPayload payload, Duration delay) {
+        // Extension point for subclasses
+    }
+
+    protected void afterPush(String queue, JobPayload payload, String jobId, Duration delay) {
+        // Extension point for subclasses
+    }
+
+    protected void beforePop(String queue) {
+        // Extension point for subclasses
+    }
+
+    protected void afterPop(String queue, Job job) {
+        // Extension point for subclasses
+    }
+
+    @Override
+    public String push(String queue, JobPayload payload) {
+        String targetQueue = resolveQueue(queue);
+        JobPayload prepared = preparePayload(targetQueue, payload, Duration.ZERO);
+        beforePush(targetQueue, prepared, Duration.ZERO);
+        String jobId = doPush(targetQueue, prepared);
+        afterPush(targetQueue, prepared, jobId, Duration.ZERO);
+        return jobId;
+    }
+
+    @Override
+    public String later(String queue, Duration delay, JobPayload payload) {
+        Duration effectiveDelay = (delay == null || delay.isNegative()) ? Duration.ZERO : delay;
+        if (effectiveDelay.isZero()) {
+            return push(queue, payload);
+        }
+        String targetQueue = resolveQueue(queue);
+        JobPayload prepared = preparePayload(targetQueue, payload, effectiveDelay);
+        beforePush(targetQueue, prepared, effectiveDelay);
+        String jobId = doLater(targetQueue, effectiveDelay, prepared);
+        afterPush(targetQueue, prepared, jobId, effectiveDelay);
+        return jobId;
+    }
+
+    @Override
+    public Job pop(String queue) {
+        String targetQueue = resolveQueue(queue);
+        beforePop(targetQueue);
+        Job job = doPop(targetQueue);
+        afterPop(targetQueue, job);
+        return job;
+    }
+
+    protected abstract String doPush(String queue, JobPayload payload);
+
+    protected abstract String doLater(String queue, Duration delay, JobPayload payload);
+
+    protected abstract Job doPop(String queue);
+}

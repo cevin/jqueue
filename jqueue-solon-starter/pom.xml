@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.cevin</groupId>
+        <artifactId>jqueue-parent</artifactId>
+        <version>0.0.1</version>
+    </parent>
+
+    <artifactId>jqueue-solon-starter</artifactId>
+    <name>JQueue Solon Starter</name>
+    <description>Solon 3.x plugin starter for JQueue with auto-discovery, @QueueListener, and graceful shutdown</description>
+
+    <properties>
+        <solon.version>3.10.7</solon.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.github.cevin</groupId>
+            <artifactId>jqueue-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.noear</groupId>
+            <artifactId>solon</artifactId>
+            <version>${solon.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Optional driver modules auto-registered when present on classpath -->
+        <dependency>
+            <groupId>io.github.cevin</groupId>
+            <artifactId>jqueue-driver-database</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>io.github.cevin</groupId>
+            <artifactId>jqueue-driver-redis</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>io.github.cevin</groupId>
+            <artifactId>jqueue-driver-rabbitmq</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>io.github.cevin</groupId>
+            <artifactId>jqueue-driver-rocketmq</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>io.github.cevin</groupId>
+            <artifactId>jqueue-driver-sqs</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>io.github.cevin</groupId>
+            <artifactId>jqueue-driver-cloudflare</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>sqs</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ch.qos.logback</groupId>
+            <artifactId>logback-classic</artifactId>
+            <version>${logback.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

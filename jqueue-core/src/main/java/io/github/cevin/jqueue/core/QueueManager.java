@@ -1,0 +1,452 @@
+package io.github.cevin.jqueue.core;
+
+import io.github.cevin.jqueue.memory.MemoryConnector;
+import io.github.cevin.jqueue.sync.SyncConnector;
+
+import java.lang.reflect.Constructor;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.ServiceLoader;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * Central manager and registry mirroring Laravel's Illuminate\Queue\QueueManager.
+ * Supports driver extension ({@link #addConnector(String, QueueConnector)}),
+ * service providers ({@link #registerProvider(QueueServiceProvider)}),
+ * and replacing core services (serializer, registry, failed job provider, worker factory).
+ */
+public class QueueManager implements AutoCloseable {
+
+    private final Map<String, QueueConnector> connectors = new ConcurrentHashMap<>();
+    private final Map<String, QueueConnectionConfig> configs = new ConcurrentHashMap<>();
+    private final Map<String, Queue> connections = new ConcurrentHashMap<>();
+    private final List<WorkerListener> workerListeners = new CopyOnWriteArrayList<>();
+    private final List<QueueInterceptor> interceptors = new CopyOnWriteArrayList<>();
+    private final List<QueueWorker> managedWorkers = new CopyOnWriteArrayList<>();
+    private final List<QueueServiceProvider> providers = new CopyOnWriteArrayList<>();
+    private Thread shutdownHookThread;
+
+    private String defaultConnection = "sync";
+    private String traceIdKey = "traceId";
+    private JobSerializer serializer;
+    private ConsumerRegistry consumerRegistry;
+    private FailedJobProvider failedJobProvider;
+    private JobLockProvider jobLockProvider;
+    private JobBatchRepository batchRepository;
+    private DispatchTransactionSupport transactionSupport;
+    private HttpTransport httpTransport;
+    private java.util.function.Consumer<QueueJob> jobInitializer;
+    private java.util.function.Function<Class<?>, Object> beanResolver;
+    private WorkerFactory workerFactory;
+    private boolean booted;
+
+    public QueueManager() {
+        this(new JacksonJobSerializer());
+    }
+
+    public QueueManager(JobSerializer serializer) {
+        this.serializer = Objects.requireNonNull(serializer, "serializer must not be null");
+        this.consumerRegistry = new ConsumerRegistry(this.serializer);
+        this.failedJobProvider = new InMemoryFailedJobProvider();
+        this.jobLockProvider = new InMemoryJobLockProvider();
+        this.batchRepository = new InMemoryJobBatchRepository();
+        this.transactionSupport = DispatchTransactionSupport.immediate();
+        this.httpTransport = new JdkHttpTransport();
+        this.workerFactory = QueueWorker::new;
+        registerDefaultConnectors();
+        registerDefaultConnections();
+    }
+
+    protected void registerDefaultConnectors() {
+        addConnector("sync", new SyncConnector(this));
+        addConnector("memory", new MemoryConnector(this));
+    }
+
+    protected void registerDefaultConnections() {
+        addConnectionConfig(QueueConnectionConfig.builder("sync", "sync").build());
+        addConnectionConfig(QueueConnectionConfig.builder("memory", "memory").build());
+    }
+
+    public QueueManager registerProvider(QueueServiceProvider provider) {
+        Objects.requireNonNull(provider, "provider must not be null");
+        providers.add(provider);
+        if (booted) {
+            provider.register(this);
+            provider.boot(this);
+        }
+        return this;
+    }
+
+    public QueueManager boot() {
+        if (booted) {
+            return this;
+        }
+        loadServiceProviders();
+        List<QueueServiceProvider> ordered = new ArrayList<>(providers);
+        ordered.sort(Comparator.comparingInt(QueueServiceProvider::order));
+        for (QueueServiceProvider provider : ordered) {
+            provider.register(this);
+        }
+        for (QueueServiceProvider provider : ordered) {
+            provider.boot(this);
+        }
+        booted = true;
+        return this;
+    }
+
+    /**
+     * Discovers {@link QueueServiceProvider} implementations registered via standard Java SPI
+     * ({@code META-INF/services/io.github.cevin.jqueue.core.QueueServiceProvider}).
+     */
+    protected void loadServiceProviders() {
+        ServiceLoader<QueueServiceProvider> loader = ServiceLoader.load(QueueServiceProvider.class);
+        for (QueueServiceProvider discovered : loader) {
+            boolean alreadyRegistered = providers.stream()
+                    .anyMatch(p -> discovered.getClass().isAssignableFrom(p.getClass()));
+            if (!alreadyRegistered) {
+                providers.add(discovered);
+            }
+        }
+    }
+
+    /**
+     * Registers a custom driver connector or provider dynamically by fully qualified class name.
+     * Supports:
+     * <ul>
+     *     <li>{@link QueueConnector} with {@code (QueueManager)} or no-arg constructor</li>
+     *     <li>{@link QueueServiceProvider} with no-arg constructor</li>
+     * </ul>
+     */
+    public QueueManager registerDriverClass(String driverName, String className) {
+        Objects.requireNonNull(driverName, "driverName must not be null");
+        Objects.requireNonNull(className, "className must not be null");
+        try {
+            Class<?> clazz = Class.forName(className);
+            if (QueueConnector.class.isAssignableFrom(clazz)) {
+                QueueConnector connector = instantiateConnector(clazz);
+                return addConnector(driverName, connector);
+            }
+            if (QueueServiceProvider.class.isAssignableFrom(clazz)) {
+                Constructor<?> ctor = clazz.getDeclaredConstructor();
+                ctor.setAccessible(true);
+                QueueServiceProvider provider = (QueueServiceProvider) ctor.newInstance();
+                return registerProvider(provider);
+            }
+            throw new QueueException("Driver class " + className
+                    + " must implement QueueConnector or QueueServiceProvider");
+        } catch (QueueException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new QueueException("Failed to instantiate custom driver '" + driverName + "' from class: " + className, e);
+        }
+    }
+
+    private QueueConnector instantiateConnector(Class<?> clazz) throws Exception {
+        try {
+            Constructor<?> ctor = clazz.getDeclaredConstructor(QueueManager.class);
+            ctor.setAccessible(true);
+            return (QueueConnector) ctor.newInstance(this);
+        } catch (NoSuchMethodException ignored) {
+            Constructor<?> ctor = clazz.getDeclaredConstructor();
+            ctor.setAccessible(true);
+            return (QueueConnector) ctor.newInstance();
+        }
+    }
+
+    public QueueManager addConnector(NamedQueueConnector connector) {
+        Objects.requireNonNull(connector, "connector must not be null");
+        return addConnector(connector.driverName(), connector);
+    }
+
+    public QueueManager addConnector(String driver, QueueConnector connector) {
+        Objects.requireNonNull(driver, "driver must not be null");
+        Objects.requireNonNull(connector, "connector must not be null");
+        connectors.put(driver.toLowerCase(), connector);
+        return this;
+    }
+
+    /**
+     * Laravel-style alias for {@link #addConnector(String, QueueConnector)}.
+     */
+    public QueueManager extend(String driver, QueueConnector connector) {
+        return addConnector(driver, connector);
+    }
+
+    public boolean hasConnector(String driver) {
+        return driver != null && connectors.containsKey(driver.toLowerCase());
+    }
+
+    public QueueConnector getConnector(String driver) {
+        QueueConnector connector = connectors.get(driver.toLowerCase());
+        if (connector == null) {
+            throw new QueueException("No connector registered for driver: " + driver);
+        }
+        return connector;
+    }
+
+    public QueueManager addConnectionConfig(QueueConnectionConfig config) {
+        Objects.requireNonNull(config, "config must not be null");
+        configs.put(config.getName(), config);
+        // Clear cached instance so updated config takes effect cleanly
+        Queue removed = connections.remove(config.getName());
+        if (removed != null) {
+            removed.close();
+        }
+        return this;
+    }
+
+    public QueueConnectionConfig getConnectionConfig(String name) {
+        return configs.get(name);
+    }
+
+    public Set<String> getConnectionNames() {
+        return Collections.unmodifiableSet(configs.keySet());
+    }
+
+    public String getDefaultConnection() {
+        return defaultConnection;
+    }
+
+    public QueueManager setDefaultConnection(String defaultConnection) {
+        this.defaultConnection = Objects.requireNonNull(defaultConnection, "defaultConnection must not be null");
+        return this;
+    }
+
+    public String getTraceIdKey() {
+        return traceIdKey;
+    }
+
+    public QueueManager setTraceIdKey(String traceIdKey) {
+        this.traceIdKey = (traceIdKey == null || traceIdKey.isBlank()) ? "traceId" : traceIdKey;
+        return this;
+    }
+
+    public Queue connection() {
+        return connection(defaultConnection);
+    }
+
+    public Queue connection(String name) {
+        String targetName = (name == null || name.isBlank()) ? defaultConnection : name;
+        return connections.computeIfAbsent(targetName, this::resolveConnection);
+    }
+
+    protected Queue resolveConnection(String name) {
+        QueueConnectionConfig config = configs.get(name);
+        if (config == null) {
+            // If a connector exists with the same name as the connection, auto-create default config
+            if (hasConnector(name)) {
+                config = QueueConnectionConfig.builder(name, name).build();
+            } else {
+                throw new QueueException("Queue connection not configured: " + name);
+            }
+        }
+        QueueConnector connector = getConnector(config.getDriver());
+        return connector.connect(config);
+    }
+
+    public JobSerializer getSerializer() {
+        return serializer;
+    }
+
+    public QueueManager setSerializer(JobSerializer serializer) {
+        this.serializer = Objects.requireNonNull(serializer, "serializer must not be null");
+        this.consumerRegistry.setSerializer(this.serializer);
+        return this;
+    }
+
+    public ConsumerRegistry getConsumerRegistry() {
+        return consumerRegistry;
+    }
+
+    public QueueManager setConsumerRegistry(ConsumerRegistry consumerRegistry) {
+        this.consumerRegistry = Objects.requireNonNull(consumerRegistry, "consumerRegistry must not be null");
+        if (this.jobInitializer != null) {
+            this.consumerRegistry.setJobInitializer(this.jobInitializer);
+        }
+        return this;
+    }
+
+    public FailedJobProvider getFailedJobProvider() {
+        return failedJobProvider;
+    }
+
+    public QueueManager setFailedJobProvider(FailedJobProvider failedJobProvider) {
+        this.failedJobProvider = Objects.requireNonNull(failedJobProvider, "failedJobProvider must not be null");
+        return this;
+    }
+
+    public JobLockProvider getJobLockProvider() {
+        return jobLockProvider;
+    }
+
+    public QueueManager setJobLockProvider(JobLockProvider jobLockProvider) {
+        this.jobLockProvider = Objects.requireNonNull(jobLockProvider, "jobLockProvider must not be null");
+        return this;
+    }
+
+    public JobBatchRepository getBatchRepository() {
+        return batchRepository;
+    }
+
+    public QueueManager setBatchRepository(JobBatchRepository batchRepository) {
+        this.batchRepository = Objects.requireNonNull(batchRepository, "batchRepository must not be null");
+        return this;
+    }
+
+    public DispatchTransactionSupport getTransactionSupport() {
+        return transactionSupport;
+    }
+
+    public QueueManager setTransactionSupport(DispatchTransactionSupport transactionSupport) {
+        this.transactionSupport = Objects.requireNonNull(transactionSupport, "transactionSupport must not be null");
+        return this;
+    }
+
+    public HttpTransport getHttpTransport() {
+        return httpTransport;
+    }
+
+    public QueueManager setJobInitializer(java.util.function.Consumer<QueueJob> jobInitializer) {
+        this.jobInitializer = jobInitializer;
+        this.consumerRegistry.setJobInitializer(jobInitializer);
+        return this;
+    }
+
+    public java.util.function.Consumer<QueueJob> getJobInitializer() {
+        return jobInitializer;
+    }
+
+    public QueueManager setBeanResolver(java.util.function.Function<Class<?>, Object> beanResolver) {
+        this.beanResolver = beanResolver;
+        return this;
+    }
+
+    @SuppressWarnings("unchecked")
+    public <T> T resolveBean(Class<T> type) {
+        if (beanResolver == null || type == null) {
+            return null;
+        }
+        return (T) beanResolver.apply(type);
+    }
+
+    public QueueManager setHttpTransport(HttpTransport httpTransport) {
+        this.httpTransport = Objects.requireNonNull(httpTransport, "httpTransport must not be null");
+        return this;
+    }
+
+    public QueueManager registerHttpTransportClass(String className) {
+        Objects.requireNonNull(className, "className must not be null");
+        try {
+            Class<?> clazz = Class.forName(className);
+            if (!HttpTransport.class.isAssignableFrom(clazz)) {
+                throw new QueueException("Class " + className + " must implement HttpTransport");
+            }
+            Constructor<?> ctor = clazz.getDeclaredConstructor();
+            ctor.setAccessible(true);
+            return setHttpTransport((HttpTransport) ctor.newInstance());
+        } catch (QueueException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new QueueException("Failed to instantiate HttpTransport: " + className, e);
+        }
+    }
+
+    public QueueAdmin admin() {
+        return new DefaultQueueAdmin(this);
+    }
+
+    public JobChain chain() {
+        return JobChain.create(this);
+    }
+
+    public JobBatchDispatcher batch() {
+        return JobBatchDispatcher.create(this);
+    }
+
+    public WorkerFactory getWorkerFactory() {
+        return workerFactory;
+    }
+
+    public QueueManager setWorkerFactory(WorkerFactory workerFactory) {
+        this.workerFactory = Objects.requireNonNull(workerFactory, "workerFactory must not be null");
+        return this;
+    }
+
+    public QueueManager addWorkerListener(WorkerListener listener) {
+        Objects.requireNonNull(listener, "listener must not be null");
+        workerListeners.add(listener);
+        return this;
+    }
+
+    public List<WorkerListener> getWorkerListeners() {
+        return Collections.unmodifiableList(workerListeners);
+    }
+
+    public QueueManager addInterceptor(QueueInterceptor interceptor) {
+        Objects.requireNonNull(interceptor, "interceptor must not be null");
+        interceptors.add(interceptor);
+        return this;
+    }
+
+    public List<QueueInterceptor> getInterceptors() {
+        return Collections.unmodifiableList(interceptors);
+    }
+
+    public QueueWorker createWorker(String connectionName, String queueName, WorkerOptions options) {
+        QueueWorker worker = workerFactory.create(this, connectionName, queueName, options);
+        managedWorkers.add(worker);
+        return worker;
+    }
+
+    public List<QueueWorker> getManagedWorkers() {
+        return Collections.unmodifiableList(managedWorkers);
+    }
+
+    /**
+     * Registers a JVM shutdown hook that gracefully drains all managed workers and closes connections.
+     */
+    public synchronized QueueManager enableShutdownHook() {
+        if (shutdownHookThread == null) {
+            shutdownHookThread = new Thread(this::gracefulShutdown, "jqueue-shutdown-hook");
+            Runtime.getRuntime().addShutdownHook(shutdownHookThread);
+        }
+        return this;
+    }
+
+    /**
+     * Gracefully stops all managed workers (waiting for in-flight jobs to complete) and closes connections.
+     */
+    public void gracefulShutdown() {
+        for (QueueWorker worker : managedWorkers) {
+            try {
+                worker.stop();
+            } catch (Exception ignored) {
+                // Best effort graceful stop
+            }
+        }
+        managedWorkers.clear();
+        close();
+    }
+
+    public QueueDispatcher dispatcher() {
+        return new QueueDispatcher(this);
+    }
+
+    @Override
+    public void close() {
+        for (Queue queue : connections.values()) {
+            try {
+                queue.close();
+            } catch (Exception ignored) {
+                // Best effort shutdown
+            }
+        }
+        connections.clear();
+    }
+}

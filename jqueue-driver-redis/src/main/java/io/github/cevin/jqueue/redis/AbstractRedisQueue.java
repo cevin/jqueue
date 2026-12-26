@@ -1,0 +1,78 @@
+package io.github.cevin.jqueue.redis;
+
+import io.github.cevin.jqueue.core.AbstractQueue;
+import io.github.cevin.jqueue.core.JobSerializer;
+import redis.clients.jedis.JedisPool;
+
+import java.time.Duration;
+import java.util.Objects;
+
+/**
+ * Shared base class for both {@link RedisLuaQueue} and {@link RedisStreamQueue}.
+ * Works against the unified {@link RedisClientAdapter} so either Jedis, Spring Data Redis
+ * (Lettuce/Jedis), or a custom Redis client can be plugged in seamlessly.
+ */
+public abstract class AbstractRedisQueue extends AbstractQueue {
+
+    private final RedisClientAdapter client;
+    private final String keyPrefix;
+    private final Duration retryAfter;
+
+    protected AbstractRedisQueue(String connectionName,
+                                 String defaultQueue,
+                                 Duration retryAfter,
+                                 JobSerializer serializer,
+                                 RedisClientAdapter client,
+                                 String keyPrefix) {
+        super(connectionName, defaultQueue, serializer);
+        this.client = Objects.requireNonNull(client, "client must not be null");
+        this.retryAfter = (retryAfter == null || retryAfter.isNegative()) ? Duration.ofSeconds(90) : retryAfter;
+        this.keyPrefix = (keyPrefix == null || keyPrefix.isBlank()) ? "jqueue:" : keyPrefix;
+    }
+
+    protected AbstractRedisQueue(String connectionName,
+                                 String defaultQueue,
+                                 Duration retryAfter,
+                                 JobSerializer serializer,
+                                 JedisPool jedisPool,
+                                 boolean ownsPool,
+                                 String keyPrefix) {
+        this(connectionName, defaultQueue, retryAfter, serializer,
+                new JedisClientAdapter(jedisPool, ownsPool), keyPrefix);
+    }
+
+    public RedisClientAdapter getClient() {
+        return client;
+    }
+
+    public String getKeyPrefix() {
+        return keyPrefix;
+    }
+
+    public Duration getRetryAfter() {
+        return retryAfter;
+    }
+
+    protected String queueKey(String queue) {
+        return keyPrefix + resolveQueue(queue);
+    }
+
+    protected String delayedKey(String queue) {
+        return queueKey(queue) + ":delayed";
+    }
+
+    protected String reservedKey(String queue) {
+        return queueKey(queue) + ":reserved";
+    }
+
+    protected String attemptsKey(String queue) {
+        return queueKey(queue) + ":attempts";
+    }
+
+    public abstract RedisMode getMode();
+
+    @Override
+    public void close() {
+        client.close();
+    }
+}
