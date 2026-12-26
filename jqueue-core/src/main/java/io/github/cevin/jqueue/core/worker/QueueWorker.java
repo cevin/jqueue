@@ -9,12 +9,10 @@ import io.github.cevin.jqueue.core.flow.JobBatchDispatcher;
 import io.github.cevin.jqueue.core.flow.JobChain;
 import io.github.cevin.jqueue.core.job.Job;
 import io.github.cevin.jqueue.core.job.JobContext;
+import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.queue.Queue;
 import io.github.cevin.jqueue.core.QueueException;
 import io.github.cevin.jqueue.core.QueueManager;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -27,6 +25,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 
 /**
  * Worker daemon mirroring Laravel's Illuminate\Queue\Worker.
@@ -35,8 +34,6 @@ import java.util.concurrent.locks.ReentrantLock;
  * lifecycle hooks, sleep strategy) via {@link QueueManager#setWorkerFactory(WorkerFactory)}.
  */
 public class QueueWorker implements AutoCloseable {
-
-    private static final Logger log = LoggerFactory.getLogger(QueueWorker.class);
 
     // Worker binding & execution options
     private final QueueManager queueManager;
@@ -158,20 +155,8 @@ public class QueueWorker implements AutoCloseable {
 
             String connName = connectionName;
 
-            for (QueueInterceptor interceptor : snapshotInterceptors()) {
-                try {
-                    interceptor.onWorkerStarting(connName, resolvedQueue);
-                } catch (Throwable ex) {
-                    emitLog(QueueLogEvent.ofWorker(
-                            QueueLogEvent.Level.ERROR,
-                            "interceptor.error",
-                            connName,
-                            resolvedQueue,
-                            "Error in QueueInterceptor.onWorkerStarting: " + ex.getMessage(),
-                            ex
-                    ));
-                }
-            }
+            runWorkerInterceptorsSafely(resolvedQueue, "onWorkerStarting",
+                    interceptor -> interceptor.onWorkerStarting(connName, resolvedQueue));
         } finally {
             lifecycleLock.unlock();
         }
@@ -218,7 +203,7 @@ public class QueueWorker implements AutoCloseable {
         lastError = ex.getMessage();
         emitLog(QueueLogEvent.ofWorker(
                 QueueLogEvent.Level.ERROR,
-                "worker.loop.error",
+                QueueLogEvent.CATEGORY_WORKER_LOOP_ERROR,
                 connectionName,
                 queueName,
                 "Worker error on connection '" + connectionName + "' queue '" + queueName
@@ -226,20 +211,8 @@ public class QueueWorker implements AutoCloseable {
                 ex
         ));
 
-        for (QueueInterceptor interceptor : snapshotInterceptors()) {
-            try {
-                interceptor.onWorkerError(connectionName, queueName, ex);
-            } catch (Throwable hookEx) {
-                emitLog(QueueLogEvent.ofWorker(
-                        QueueLogEvent.Level.ERROR,
-                        "interceptor.error",
-                        connectionName,
-                        queueName,
-                        "Error in QueueInterceptor.onWorkerError: " + hookEx.getMessage(),
-                        hookEx
-                ));
-            }
-        }
+        runWorkerInterceptorsSafely(queueName, "onWorkerError",
+                interceptor -> interceptor.onWorkerError(connectionName, queueName, ex));
 
     }
 
@@ -337,9 +310,9 @@ public class QueueWorker implements AutoCloseable {
                 try {
                     queueManager.getConsumerRegistry().notifySuccess(consumer, job, context);
                 } catch (Exception hookEx) {
-                    emitJobLog(QueueLogEvent.Level.ERROR, "hook.error", job,
+                    emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.CATEGORY_HOOK_ERROR, job,
                             "Error in consumer onSuccess hook for job " + job.getJobId() + ": " + hookEx.getMessage(),
-                            hookEx);
+                            hookEx, true);
                 }
                 notifyInterceptors(QueueEvent.ofJob(QueueEvent.EventType.JOB_SUCCEEDED, job, Duration.ZERO, elapsed, null));
                 JobChain.advanceOnSuccess(queueManager, job);
@@ -358,7 +331,7 @@ public class QueueWorker implements AutoCloseable {
 
     private void releaseUniqueLockIfPresent(Job job) {
 
-        String lockKey = job.getPayload().getMetadata().get("_jqueue_unique_lock");
+        String lockKey = job.getPayload().getMetadata().get(JobPayload.META_UNIQUE_LOCK);
 
         if (lockKey != null && !lockKey.isBlank()) {
             queueManager.getJobLockProvider().release(lockKey);
@@ -376,9 +349,9 @@ public class QueueWorker implements AutoCloseable {
 
     protected void handleMissingConsumer(Job job, QueueException ex) {
 
-        emitJobLog(QueueLogEvent.Level.ERROR, "job.missing_consumer", job,
+        emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.CATEGORY_JOB_MISSING_CONSUMER, job,
                 "Missing consumer for job " + job.getJobId() + " on queue " + job.getQueue() + ": " + ex.getMessage(),
-                null);
+                null, false);
         notifyException(job, ex);
         markJobAsFailed(job, null, null, ex);
 
@@ -395,19 +368,19 @@ public class QueueWorker implements AutoCloseable {
                                       Duration elapsed) {
 
         int maxTries = resolveMaxTries(job, consumer);
-        emitJobLog(QueueLogEvent.Level.WARN, "job.failed.attempt", job,
+        emitJobLog(QueueLogEvent.Level.WARN, QueueLogEvent.CATEGORY_JOB_FAILED_ATTEMPT, job,
                 "Job " + job.getJobId() + " [traceId=" + job.getPayload().getTraceId()
                         + "] failed on attempt " + job.attempts() + "/" + maxTries + ": " + ex.getMessage(),
-                ex);
+                ex, false);
 
         // Let the consumer autonomously handle the exception (e.g. delete/ignore, fail fast, or release with custom delay)
         if (consumer != null) {
             try {
                 queueManager.getConsumerRegistry().notifyException(consumer, job, context, ex);
             } catch (Exception hookEx) {
-                emitJobLog(QueueLogEvent.Level.ERROR, "hook.error", job,
+                emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.CATEGORY_HOOK_ERROR, job,
                         "Error in consumer onException hook for job " + job.getJobId() + ": " + hookEx.getMessage(),
-                        hookEx);
+                        hookEx, true);
             }
         }
 
@@ -521,18 +494,18 @@ public class QueueWorker implements AutoCloseable {
                     ex
             );
         } catch (Exception logEx) {
-            emitJobLog(QueueLogEvent.Level.ERROR, "failed_job.log.error", job,
+            emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.CATEGORY_FAILED_JOB_LOG_ERROR, job,
                     "Failed to record failed job " + job.getJobId() + ": " + logEx.getMessage(),
-                    logEx);
+                    logEx, true);
         }
 
         if (consumer != null) {
             try {
                 queueManager.getConsumerRegistry().notifyFailed(consumer, job, context, ex);
             } catch (Exception hookEx) {
-                emitJobLog(QueueLogEvent.Level.ERROR, "hook.error", job,
+                emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.CATEGORY_HOOK_ERROR, job,
                         "Error in consumer onFailed hook for job " + job.getJobId() + ": " + hookEx.getMessage(),
-                        hookEx);
+                        hookEx, true);
             }
         }
 
@@ -544,56 +517,49 @@ public class QueueWorker implements AutoCloseable {
     }
 
     protected void beforeProcess(Job job) {
-
-        for (WorkerListener listener : snapshotListeners()) {
-            try {
-                listener.beforeProcess(job);
-            } catch (Throwable ex) {
-                emitJobLog(QueueLogEvent.Level.ERROR, "listener.error", job,
-                        "Error in WorkerListener.beforeProcess for job " + job.getJobId() + ": " + ex.getMessage(),
-                        ex);
-            }
-        }
-
+        notifyListenersSafely(job, "beforeProcess", listener -> listener.beforeProcess(job));
     }
 
     protected void afterProcess(Job job) {
-
-        for (WorkerListener listener : snapshotListeners()) {
-            try {
-                listener.afterProcess(job);
-            } catch (Throwable ex) {
-                emitJobLog(QueueLogEvent.Level.ERROR, "listener.error", job,
-                        "Error in WorkerListener.afterProcess for job " + job.getJobId() + ": " + ex.getMessage(),
-                        ex);
-            }
-        }
-
+        notifyListenersSafely(job, "afterProcess", listener -> listener.afterProcess(job));
     }
 
     protected void notifyException(Job job, Throwable ex) {
+        notifyListenersSafely(job, "onException", listener -> listener.onException(job, ex));
+    }
+
+    protected void notifyFailed(Job job, Throwable ex) {
+        notifyListenersSafely(job, "onFailed", listener -> listener.onFailed(job, ex));
+    }
+
+    private void notifyListenersSafely(Job job, String hookName, Consumer<WorkerListener> action) {
 
         for (WorkerListener listener : snapshotListeners()) {
             try {
-                listener.onException(job, ex);
-            } catch (Throwable hookEx) {
-                emitJobLog(QueueLogEvent.Level.ERROR, "listener.error", job,
-                        "Error in WorkerListener.onException for job " + job.getJobId() + ": " + hookEx.getMessage(),
-                        hookEx);
+                action.accept(listener);
+            } catch (Throwable ex) {
+                emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.CATEGORY_LISTENER_ERROR, job,
+                        "Error in WorkerListener." + hookName + " for job " + job.getJobId() + ": " + ex.getMessage(),
+                        ex, true);
             }
         }
 
     }
 
-    protected void notifyFailed(Job job, Throwable ex) {
+    private void runWorkerInterceptorsSafely(String resolvedQueue, String hookName, Consumer<QueueInterceptor> action) {
 
-        for (WorkerListener listener : snapshotListeners()) {
+        for (QueueInterceptor interceptor : snapshotInterceptors()) {
             try {
-                listener.onFailed(job, ex);
-            } catch (Throwable hookEx) {
-                emitJobLog(QueueLogEvent.Level.ERROR, "listener.error", job,
-                        "Error in WorkerListener.onFailed for job " + job.getJobId() + ": " + hookEx.getMessage(),
-                        hookEx);
+                action.accept(interceptor);
+            } catch (Throwable ex) {
+                emitLog(QueueLogEvent.ofWorker(
+                        QueueLogEvent.Level.ERROR,
+                        QueueLogEvent.CATEGORY_INTERCEPTOR_ERROR,
+                        connectionName,
+                        resolvedQueue,
+                        "Error in QueueInterceptor." + hookName + ": " + ex.getMessage(),
+                        ex
+                ));
             }
         }
 
@@ -629,15 +595,10 @@ public class QueueWorker implements AutoCloseable {
                     }
                 }
             } catch (Throwable ex) {
-                emitLog(new QueueLogEvent(
+                emitLog(QueueLogEvent.ofEvent(
                         QueueLogEvent.Level.ERROR,
-                        "interceptor.error",
-                        event.connectionName(),
-                        event.queueName(),
-                        event.jobId(),
-                        event.handlerName(),
-                        event.traceId(),
-                        event.attempts(),
+                        QueueLogEvent.CATEGORY_INTERCEPTOR_ERROR,
+                        event,
                         "Error in QueueInterceptor for event " + event.type() + " job " + event.jobId()
                                 + ": " + ex.getMessage(),
                         ex
@@ -675,20 +636,8 @@ public class QueueWorker implements AutoCloseable {
 
             String resolvedQueue = queueName == null || queueName.isBlank() ? "default" : queueName;
 
-            for (QueueInterceptor interceptor : snapshotInterceptors()) {
-                try {
-                    interceptor.onWorkerStopping(connectionName, resolvedQueue);
-                } catch (Throwable ex) {
-                    emitLog(QueueLogEvent.ofWorker(
-                            QueueLogEvent.Level.ERROR,
-                            "interceptor.error",
-                            connectionName,
-                            resolvedQueue,
-                            "Error in QueueInterceptor.onWorkerStopping: " + ex.getMessage(),
-                            ex
-                    ));
-                }
-            }
+            runWorkerInterceptorsSafely(resolvedQueue, "onWorkerStopping",
+                    interceptor -> interceptor.onWorkerStopping(connectionName, resolvedQueue));
 
             if (executor != null) {
                 if (executorShutdownManaged) {
@@ -708,97 +657,29 @@ public class QueueWorker implements AutoCloseable {
                 executor = null;
             }
 
-            for (QueueInterceptor interceptor : snapshotInterceptors()) {
-                try {
-                    interceptor.onWorkerStopped(connectionName, resolvedQueue);
-                } catch (Throwable ex) {
-                    emitLog(QueueLogEvent.ofWorker(
-                            QueueLogEvent.Level.ERROR,
-                            "interceptor.error",
-                            connectionName,
-                            resolvedQueue,
-                            "Error in QueueInterceptor.onWorkerStopped: " + ex.getMessage(),
-                            ex
-                    ));
-                }
-            }
+            runWorkerInterceptorsSafely(resolvedQueue, "onWorkerStopped",
+                    interceptor -> interceptor.onWorkerStopped(connectionName, resolvedQueue));
         } finally {
             lifecycleLock.unlock();
         }
 
     }
 
-    protected void emitJobLog(QueueLogEvent.Level level, String category, Job job, String message, Throwable error) {
-
-        emitLog(new QueueLogEvent(
-                level,
-                category,
-                job.getConnectionName(),
-                job.getQueue(),
-                job.getJobId(),
-                job.getPayload() == null ? null : job.getPayload().getHandler(),
-                job.getPayload() == null ? null : job.getPayload().getTraceId(),
-                job.attempts(),
-                message,
-                error
-        ));
-
+    protected void emitJobLog(QueueLogEvent.Level level,
+                              String category,
+                              Job job,
+                              String message,
+                              Throwable error,
+                              boolean includeStackTrace) {
+        emitLog(QueueLogEvent.ofJob(level, category, job, message, error, includeStackTrace));
     }
 
     /**
-     * Routes all internal worker log entries through {@link QueueInterceptor#onLog(QueueLogEvent)}.
-     * If any interceptor returns {@code false}, writing to SLF4J is suppressed.
+     * Routes all internal worker log entries through {@link QueueManager#emitLog(QueueLogEvent)}.
+     * Subclasses may override to customize logging behavior per worker.
      */
     protected void emitLog(QueueLogEvent event) {
-
-        boolean shouldLog = true;
-
-        for (QueueInterceptor interceptor : snapshotInterceptors()) {
-            try {
-
-                if (!interceptor.onLog(event)) {
-                    shouldLog = false;
-                }
-            } catch (Throwable hookEx) {
-                log.error("Error in QueueInterceptor.onLog: {}", hookEx.getMessage(), hookEx);
-            }
-        }
-
-        if (!shouldLog) {
-            return;
-        }
-
-        switch (event.level()) {
-            case DEBUG -> {
-                if (event.error() != null) {
-                    log.debug(event.message(), event.error());
-                } else {
-                    log.debug(event.message());
-                }
-            }
-            case INFO -> {
-                if (event.error() != null) {
-                    log.info(event.message(), event.error());
-                } else {
-                    log.info(event.message());
-                }
-            }
-            case WARN -> {
-                if (event.error() != null && !"job.failed.attempt".equals(event.category())) {
-                    log.warn(event.message(), event.error());
-                } else {
-                    log.warn(event.message());
-                }
-            }
-            case ERROR -> {
-                if (event.error() != null) {
-                    log.error(event.message(), event.error());
-                } else {
-                    log.error(event.message());
-                }
-            }
-        }
-
+        queueManager.emitLog(event);
     }
 
     @Override

@@ -249,7 +249,7 @@ class QueueAdvancedFeaturesTest {
                 @Override
                 public boolean onLog(QueueLogEvent event) {
                     captured.add(event);
-                    return !"job.failed.attempt".equals(event.category());
+                    return !QueueLogEvent.CATEGORY_JOB_FAILED_ATTEMPT.equals(event.category());
                 }
             });
             // Buggy log interceptor must never crash worker execution
@@ -259,25 +259,40 @@ class QueueAdvancedFeaturesTest {
                     throw new RuntimeException("log hook boom");
                 }
             });
+            // Buggy onDispatched interceptor must be logged via onLog and never fail dispatch
+            manager.addInterceptor(new QueueInterceptor() {
+                @Override
+                public void onDispatched(io.github.cevin.jqueue.core.event.QueueEvent event) {
+                    throw new RuntimeException("dispatched hook boom");
+                }
+            });
 
             manager.getConsumerRegistry().register("flaky-log", (p, ctx) -> {
                 throw new IllegalStateException("expected fail");
             });
 
-            manager.dispatcher().dispatch("flaky-log", "body").maxTries(1).send();
+            assertNotNull(manager.dispatcher().dispatch("flaky-log", "body").maxTries(1).send());
             QueueWorker worker = manager.createWorker("memory", "default", WorkerOptions.defaults());
             assertTrue(worker.runNextJob());
 
             assertFalse(captured.isEmpty());
+            QueueLogEvent dispatchedError = captured.stream()
+                    .filter(e -> QueueLogEvent.CATEGORY_INTERCEPTOR_ERROR.equals(e.category()))
+                    .findFirst()
+                    .orElseThrow();
+            assertEquals(QueueLogEvent.Level.ERROR, dispatchedError.level());
+            assertTrue(dispatchedError.message().contains("onDispatched"));
+
             QueueLogEvent attemptLog = captured.stream()
-                    .filter(e -> "job.failed.attempt".equals(e.category()))
+                    .filter(e -> QueueLogEvent.CATEGORY_JOB_FAILED_ATTEMPT.equals(e.category()))
                     .findFirst()
                     .orElseThrow();
             assertEquals(QueueLogEvent.Level.WARN, attemptLog.level());
-            assertEquals("memory", attemptLog.connection());
-            assertEquals("default", attemptLog.queue());
-            assertEquals("flaky-log", attemptLog.handler());
+            assertEquals("memory", attemptLog.connectionName());
+            assertEquals("default", attemptLog.queueName());
+            assertEquals("flaky-log", attemptLog.handlerName());
             assertEquals(1, attemptLog.attempt());
+            assertFalse(attemptLog.includeStackTrace());
             assertNotNull(attemptLog.error());
             assertEquals(1, manager.admin().listFailedJobs().size());
         }

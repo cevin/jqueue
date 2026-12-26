@@ -10,6 +10,7 @@ import io.github.cevin.jqueue.core.admin.QueueAdmin;
 import io.github.cevin.jqueue.core.consumer.ConsumerRegistry;
 import io.github.cevin.jqueue.core.consumer.QueueJob;
 import io.github.cevin.jqueue.core.event.QueueInterceptor;
+import io.github.cevin.jqueue.core.event.QueueLogEvent;
 import io.github.cevin.jqueue.core.failed.FailedJobProvider;
 import io.github.cevin.jqueue.core.failed.InMemoryFailedJobProvider;
 import io.github.cevin.jqueue.core.flow.InMemoryJobBatchRepository;
@@ -43,6 +44,10 @@ import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Central manager and registry mirroring Laravel's Illuminate\Queue\QueueManager.
@@ -51,6 +56,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * and replacing core services (serializer, registry, failed job provider, worker factory).
  */
 public class QueueManager implements AutoCloseable {
+
+    private static final Logger log = LoggerFactory.getLogger(QueueManager.class);
 
     // Driver connectors, connection configs & live queue instances
     private final Map<String, QueueConnector> connectors = new ConcurrentHashMap<>();
@@ -62,6 +69,7 @@ public class QueueManager implements AutoCloseable {
     private final List<QueueInterceptor> interceptors = new CopyOnWriteArrayList<>();
     private final List<QueueWorker> managedWorkers = new CopyOnWriteArrayList<>();
     private final List<QueueServiceProvider> providers = new CopyOnWriteArrayList<>();
+    private final AtomicBoolean shutdownHookRegistered = new AtomicBoolean(false);
     private Thread shutdownHookThread;
 
     // Routing & tracing defaults
@@ -552,9 +560,68 @@ public class QueueManager implements AutoCloseable {
     /**
      * Registers a JVM shutdown hook that gracefully drains all managed workers and closes connections.
      */
-    public synchronized QueueManager enableShutdownHook() {
+    /**
+     * Central log entry point routing internal framework log entries through
+     * {@link QueueInterceptor#onLog(QueueLogEvent)} before writing to SLF4J.
+     * Returning {@code false} from any interceptor suppresses SLF4J output while keeping
+     * all retry/failure/shutdown execution intact.
+     */
+    public void emitLog(QueueLogEvent event) {
 
-        if (shutdownHookThread == null) {
+        boolean shouldLog = true;
+
+        for (QueueInterceptor interceptor : new ArrayList<>(interceptors)) {
+            try {
+                if (!interceptor.onLog(event)) {
+                    shouldLog = false;
+                }
+            } catch (Throwable hookEx) {
+                log.error("Error in QueueInterceptor.onLog: {}", hookEx.getMessage(), hookEx);
+            }
+        }
+
+        if (!shouldLog) {
+            return;
+        }
+
+        boolean withStack = event.includeStackTrace() && event.error() != null;
+
+        switch (event.level()) {
+            case DEBUG -> {
+                if (withStack) {
+                    log.debug(event.message(), event.error());
+                } else {
+                    log.debug(event.message());
+                }
+            }
+            case INFO -> {
+                if (withStack) {
+                    log.info(event.message(), event.error());
+                } else {
+                    log.info(event.message());
+                }
+            }
+            case WARN -> {
+                if (withStack) {
+                    log.warn(event.message(), event.error());
+                } else {
+                    log.warn(event.message());
+                }
+            }
+            case ERROR -> {
+                if (withStack) {
+                    log.error(event.message(), event.error());
+                } else {
+                    log.error(event.message());
+                }
+            }
+        }
+
+    }
+
+    public QueueManager enableShutdownHook() {
+
+        if (shutdownHookRegistered.compareAndSet(false, true)) {
             shutdownHookThread = new Thread(this::gracefulShutdown, "jqueue-shutdown-hook");
             Runtime.getRuntime().addShutdownHook(shutdownHookThread);
         }
@@ -571,8 +638,15 @@ public class QueueManager implements AutoCloseable {
         for (QueueWorker worker : managedWorkers) {
             try {
                 worker.stop();
-            } catch (Exception ignored) {
-                // Best effort graceful stop
+            } catch (Exception ex) {
+                emitLog(QueueLogEvent.ofWorker(
+                        QueueLogEvent.Level.WARN,
+                        QueueLogEvent.CATEGORY_SHUTDOWN_ERROR,
+                        worker.getConnectionName(),
+                        worker.getQueueName(),
+                        "Error while stopping worker during graceful shutdown: " + ex.getMessage(),
+                        ex
+                ));
             }
         }
 
@@ -591,8 +665,15 @@ public class QueueManager implements AutoCloseable {
         for (Queue queue : connections.values()) {
             try {
                 queue.close();
-            } catch (Exception ignored) {
-                // Best effort shutdown
+            } catch (Exception ex) {
+                emitLog(QueueLogEvent.ofWorker(
+                        QueueLogEvent.Level.WARN,
+                        QueueLogEvent.CATEGORY_SHUTDOWN_ERROR,
+                        queue.getConnectionName(),
+                        queue.getDefaultQueue(),
+                        "Error while closing queue connection '" + queue.getConnectionName() + "': " + ex.getMessage(),
+                        ex
+                ));
             }
         }
 

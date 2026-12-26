@@ -16,6 +16,7 @@ import java.util.UUID;
 public class JobPayload {
 
     public static final String META_TRACE_ID = "_jqueue_trace_id";
+    public static final String META_UNIQUE_LOCK = "_jqueue_unique_lock";
 
     private String id;
     private String handler;

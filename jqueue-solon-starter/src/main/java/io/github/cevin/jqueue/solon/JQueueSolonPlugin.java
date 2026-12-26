@@ -449,7 +449,9 @@ public class JQueueSolonPlugin implements Plugin {
                                     adapterClass.getDeclaredConstructor(sqsClientClass, boolean.class).newInstance(client, false);
                             return new io.github.cevin.jqueue.sqs.SqsQueueServiceProvider(adapted);
                         }
-                    } catch (Throwable ignored) {
+                    } catch (Throwable ex) {
+                        log.warn("Failed to initialize AwsSdkSqsAdapter from SqsClient bean, falling back to SimpleSqsHttpClient: {}",
+                                ex.getMessage(), ex);
                     }
                     return new io.github.cevin.jqueue.sqs.SqsQueueServiceProvider();
                 });

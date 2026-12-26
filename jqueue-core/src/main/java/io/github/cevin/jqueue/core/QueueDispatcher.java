@@ -8,6 +8,7 @@ import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.consumer.QueueJob;
 import io.github.cevin.jqueue.core.event.QueueEvent;
 import io.github.cevin.jqueue.core.event.QueueInterceptor;
+import io.github.cevin.jqueue.core.event.QueueLogEvent;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 
 import java.time.Duration;
@@ -15,6 +16,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Fluent Laravel-style job dispatcher.
@@ -248,7 +250,7 @@ public class QueueDispatcher {
             }
 
             if (afterCommit) {
-                java.util.concurrent.atomic.AtomicReference<String> ref = new java.util.concurrent.atomic.AtomicReference<>();
+                AtomicReference<String> ref = new AtomicReference<>();
                 queueManager.getTransactionSupport().runAfterCommit(() -> ref.set(doSend()));
                 return ref.get();
             }
@@ -259,14 +261,30 @@ public class QueueDispatcher {
 
         private String doSend() {
 
+            String acquiredLockKey = null;
+
             if (uniqueKey != null && !uniqueKey.isBlank()) {
                 String lockKey = "unique:" + uniqueKey;
 
                 if (!queueManager.getJobLockProvider().acquire(lockKey, uniqueTtl)) {
+                    queueManager.emitLog(new QueueLogEvent(
+                            QueueLogEvent.Level.DEBUG,
+                            QueueLogEvent.CATEGORY_DISPATCH_UNIQUE_CONFLICT,
+                            connectionName,
+                            queueName,
+                            null,
+                            handlerName,
+                            traceId,
+                            0,
+                            "Skipped duplicate unique job '" + handlerName + "' for lock key: " + lockKey,
+                            null,
+                            false
+                    ));
                     return null;
                 }
 
-                metadata.put("_jqueue_unique_lock", lockKey);
+                acquiredLockKey = lockKey;
+                metadata.put(JobPayload.META_UNIQUE_LOCK, lockKey);
             }
 
             Queue queue = queueManager.connection(connectionName);
@@ -297,12 +315,15 @@ public class QueueDispatcher {
                     null,
                     0,
                     delay,
-                    java.time.Duration.ZERO,
+                    Duration.ZERO,
                     null
             );
 
             for (QueueInterceptor interceptor : queueManager.getInterceptors()) {
                 if (!interceptor.onDispatching(dispatchingEvent)) {
+                    if (acquiredLockKey != null) {
+                        queueManager.getJobLockProvider().release(acquiredLockKey);
+                    }
                     return null;
                 }
             }
@@ -321,15 +342,21 @@ public class QueueDispatcher {
                     null,
                     0,
                     delay,
-                    java.time.Duration.ofNanos(System.nanoTime() - startNanos),
+                    Duration.ofNanos(System.nanoTime() - startNanos),
                     null
             );
 
             for (QueueInterceptor interceptor : queueManager.getInterceptors()) {
                 try {
                     interceptor.onDispatched(dispatchedEvent);
-                } catch (Throwable ignored) {
-                    // Interceptors must never fail an already-dispatched job
+                } catch (Throwable ex) {
+                    queueManager.emitLog(QueueLogEvent.ofEvent(
+                            QueueLogEvent.Level.ERROR,
+                            QueueLogEvent.CATEGORY_INTERCEPTOR_ERROR,
+                            dispatchedEvent,
+                            "Error in QueueInterceptor.onDispatched for job " + dispatchedEvent.jobId() + ": " + ex.getMessage(),
+                            ex
+                    ));
                 }
             }
 

@@ -506,8 +506,10 @@ public class JQueueAutoConfiguration {
                             adapterClass.getDeclaredConstructor(sqsClientClass, boolean.class).newInstance(client, false);
                     return new SqsQueueServiceProvider(ops);
                 }
-            } catch (Exception ignored) {
-                // Fall back to default provider without AWS SDK client
+            } catch (Exception ex) {
+                org.slf4j.LoggerFactory.getLogger(JQueueAutoConfiguration.class)
+                        .warn("Failed to initialize AwsSdkSqsAdapter from SqsClient bean, falling back to SimpleSqsHttpClient: {}",
+                                ex.getMessage(), ex);
             }
             return new SqsQueueServiceProvider();
         }
