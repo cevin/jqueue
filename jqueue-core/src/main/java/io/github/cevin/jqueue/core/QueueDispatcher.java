@@ -332,9 +332,7 @@ public class QueueDispatcher {
                         .metadata(metadata)
                         .build();
             } catch (Throwable ex) {
-                if (acquiredLockKey != null) {
-                    queueManager.getJobLockProvider().release(acquiredLockKey);
-                }
+                releaseLockSafely(acquiredLockKey, connectionName, queueName, traceId);
                 queueManager.emitLog(new QueueLogEvent(
                         QueueLogEvent.Level.ERROR,
                         QueueLogEvent.Category.DISPATCH_ERROR,
@@ -364,11 +362,22 @@ public class QueueDispatcher {
             );
 
             for (QueueInterceptor interceptor : queueManager.getInterceptors()) {
-                if (!interceptor.onDispatching(dispatchingEvent)) {
-                    if (acquiredLockKey != null) {
-                        queueManager.getJobLockProvider().release(acquiredLockKey);
+                try {
+
+                    if (!interceptor.onDispatching(dispatchingEvent)) {
+                        releaseLockSafely(acquiredLockKey, queue.getConnectionName(), targetQueue, payload.getTraceId());
+                        return DispatchResult.cancelled(queue.getConnectionName(), targetQueue, handlerName, payload.getTraceId());
                     }
-                    return DispatchResult.cancelled(queue.getConnectionName(), targetQueue, handlerName, payload.getTraceId());
+                } catch (Throwable ex) {
+                    releaseLockSafely(acquiredLockKey, queue.getConnectionName(), targetQueue, payload.getTraceId());
+                    queueManager.emitLog(QueueLogEvent.ofEvent(
+                            QueueLogEvent.Level.ERROR,
+                            QueueLogEvent.Category.INTERCEPTOR_ERROR,
+                            dispatchingEvent,
+                            "Error in QueueInterceptor.onDispatching for job '" + handlerName + "': " + ex.getMessage(),
+                            ex
+                    ));
+                    return DispatchResult.failed(queue.getConnectionName(), targetQueue, handlerName, payload.getTraceId(), ex);
                 }
             }
 
@@ -378,9 +387,8 @@ public class QueueDispatcher {
                     : queue.later(targetQueue, delay, payload);
 
             if (!pushResult.isSuccess()) {
-                if (acquiredLockKey != null) {
-                    queueManager.getJobLockProvider().release(acquiredLockKey);
-                }
+                releaseLockSafely(acquiredLockKey, queue.getConnectionName(), targetQueue, payload.getTraceId());
+
                 if (pushResult.hasException()) {
                     Throwable ex = pushResult.exception();
                     queueManager.emitLog(new QueueLogEvent(
@@ -397,6 +405,7 @@ public class QueueDispatcher {
                             true
                     ));
                 }
+
                 return DispatchResult.failed(
                         queue.getConnectionName(),
                         targetQueue,
@@ -436,6 +445,32 @@ public class QueueDispatcher {
             }
 
             return DispatchResult.success(jobId, queue.getConnectionName(), targetQueue, handlerName, payload.getTraceId());
+
+        }
+
+        private void releaseLockSafely(String lockKey, String conn, String queue, String currentTraceId) {
+
+            if (lockKey == null || lockKey.isBlank()) {
+                return;
+            }
+
+            try {
+                queueManager.getJobLockProvider().release(lockKey);
+            } catch (Throwable ex) {
+                queueManager.emitLog(new QueueLogEvent(
+                        QueueLogEvent.Level.WARN,
+                        QueueLogEvent.Category.DISPATCH_ERROR,
+                        conn,
+                        queue,
+                        null,
+                        handlerName,
+                        currentTraceId,
+                        0,
+                        "Failed to release unique lock '" + lockKey + "' after aborted dispatch: " + ex.getMessage(),
+                        ex,
+                        true
+                ));
+            }
 
         }
     }

@@ -408,4 +408,37 @@ class QueueAdvancedFeaturesTest {
             assertEquals("db down", throwRes.exception().getMessage());
         }
     }
+
+    @Test
+    void onDispatchingExceptionReturnsFailedResultAndReleasesUniqueLock() {
+        try (QueueManager manager = new QueueManager()) {
+            manager.setDefaultConnection("memory");
+            AtomicBoolean throwOnDispatch = new AtomicBoolean(true);
+            manager.addInterceptor(new QueueInterceptor() {
+                @Override
+                public boolean onDispatching(io.github.cevin.jqueue.core.event.QueueEvent event) {
+                    if (throwOnDispatch.get()) {
+                        throw new IllegalArgumentException("interceptor boom");
+                    }
+                    return true;
+                }
+            });
+
+            var failed = manager.dispatcher()
+                    .dispatch("h", "x")
+                    .unique("u-key", Duration.ofMinutes(5))
+                    .send();
+            assertFalse(failed.isSuccess());
+            assertTrue(failed.hasException());
+            assertInstanceOf(IllegalArgumentException.class, failed.exception());
+
+            // Lock must have been released so a retry succeeds
+            throwOnDispatch.set(false);
+            var ok = manager.dispatcher()
+                    .dispatch("h", "x")
+                    .unique("u-key", Duration.ofMinutes(5))
+                    .send();
+            assertTrue(ok.isSuccess());
+        }
+    }
 }
