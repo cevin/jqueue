@@ -40,7 +40,7 @@ class RedisQueueTest {
             JobPayload payload = JobPayload.builder().id("j1").handler("demo").data("hi").build();
             String raw = manager.getSerializer().serializePayload(payload);
 
-            assertEquals("j1", queue.push("emails", payload));
+            assertEquals("j1", queue.push("emails", payload).jobId());
             verify(clientAdapter).rpush(eq("app:emails"), anyString());
 
             queue.later("emails", Duration.ofSeconds(15), payload);
@@ -86,7 +86,7 @@ class RedisQueueTest {
             String entryId = "1700000000000-0";
 
             when(clientAdapter.xadd("app:jobs:stream", RedisStreamQueue.PAYLOAD_FIELD, raw)).thenReturn(entryId);
-            assertEquals(entryId, queue.push("jobs", payload));
+            assertEquals(entryId, queue.push("jobs", payload).jobId());
             verify(clientAdapter).xgroupCreate("app:jobs:stream", "grp-a", "0-0", true);
 
             queue.later("jobs", Duration.ofSeconds(10), payload);

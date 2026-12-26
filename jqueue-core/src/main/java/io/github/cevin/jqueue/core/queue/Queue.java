@@ -1,5 +1,6 @@
 package io.github.cevin.jqueue.core.queue;
 
+import io.github.cevin.jqueue.core.job.DispatchResult;
 import io.github.cevin.jqueue.core.job.Job;
 import io.github.cevin.jqueue.core.job.JobPayload;
 
@@ -16,17 +17,17 @@ public interface Queue extends AutoCloseable {
 
     String getDefaultQueue();
 
-    String push(String queue, JobPayload payload);
+    DispatchResult push(String queue, JobPayload payload);
 
-    default String push(JobPayload payload) {
+    default DispatchResult push(JobPayload payload) {
         return push(payload.getQueue() != null ? payload.getQueue() : getDefaultQueue(), payload);
     }
 
     String pushRaw(String queue, String rawPayload);
 
-    String later(String queue, Duration delay, JobPayload payload);
+    DispatchResult later(String queue, Duration delay, JobPayload payload);
 
-    default String later(Duration delay, JobPayload payload) {
+    default DispatchResult later(Duration delay, JobPayload payload) {
         return later(payload.getQueue() != null ? payload.getQueue() : getDefaultQueue(), delay, payload);
     }
 

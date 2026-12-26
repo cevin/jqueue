@@ -35,6 +35,7 @@ public record QueueLogEvent(
         LISTENER_ERROR("listener.error"),
         INTERCEPTOR_ERROR("interceptor.error"),
         DISPATCH_UNIQUE_CONFLICT("dispatch.unique_conflict"),
+        DISPATCH_ERROR("dispatch.error"),
         SHUTDOWN_ERROR("shutdown.error");
 
         private final String code;

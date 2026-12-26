@@ -53,7 +53,7 @@ class SqsQueueTest {
             String raw = manager.getSerializer().serializePayload(payload);
 
             // Delay > 900s should be capped at 900s per SQS limit
-            assertEquals("SQS-1", queue.later("jobs", Duration.ofSeconds(1200), payload));
+            assertEquals("SQS-1", queue.later("jobs", Duration.ofSeconds(1200), payload).jobId());
             ArgumentCaptor<SendMessageRequest> sendCaptor = ArgumentCaptor.forClass(SendMessageRequest.class);
             verify(sqsClient).sendMessage(sendCaptor.capture());
             assertEquals("https://sqs.us-east-1.amazonaws.com/123456789012/jobs", sendCaptor.getValue().queueUrl());
@@ -140,7 +140,7 @@ class SqsQueueTest {
             assertInstanceOf(SimpleSqsHttpClient.class, queue.unwrap(SqsQueue.class).getSqsOperations());
 
             JobPayload payload = JobPayload.builder().id("s1").handler("demo").data("ok").build();
-            assertEquals("http-msg-1", queue.later("q", Duration.ofSeconds(12), payload));
+            assertEquals("http-msg-1", queue.later("q", Duration.ofSeconds(12), payload).jobId());
             assertTrue(auth.get().startsWith("AWS4-HMAC-SHA256 Credential=AKIA_TEST/"));
             assertTrue(lastReq.get().contains("\"DelaySeconds\":12"));
 

@@ -1,5 +1,6 @@
 package io.github.cevin.jqueue.core.queue;
 
+import io.github.cevin.jqueue.core.job.DispatchResult;
 import io.github.cevin.jqueue.core.job.Job;
 import io.github.cevin.jqueue.core.job.JobPayload;
 
@@ -92,19 +93,32 @@ public abstract class AbstractQueue implements Queue {
     }
 
     @Override
-    public String push(String queue, JobPayload payload) {
+    public DispatchResult push(String queue, JobPayload payload) {
 
         String targetQueue = resolveQueue(queue);
-        JobPayload prepared = preparePayload(targetQueue, payload, Duration.ZERO);
-        beforePush(targetQueue, prepared, Duration.ZERO);
-        String jobId = doPush(targetQueue, prepared);
-        afterPush(targetQueue, prepared, jobId, Duration.ZERO);
-        return jobId;
+        String handler = payload == null ? null : payload.getHandler();
+        String traceId = payload == null ? null : payload.getTraceId();
+
+        try {
+
+            JobPayload prepared = preparePayload(targetQueue, payload, Duration.ZERO);
+            beforePush(targetQueue, prepared, Duration.ZERO);
+            String jobId = doPush(targetQueue, prepared);
+
+            if (jobId == null) {
+                return DispatchResult.failed(connectionName, targetQueue, handler, traceId, null);
+            }
+
+            afterPush(targetQueue, prepared, jobId, Duration.ZERO);
+            return DispatchResult.success(jobId, connectionName, targetQueue, handler, traceId);
+        } catch (Throwable ex) {
+            return DispatchResult.failed(connectionName, targetQueue, handler, traceId, ex);
+        }
 
     }
 
     @Override
-    public String later(String queue, Duration delay, JobPayload payload) {
+    public DispatchResult later(String queue, Duration delay, JobPayload payload) {
 
         Duration effectiveDelay = (delay == null || delay.isNegative()) ? Duration.ZERO : delay;
 
@@ -113,11 +127,24 @@ public abstract class AbstractQueue implements Queue {
         }
 
         String targetQueue = resolveQueue(queue);
-        JobPayload prepared = preparePayload(targetQueue, payload, effectiveDelay);
-        beforePush(targetQueue, prepared, effectiveDelay);
-        String jobId = doLater(targetQueue, effectiveDelay, prepared);
-        afterPush(targetQueue, prepared, jobId, effectiveDelay);
-        return jobId;
+        String handler = payload == null ? null : payload.getHandler();
+        String traceId = payload == null ? null : payload.getTraceId();
+
+        try {
+
+            JobPayload prepared = preparePayload(targetQueue, payload, effectiveDelay);
+            beforePush(targetQueue, prepared, effectiveDelay);
+            String jobId = doLater(targetQueue, effectiveDelay, prepared);
+
+            if (jobId == null) {
+                return DispatchResult.failed(connectionName, targetQueue, handler, traceId, null);
+            }
+
+            afterPush(targetQueue, prepared, jobId, effectiveDelay);
+            return DispatchResult.success(jobId, connectionName, targetQueue, handler, traceId);
+        } catch (Throwable ex) {
+            return DispatchResult.failed(connectionName, targetQueue, handler, traceId, ex);
+        }
 
     }
 

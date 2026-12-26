@@ -72,7 +72,7 @@ class CloudflareQueueTest {
             Queue queue = manager.connection("cf");
             JobPayload payload = JobPayload.builder().id("cf-1").handler("email").data("hi").build();
 
-            assertEquals("cf-msg-1", queue.later("emails", Duration.ofSeconds(15), payload));
+            assertEquals("cf-msg-1", queue.later("emails", Duration.ofSeconds(15), payload).jobId());
             assertEquals("Bearer tok-secret", authHeader.get());
             assertTrue(lastBody.get().contains("\"delay_seconds\":15"));
 

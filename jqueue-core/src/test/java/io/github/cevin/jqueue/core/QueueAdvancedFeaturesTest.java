@@ -32,28 +32,32 @@ class QueueAdvancedFeaturesTest {
             manager.setDefaultConnection("memory");
             manager.getConsumerRegistry().register("sync-user", (payload, ctx) -> {});
 
-            String id1 = manager.dispatcher()
+            var res1 = manager.dispatcher()
                     .dispatch("sync-user", "u1")
                     .unique("user:u1", Duration.ofMinutes(1))
                     .send();
-            String id2 = manager.dispatcher()
+            var res2 = manager.dispatcher()
                     .dispatch("sync-user", "u1")
                     .unique("user:u1", Duration.ofMinutes(1))
                     .send();
 
-            assertNotNull(id1);
-            assertNull(id2, "Duplicate unique job must be suppressed");
+            assertTrue(res1.isSuccess());
+            assertNotNull(res1.jobId());
+            assertFalse(res2.isSuccess());
+            assertEquals(io.github.cevin.jqueue.core.job.DispatchResult.Status.LOCKED, res2.status());
+            assertFalse(res2.hasException());
             assertEquals(1L, manager.connection("memory").size("default"));
 
             QueueWorker worker = manager.createWorker("memory", "default", WorkerOptions.defaults());
             assertTrue(worker.runNextJob());
 
             // Lock released after completion -> can enqueue again
-            String id3 = manager.dispatcher()
+            var res3 = manager.dispatcher()
                     .dispatch("sync-user", "u1")
                     .unique("user:u1", Duration.ofMinutes(1))
                     .send();
-            assertNotNull(id3);
+            assertTrue(res3.isSuccess());
+            assertNotNull(res3.jobId());
         }
     }
 
@@ -273,7 +277,9 @@ class QueueAdvancedFeaturesTest {
                 throw new IllegalStateException("expected fail");
             });
 
-            assertNotNull(manager.dispatcher().dispatch("flaky-log", "body").maxTries(1).send());
+            var sent = manager.dispatcher().dispatch("flaky-log", "body").maxTries(1).send();
+            assertTrue(sent.isSuccess());
+            assertNotNull(sent.jobId());
             QueueWorker worker = manager.createWorker("memory", "default", WorkerOptions.defaults());
             assertTrue(worker.runNextJob());
 
@@ -326,6 +332,80 @@ class QueueAdvancedFeaturesTest {
             assertFalse(shared.isShutdown());
         } finally {
             shared.shutdownNow();
+        }
+    }
+
+    @Test
+    void dispatchResultDistinguishesNullFailureFromThrownException() {
+        try (QueueManager manager = new QueueManager()) {
+            manager.addConnector("null-fail", (config) -> new io.github.cevin.jqueue.core.queue.AbstractQueue(
+                    config.getName(), config.getDefaultQueue(), manager.getSerializer()) {
+                @Override
+                protected String doPush(String queue, io.github.cevin.jqueue.core.job.JobPayload payload) {
+                    return null; // User caught exception and returned null
+                }
+
+                @Override
+                public String pushRaw(String queue, String rawPayload) {
+                    return null;
+                }
+
+                @Override
+                protected String doLater(String queue, Duration delay, io.github.cevin.jqueue.core.job.JobPayload payload) {
+                    return null;
+                }
+
+                @Override
+                protected io.github.cevin.jqueue.core.job.Job doPop(String queue) {
+                    return null;
+                }
+
+                @Override
+                public long size(String queue) {
+                    return 0L;
+                }
+            });
+            manager.addConnector("throw-fail", (config) -> new io.github.cevin.jqueue.core.queue.AbstractQueue(
+                    config.getName(), config.getDefaultQueue(), manager.getSerializer()) {
+                @Override
+                protected String doPush(String queue, io.github.cevin.jqueue.core.job.JobPayload payload) {
+                    throw new IllegalStateException("db down");
+                }
+
+                @Override
+                public String pushRaw(String queue, String rawPayload) {
+                    throw new IllegalStateException("db down");
+                }
+
+                @Override
+                protected String doLater(String queue, Duration delay, io.github.cevin.jqueue.core.job.JobPayload payload) {
+                    throw new IllegalStateException("db down");
+                }
+
+                @Override
+                protected io.github.cevin.jqueue.core.job.Job doPop(String queue) {
+                    return null;
+                }
+
+                @Override
+                public long size(String queue) {
+                    return 0L;
+                }
+            });
+            manager.addConnectionConfig(io.github.cevin.jqueue.core.queue.QueueConnectionConfig.builder("nullConn", "null-fail").build());
+            manager.addConnectionConfig(io.github.cevin.jqueue.core.queue.QueueConnectionConfig.builder("throwConn", "throw-fail").build());
+
+            var nullRes = manager.dispatcher().dispatch("h", "x").onConnection("nullConn").send();
+            assertFalse(nullRes.isSuccess());
+            assertFalse(nullRes.hasException());
+            assertNull(nullRes.exception());
+            assertNull(nullRes.jobId());
+
+            var throwRes = manager.dispatcher().dispatch("h", "x").onConnection("throwConn").send();
+            assertFalse(throwRes.isSuccess());
+            assertTrue(throwRes.hasException());
+            assertInstanceOf(IllegalStateException.class, throwRes.exception());
+            assertEquals("db down", throwRes.exception().getMessage());
         }
     }
 }

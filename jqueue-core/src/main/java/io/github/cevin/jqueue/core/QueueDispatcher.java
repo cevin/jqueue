@@ -1,5 +1,6 @@
 package io.github.cevin.jqueue.core;
 
+import io.github.cevin.jqueue.core.job.DispatchResult;
 import io.github.cevin.jqueue.core.job.Job;
 import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.queue.Queue;
@@ -37,12 +38,11 @@ public class QueueDispatcher {
         this.queueManager = Objects.requireNonNull(queueManager, "queueManager must not be null");
     }
 
-    public String dispatchNow(String handlerName, Object data) {
+    public DispatchResult dispatchNow(String handlerName, Object data) {
         return dispatch(handlerName, data).send();
     }
 
-    public String dispatchNow(Class<? extends QueueConsumer<?>> consumerClass, Object data) {
-
+    public DispatchResult dispatchNow(Class<? extends QueueConsumer<?>> consumerClass, Object data) {
         return dispatch(consumerClass, data).send();
     }
 
@@ -50,7 +50,7 @@ public class QueueDispatcher {
      * Dispatches a self-contained Laravel-style {@link QueueJob} directly:
      * {@code dispatcher.dispatch(new SendEmailJob("a@b.com"))}.
      */
-    public String dispatch(QueueJob job) {
+    public DispatchResult dispatch(QueueJob job) {
         return dispatchJob(job).send();
     }
 
@@ -234,7 +234,7 @@ public class QueueDispatcher {
 
         }
 
-        public String send() {
+        public DispatchResult send() {
 
             // Capture caller MDC traceId on the dispatching thread before any afterCommit deferral
             if ((traceId == null || traceId.isBlank()) && !metadata.containsKey(JobPayload.META_TRACE_ID)) {
@@ -250,62 +250,106 @@ public class QueueDispatcher {
             }
 
             if (afterCommit) {
-                AtomicReference<String> ref = new AtomicReference<>();
+                AtomicReference<DispatchResult> ref = new AtomicReference<>();
                 queueManager.getTransactionSupport().runAfterCommit(() -> ref.set(doSend()));
-                return ref.get();
+                DispatchResult result = ref.get();
+                return result != null ? result : DispatchResult.deferred(connectionName, queueName, handlerName, traceId);
             }
 
             return doSend();
 
         }
 
-        private String doSend() {
+        private DispatchResult doSend() {
 
             String acquiredLockKey = null;
 
             if (uniqueKey != null && !uniqueKey.isBlank()) {
                 String lockKey = "unique:" + uniqueKey;
 
-                if (!queueManager.getJobLockProvider().acquire(lockKey, uniqueTtl)) {
+                try {
+
+                    if (!queueManager.getJobLockProvider().acquire(lockKey, uniqueTtl)) {
+                        queueManager.emitLog(new QueueLogEvent(
+                                QueueLogEvent.Level.DEBUG,
+                                QueueLogEvent.Category.DISPATCH_UNIQUE_CONFLICT,
+                                connectionName,
+                                queueName,
+                                null,
+                                handlerName,
+                                traceId,
+                                0,
+                                "Skipped duplicate unique job '" + handlerName + "' for lock key: " + lockKey,
+                                null,
+                                false
+                        ));
+                        return DispatchResult.locked(connectionName, queueName, handlerName, traceId);
+                    }
+                } catch (Throwable ex) {
                     queueManager.emitLog(new QueueLogEvent(
-                            QueueLogEvent.Level.DEBUG,
-                            QueueLogEvent.Category.DISPATCH_UNIQUE_CONFLICT,
+                            QueueLogEvent.Level.ERROR,
+                            QueueLogEvent.Category.DISPATCH_ERROR,
                             connectionName,
                             queueName,
                             null,
                             handlerName,
                             traceId,
                             0,
-                            "Skipped duplicate unique job '" + handlerName + "' for lock key: " + lockKey,
-                            null,
-                            false
+                            "Failed to acquire unique lock '" + lockKey + "' for job '" + handlerName + "': " + ex.getMessage(),
+                            ex,
+                            true
                     ));
-                    return null;
+                    return DispatchResult.failed(connectionName, queueName, handlerName, traceId, ex);
                 }
 
                 acquiredLockKey = lockKey;
                 metadata.put(JobPayload.META_UNIQUE_LOCK, lockKey);
             }
 
-            Queue queue = queueManager.connection(connectionName);
-            String targetQueue = (queueName == null || queueName.isBlank()) ? queue.getDefaultQueue() : queueName;
+            Queue queue;
+            String targetQueue;
+            JobPayload payload;
 
-            JobSerializer serializer = queueManager.getSerializer();
-            String serializedData = serializer.serializeData(data);
+            try {
 
-            Instant now = Instant.now();
-            JobPayload payload = JobPayload.builder()
-                    .handler(handlerName)
-                    .data(serializedData)
-                    .dataType(data == null ? null : data.getClass().getName())
-                    .queue(targetQueue)
-                    .maxTries(maxTries)
-                    .backoffSeconds(backoffSeconds)
-                    .timeoutSeconds(timeoutSeconds)
-                    .pushedAt(now)
-                    .availableAt(delay.isZero() ? now : now.plus(delay))
-                    .metadata(metadata)
-                    .build();
+                queue = queueManager.connection(connectionName);
+                targetQueue = (queueName == null || queueName.isBlank()) ? queue.getDefaultQueue() : queueName;
+
+                JobSerializer serializer = queueManager.getSerializer();
+                String serializedData = serializer.serializeData(data);
+
+                Instant now = Instant.now();
+                payload = JobPayload.builder()
+                        .handler(handlerName)
+                        .data(serializedData)
+                        .dataType(data == null ? null : data.getClass().getName())
+                        .queue(targetQueue)
+                        .maxTries(maxTries)
+                        .backoffSeconds(backoffSeconds)
+                        .timeoutSeconds(timeoutSeconds)
+                        .pushedAt(now)
+                        .availableAt(delay.isZero() ? now : now.plus(delay))
+                        .metadata(metadata)
+                        .build();
+            } catch (Throwable ex) {
+                if (acquiredLockKey != null) {
+                    queueManager.getJobLockProvider().release(acquiredLockKey);
+                }
+                queueManager.emitLog(new QueueLogEvent(
+                        QueueLogEvent.Level.ERROR,
+                        QueueLogEvent.Category.DISPATCH_ERROR,
+                        connectionName,
+                        queueName,
+                        null,
+                        handlerName,
+                        traceId,
+                        0,
+                        "Failed to prepare job '" + handlerName + "' for dispatch: " + ex.getMessage(),
+                        ex,
+                        true
+                ));
+                return DispatchResult.failed(connectionName, queueName, handlerName, traceId, ex);
+            }
 
             QueueEvent dispatchingEvent = QueueEvent.ofPayload(
                     QueueEvent.EventType.DISPATCHING,
@@ -324,14 +368,45 @@ public class QueueDispatcher {
                     if (acquiredLockKey != null) {
                         queueManager.getJobLockProvider().release(acquiredLockKey);
                     }
-                    return null;
+                    return DispatchResult.cancelled(queue.getConnectionName(), targetQueue, handlerName, payload.getTraceId());
                 }
             }
 
             long startNanos = System.nanoTime();
-            String jobId = delay.isZero()
+            DispatchResult pushResult = delay.isZero()
                     ? queue.push(targetQueue, payload)
                     : queue.later(targetQueue, delay, payload);
+
+            if (!pushResult.isSuccess()) {
+                if (acquiredLockKey != null) {
+                    queueManager.getJobLockProvider().release(acquiredLockKey);
+                }
+                if (pushResult.hasException()) {
+                    Throwable ex = pushResult.exception();
+                    queueManager.emitLog(new QueueLogEvent(
+                            QueueLogEvent.Level.ERROR,
+                            QueueLogEvent.Category.DISPATCH_ERROR,
+                            queue.getConnectionName(),
+                            targetQueue,
+                            null,
+                            handlerName,
+                            payload.getTraceId(),
+                            0,
+                            "Failed to push job '" + handlerName + "' to queue '" + targetQueue + "': " + ex.getMessage(),
+                            ex,
+                            true
+                    ));
+                }
+                return DispatchResult.failed(
+                        queue.getConnectionName(),
+                        targetQueue,
+                        handlerName,
+                        payload.getTraceId(),
+                        pushResult.exception()
+                );
+            }
+
+            String jobId = pushResult.jobId();
             payload.setId(jobId != null ? jobId : payload.getId());
 
             QueueEvent dispatchedEvent = QueueEvent.ofPayload(
@@ -360,7 +435,7 @@ public class QueueDispatcher {
                 }
             }
 
-            return jobId;
+            return DispatchResult.success(jobId, queue.getConnectionName(), targetQueue, handlerName, payload.getTraceId());
 
         }
     }

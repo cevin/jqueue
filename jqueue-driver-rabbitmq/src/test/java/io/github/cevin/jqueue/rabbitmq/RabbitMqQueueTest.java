@@ -46,7 +46,7 @@ class RabbitMqQueueTest {
             JobPayload payload = JobPayload.builder().id("r1").handler("demo").data("x").build();
             String raw = manager.getSerializer().serializePayload(payload);
 
-            assertEquals("r1", queue.push("tasks", payload));
+            assertEquals("r1", queue.push("tasks", payload).jobId());
             verify(channel).queueDeclare("tasks", true, false, false, null);
             verify(channel).basicPublish(eq(""), eq("tasks"), any(AMQP.BasicProperties.class), any(byte[].class));
 

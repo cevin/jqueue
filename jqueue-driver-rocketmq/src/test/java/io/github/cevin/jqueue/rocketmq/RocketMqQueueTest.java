@@ -65,7 +65,7 @@ class RocketMqQueueTest {
             JobPayload payload = JobPayload.builder().id("rk1").handler("order").data("ok").build();
             String raw = manager.getSerializer().serializePayload(payload);
 
-            assertEquals("MSG-1", queue.later("orders-topic", Duration.ofSeconds(10), payload));
+            assertEquals("MSG-1", queue.later("orders-topic", Duration.ofSeconds(10), payload).jobId());
             ArgumentCaptor<Message> captor = ArgumentCaptor.forClass(Message.class);
             verify(producer).send(captor.capture());
             assertEquals("orders-topic", captor.getValue().getTopic());

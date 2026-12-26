@@ -170,7 +170,8 @@ class QueueCoreTest {
             String jobId = manager.dispatcher()
                     .dispatch("echo", "ping")
                     .onConnection("custom")
-                    .send();
+                    .send()
+                    .jobId();
 
             QueueWorker worker = manager.createWorker("custom", "default", WorkerOptions.defaults());
             assertTrue(worker.runNextJob());
@@ -420,13 +421,17 @@ class QueueCoreTest {
 
             manager.getConsumerRegistry().register("audit", (payload, ctx) -> events.add("HANDLE:" + payload));
 
-            // Blocked dispatch should return null and never enqueue
-            assertNull(manager.dispatcher().dispatch("audit", "blocked").onQueue("q1").send());
+            // Blocked dispatch should return CANCELLED and never enqueue
+            var blocked = manager.dispatcher().dispatch("audit", "blocked").onQueue("q1").send();
+            assertFalse(blocked.isSuccess());
+            assertEquals(io.github.cevin.jqueue.core.job.DispatchResult.Status.CANCELLED, blocked.status());
+            assertFalse(blocked.hasException());
             assertEquals(0L, manager.connection("memory").size("q1"));
 
             // Normal dispatch triggers full sequence
-            String id = manager.dispatcher().dispatch("audit", "ok").onQueue("q1").send();
-            assertNotNull(id);
+            var res = manager.dispatcher().dispatch("audit", "ok").onQueue("q1").send();
+            assertTrue(res.isSuccess());
+            assertNotNull(res.jobId());
 
             QueueWorker worker = manager.createWorker("memory", "q1", WorkerOptions.defaults());
             assertTrue(worker.runNextJob());
@@ -435,7 +440,7 @@ class QueueCoreTest {
             worker.stop();
 
             assertTrue(events.contains("DISPATCHING:q1:audit:ok"));
-            assertTrue(events.contains("DISPATCHED:" + id + ":q1"));
+            assertTrue(events.contains("DISPATCHED:" + res.jobId() + ":q1"));
             assertTrue(events.contains("RECEIVED:q1:audit"));
             assertTrue(events.contains("STARTING:audit:ok"));
             assertTrue(events.contains("HANDLE:ok"));
@@ -547,8 +552,9 @@ class QueueCoreTest {
             manager.setBeanResolver(type -> type == GreetingService.class ? service : null);
 
             // Laravel-style: dispatch(new Job()) with zero consumer registration
-            String id = manager.dispatcher().dispatch(new SendGreetingJob("Cevin"));
-            assertNotNull(id);
+            var res = manager.dispatcher().dispatch(new SendGreetingJob("Cevin"));
+            assertTrue(res.isSuccess());
+            assertNotNull(res.jobId());
 
             QueueWorker worker = manager.createWorker("memory", "default", WorkerOptions.defaults());
             assertTrue(worker.runNextJob());

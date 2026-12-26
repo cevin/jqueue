@@ -96,13 +96,34 @@ public class DatabaseJobLockProvider implements JobLockProvider {
                     ins.setLong(2, expiresAtSec);
                     ins.executeUpdate();
                     return true;
-                } catch (SQLException dup) {
-                    return false;
+                } catch (SQLException ex) {
+                    if (isDuplicateKeyException(ex)) {
+                        return false;
+                    }
+                    throw ex;
                 }
             });
         } catch (SQLException e) {
             throw new QueueException("Failed to acquire lock for key: " + key, e);
         }
+
+    }
+
+    /**
+     * Checks whether a {@link SQLException} represents a unique/primary key conflict.
+     * Supports SQL standard state {@code 23xxx} (MySQL, PostgreSQL, H2, Oracle, SQL Server, DB2)
+     * as well as SQLite's {@code SQLITE_CONSTRAINT} ({@code errorCode == 19}).
+     */
+    protected boolean isDuplicateKeyException(SQLException ex) {
+
+        String state = ex.getSQLState();
+
+        if (state != null && state.startsWith("23")) {
+            return true;
+        }
+
+        String message = ex.getMessage();
+        return ex.getErrorCode() == 19 && message != null && message.toLowerCase().contains("constraint");
 
     }
 

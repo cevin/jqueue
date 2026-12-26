@@ -1,5 +1,6 @@
 package io.github.cevin.jqueue.core.flow;
 
+import io.github.cevin.jqueue.core.job.DispatchResult;
 import io.github.cevin.jqueue.core.job.Job;
 import io.github.cevin.jqueue.core.queue.Queue;
 import io.github.cevin.jqueue.core.QueueDispatcher;
@@ -87,7 +88,7 @@ public final class JobChain {
 
     }
 
-    public String dispatch() {
+    public DispatchResult dispatch() {
 
         if (steps.isEmpty()) {
             throw new IllegalArgumentException("JobChain must contain at least one step");
@@ -142,7 +143,7 @@ public final class JobChain {
 
     }
 
-    private static String dispatchStep(QueueManager manager,
+    private static DispatchResult dispatchStep(QueueManager manager,
                                        List<ChainStep> steps,
                                        String stepsJson,
                                        int index,
