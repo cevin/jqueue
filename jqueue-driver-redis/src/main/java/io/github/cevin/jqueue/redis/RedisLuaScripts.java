@@ -100,4 +100,19 @@ public final class RedisLuaScripts {
             end
             return #val
             """;
+
+    /**
+     * Atomically claims and removes up to ARGV[2] due delayed payloads
+     * (score <= ARGV[1]) from a ZSet, used by {@link RedisDelayedJobStore}.
+     * KEYS[1]: delayed ZSet
+     * ARGV[1]: current unix timestamp in seconds
+     * ARGV[2]: max items to claim
+     */
+    public static final String CLAIM_DUE_DELAYED = """
+            local val = redis.call('zrangebyscore', KEYS[1], '-inf', ARGV[1], 'LIMIT', 0, tonumber(ARGV[2]))
+            if (#val > 0) then
+                redis.call('zrem', KEYS[1], unpack(val))
+            end
+            return val
+            """;
 }

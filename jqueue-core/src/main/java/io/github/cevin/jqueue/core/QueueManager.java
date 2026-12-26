@@ -9,6 +9,7 @@ import io.github.cevin.jqueue.core.admin.DefaultQueueAdmin;
 import io.github.cevin.jqueue.core.admin.QueueAdmin;
 import io.github.cevin.jqueue.core.consumer.ConsumerRegistry;
 import io.github.cevin.jqueue.core.consumer.QueueJob;
+import io.github.cevin.jqueue.core.delay.DelayedJobStore;
 import io.github.cevin.jqueue.core.event.QueueInterceptor;
 import io.github.cevin.jqueue.core.event.QueueLogEvent;
 import io.github.cevin.jqueue.core.failed.FailedJobProvider;
@@ -81,6 +82,7 @@ public class QueueManager implements AutoCloseable {
     private ConsumerRegistry consumerRegistry;
     private FailedJobProvider failedJobProvider;
     private JobLockProvider jobLockProvider;
+    private DelayedJobStore delayedJobStore;
     private JobBatchRepository batchRepository;
     private DispatchTransactionSupport transactionSupport;
     private HttpTransport httpTransport;
@@ -399,6 +401,17 @@ public class QueueManager implements AutoCloseable {
     public QueueManager setJobLockProvider(JobLockProvider jobLockProvider) {
 
         this.jobLockProvider = Objects.requireNonNull(jobLockProvider, "jobLockProvider must not be null");
+        return this;
+
+    }
+
+    public DelayedJobStore getDelayedJobStore() {
+        return delayedJobStore;
+    }
+
+    public QueueManager setDelayedJobStore(DelayedJobStore delayedJobStore) {
+
+        this.delayedJobStore = delayedJobStore;
         return this;
 
     }

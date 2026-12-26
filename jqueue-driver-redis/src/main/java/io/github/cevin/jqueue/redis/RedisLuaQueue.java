@@ -21,7 +21,17 @@ public class RedisLuaQueue extends AbstractRedisQueue {
                          JobSerializer serializer,
                          RedisClientAdapter client,
                          String keyPrefix) {
-        super(connectionName, defaultQueue, retryAfter, serializer, client, keyPrefix);
+        this(connectionName, defaultQueue, retryAfter, serializer, client, keyPrefix, 0L);
+    }
+
+    public RedisLuaQueue(String connectionName,
+                         String defaultQueue,
+                         Duration retryAfter,
+                         JobSerializer serializer,
+                         RedisClientAdapter client,
+                         String keyPrefix,
+                         long migrateIntervalMillis) {
+        super(connectionName, defaultQueue, retryAfter, serializer, client, keyPrefix, migrateIntervalMillis);
     }
 
     public RedisLuaQueue(String connectionName,
@@ -75,8 +85,10 @@ public class RedisLuaQueue extends AbstractRedisQueue {
         long nowMillis = Instant.now().toEpochMilli();
         long reservedUntil = nowMillis + getRetryAfter().toMillis();
 
-        migrateExpired(delayed, readyKey, nowMillis);
-        migrateExpired(reserved, readyKey, nowMillis);
+        if (shouldMigrateNow(nowMillis)) {
+            migrateExpired(delayed, readyKey, nowMillis);
+            migrateExpired(reserved, readyKey, nowMillis);
+        }
 
         List<String> list = getClient().evalList(
                 RedisLuaScripts.POP_AND_RESERVE,

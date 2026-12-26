@@ -6,6 +6,7 @@ import redis.clients.jedis.JedisPool;
 
 import java.time.Duration;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Shared base class for both {@link RedisLuaQueue} and {@link RedisStreamQueue}.
@@ -17,6 +18,8 @@ public abstract class AbstractRedisQueue extends AbstractQueue {
     private final RedisClientAdapter client;
     private final String keyPrefix;
     private final Duration retryAfter;
+    private final long migrateIntervalMillis;
+    private final AtomicLong lastMigrateMillis = new AtomicLong(0L);
 
     protected AbstractRedisQueue(String connectionName,
                                  String defaultQueue,
@@ -24,11 +27,22 @@ public abstract class AbstractRedisQueue extends AbstractQueue {
                                  JobSerializer serializer,
                                  RedisClientAdapter client,
                                  String keyPrefix) {
+        this(connectionName, defaultQueue, retryAfter, serializer, client, keyPrefix, 0L);
+    }
+
+    protected AbstractRedisQueue(String connectionName,
+                                 String defaultQueue,
+                                 Duration retryAfter,
+                                 JobSerializer serializer,
+                                 RedisClientAdapter client,
+                                 String keyPrefix,
+                                 long migrateIntervalMillis) {
 
         super(connectionName, defaultQueue, serializer);
         this.client = Objects.requireNonNull(client, "client must not be null");
         this.retryAfter = (retryAfter == null || retryAfter.isNegative()) ? Duration.ofSeconds(90) : retryAfter;
         this.keyPrefix = (keyPrefix == null || keyPrefix.isBlank()) ? "jqueue:" : keyPrefix;
+        this.migrateIntervalMillis = Math.max(0L, migrateIntervalMillis);
 
     }
 
@@ -55,6 +69,30 @@ public abstract class AbstractRedisQueue extends AbstractQueue {
 
     public Duration getRetryAfter() {
         return retryAfter;
+    }
+
+    public long getMigrateIntervalMillis() {
+        return migrateIntervalMillis;
+    }
+
+    /**
+     * Checks whether the configured {@code migrateIntervalMillis} has elapsed so expired
+     * delayed/reserved migrations run at a controlled cadence instead of every pop.
+     */
+    protected boolean shouldMigrateNow(long nowMillis) {
+
+        if (migrateIntervalMillis <= 0L) {
+            return true;
+        }
+
+        long prev = lastMigrateMillis.get();
+
+        if (nowMillis - prev < migrateIntervalMillis) {
+            return false;
+        }
+
+        return lastMigrateMillis.compareAndSet(prev, nowMillis);
+
     }
 
     protected String queueKey(String queue) {

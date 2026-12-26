@@ -37,8 +37,23 @@ public class RedisStreamQueue extends AbstractRedisQueue {
                             String consumerName,
                             long blockMillis,
                             boolean deleteOnAck) {
+        this(connectionName, defaultQueue, retryAfter, serializer, client, keyPrefix,
+                consumerGroup, consumerName, blockMillis, deleteOnAck, 0L);
+    }
 
-        super(connectionName, defaultQueue, retryAfter, serializer, client, keyPrefix);
+    public RedisStreamQueue(String connectionName,
+                            String defaultQueue,
+                            Duration retryAfter,
+                            JobSerializer serializer,
+                            RedisClientAdapter client,
+                            String keyPrefix,
+                            String consumerGroup,
+                            String consumerName,
+                            long blockMillis,
+                            boolean deleteOnAck,
+                            long migrateIntervalMillis) {
+
+        super(connectionName, defaultQueue, retryAfter, serializer, client, keyPrefix, migrateIntervalMillis);
         this.consumerGroup = (consumerGroup == null || consumerGroup.isBlank()) ? "jqueue-group" : consumerGroup;
         this.consumerName = (consumerName == null || consumerName.isBlank())
                 ? "worker-" + UUID.randomUUID().toString().substring(0, 8) : consumerName;
@@ -113,7 +128,9 @@ public class RedisStreamQueue extends AbstractRedisQueue {
         String key = streamKey(queue);
         long nowMillis = Instant.now().toEpochMilli();
         ensureConsumerGroup(key);
-        migrateDelayedToStream(delayedKey(queue), key, nowMillis);
+        if (shouldMigrateNow(nowMillis)) {
+            migrateDelayedToStream(delayedKey(queue), key, nowMillis);
+        }
 
         RedisClientAdapter.StreamMessage reclaimed = getClient().claimExpired(
                 key, consumerGroup, consumerName, getRetryAfter().toMillis()

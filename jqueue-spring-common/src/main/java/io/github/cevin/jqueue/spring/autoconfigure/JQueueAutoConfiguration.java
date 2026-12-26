@@ -17,6 +17,7 @@ import io.github.cevin.jqueue.core.lock.InMemoryJobLockProvider;
 import io.github.cevin.jqueue.core.serialization.JacksonJobSerializer;
 import io.github.cevin.jqueue.core.http.JdkHttpTransport;
 import io.github.cevin.jqueue.core.flow.JobBatchRepository;
+import io.github.cevin.jqueue.core.delay.DelayedJobStore;
 import io.github.cevin.jqueue.core.lock.JobLockProvider;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 import io.github.cevin.jqueue.core.spi.NamedQueueConnector;
@@ -32,7 +33,8 @@ import io.github.cevin.jqueue.database.DatabaseQueueServiceProvider;
 import io.github.cevin.jqueue.database.JdbcConnectionProvider;
 import io.github.cevin.jqueue.rabbitmq.RabbitMqQueueServiceProvider;
 import io.github.cevin.jqueue.redis.RedisClientAdapter;
-import io.github.cevin.jqueue.redis.RedisQueueServiceProvider;
+import io.github.cevin.jqueue.redis.RedisLuaQueueServiceProvider;
+import io.github.cevin.jqueue.redis.RedisStreamQueueServiceProvider;
 import io.github.cevin.jqueue.rocketmq.RocketMqQueueServiceProvider;
 import io.github.cevin.jqueue.sqs.SqsQueueServiceProvider;
 import org.springframework.beans.factory.ObjectProvider;
@@ -115,6 +117,7 @@ public class JQueueAutoConfiguration {
                                       ApplicationContext applicationContext,
                                       ObjectProvider<WorkerFactory> workerFactoryProvider,
                                       ObjectProvider<WorkerExecutorFactory> workerExecutorFactoryProvider,
+                                      ObjectProvider<DelayedJobStore> delayedJobStoreProvider,
                                       ObjectProvider<List<QueueServiceProvider>> providers,
                                       ObjectProvider<List<NamedQueueConnector>> namedConnectors,
                                       ObjectProvider<List<WorkerListener>> listeners,
@@ -124,6 +127,12 @@ public class JQueueAutoConfiguration {
         manager.setConsumerRegistry(consumerRegistry);
         manager.setFailedJobProvider(failedJobProvider);
         manager.setJobLockProvider(jobLockProvider);
+        DelayedJobStore delayedJobStore = delayedJobStoreProvider.getIfAvailable();
+
+        if (delayedJobStore != null) {
+            manager.setDelayedJobStore(delayedJobStore);
+        }
+
         manager.setBatchRepository(batchRepository);
         manager.setTransactionSupport(transactionSupport);
         manager.setHttpTransport(httpTransport);
@@ -349,13 +358,32 @@ public class JQueueAutoConfiguration {
     }
 
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(RedisQueueServiceProvider.class)
+    @ConditionalOnClass({RedisLuaQueueServiceProvider.class, RedisStreamQueueServiceProvider.class})
     static class RedisDriverAutoConfiguration {
         @Bean
-        @ConditionalOnMissingBean(name = "redisQueueServiceProvider")
-        public QueueServiceProvider redisQueueServiceProvider(
+        @ConditionalOnMissingBean(name = "redisLuaQueueServiceProvider")
+        public QueueServiceProvider redisLuaQueueServiceProvider(
                 ObjectProvider<RedisClientAdapter> redisClientAdapter,
                 ApplicationContext applicationContext) {
+
+            RedisClientAdapter adapter = resolveAdapter(redisClientAdapter, applicationContext);
+            return new RedisLuaQueueServiceProvider(adapter);
+
+        }
+
+        @Bean
+        @ConditionalOnMissingBean(name = "redisStreamQueueServiceProvider")
+        public QueueServiceProvider redisStreamQueueServiceProvider(
+                ObjectProvider<RedisClientAdapter> redisClientAdapter,
+                ApplicationContext applicationContext) {
+
+            RedisClientAdapter adapter = resolveAdapter(redisClientAdapter, applicationContext);
+            return new RedisStreamQueueServiceProvider(adapter);
+
+        }
+
+        private static RedisClientAdapter resolveAdapter(ObjectProvider<RedisClientAdapter> redisClientAdapter,
+                                                         ApplicationContext applicationContext) {
 
             RedisClientAdapter adapter = redisClientAdapter.getIfAvailable();
 
@@ -363,7 +391,7 @@ public class JQueueAutoConfiguration {
                 adapter = SpringRedisConnectionBridge.resolveFromContext(applicationContext);
             }
 
-            return new RedisQueueServiceProvider(adapter);
+            return adapter;
 
         }
     }
@@ -528,6 +556,34 @@ public class JQueueAutoConfiguration {
         public QueueServiceProvider cloudflareQueueServiceProvider(
                 ObjectProvider<CloudflareQueueClient> cloudflareClient) {
             return new CloudflareQueueServiceProvider(cloudflareClient.getIfAvailable());
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "io.github.cevin.jqueue.kafka.KafkaQueueServiceProvider")
+    static class KafkaDriverAutoConfiguration {
+        @Bean
+        @ConditionalOnMissingBean(name = "kafkaQueueServiceProvider")
+        public QueueServiceProvider kafkaQueueServiceProvider(
+                ApplicationContext context,
+                ObjectProvider<DelayedJobStore> delayedJobStoreProvider) {
+            return KafkaClientLookup.createProvider(context, delayedJobStoreProvider.getIfAvailable());
+        }
+    }
+
+    static final class KafkaClientLookup {
+        private KafkaClientLookup() {
+        }
+
+        @SuppressWarnings("unchecked")
+        static QueueServiceProvider createProvider(ApplicationContext context, DelayedJobStore delayedStore) {
+
+            org.apache.kafka.clients.producer.KafkaProducer<String, String> producer =
+                    context.getBeanProvider(org.apache.kafka.clients.producer.KafkaProducer.class).getIfAvailable();
+            org.apache.kafka.clients.consumer.KafkaConsumer<String, String> consumer =
+                    context.getBeanProvider(org.apache.kafka.clients.consumer.KafkaConsumer.class).getIfAvailable();
+            return new io.github.cevin.jqueue.kafka.KafkaQueueServiceProvider(producer, consumer, delayedStore);
+
         }
     }
 }

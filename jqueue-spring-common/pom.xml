@@ -84,6 +84,16 @@
             <optional>true</optional>
         </dependency>
         <dependency>
+            <groupId>io.github.cevin</groupId>
+            <artifactId>jqueue-driver-kafka</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.kafka</groupId>
+            <artifactId>kafka-clients</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>sqs</artifactId>
             <optional>true</optional>

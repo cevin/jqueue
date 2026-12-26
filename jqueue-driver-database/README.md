@@ -71,12 +71,18 @@ jqueue:
 - 自动复用 Spring 的 `DataSource` Bean（在存在 `spring-jdbc` 时通过 `DataSourceUtils` 参与 `@Transactional` 事务）。
 - 若声明自定义 `@Bean DatabaseJobStore`，会优先替代默认的 `JdbcDatabaseJobStore`。
 
-## 分布式锁
+## 分布式锁与延迟任务存储
 
-`DatabaseJobLockProvider`（基于 `jqueue_locks` 表，秒级 `expires_at`）：
+- `DatabaseJobLockProvider`（基于 `jqueue_locks` 表，秒级 `expires_at`）：
 
 ```java
 manager.setJobLockProvider(new DatabaseJobLockProvider(dataSource));
+```
+
+- `DatabaseDelayedJobStore`（基于 `jqueue_delayed_jobs` 表，秒级 `available_at`，可搭配 Kafka 等驱动使用）：
+
+```java
+manager.setDelayedJobStore(new DatabaseDelayedJobStore(dataSource));
 ```
 
 ## 参考建表 SQL

@@ -36,6 +36,7 @@
         <module>jqueue-driver-rocketmq</module>
         <module>jqueue-driver-sqs</module>
         <module>jqueue-driver-cloudflare</module>
+        <module>jqueue-driver-kafka</module>
         <module>jqueue-spring-common</module>
         <module>jqueue-spring-boot3-starter</module>
         <module>jqueue-spring-boot4-starter</module>
@@ -58,6 +59,7 @@
         <amqp-client.version>5.24.0</amqp-client.version>
         <rocketmq-client.version>5.3.1</rocketmq-client.version>
         <aws-sdk-sqs.version>2.29.52</aws-sdk-sqs.version>
+        <kafka-clients.version>3.9.0</kafka-clients.version>
 
         <!-- Spring Boot versions used by dedicated starters -->
         <spring-boot3.version>3.5.16</spring-boot3.version>
@@ -110,6 +112,11 @@
             <dependency>
                 <groupId>io.github.cevin</groupId>
                 <artifactId>jqueue-driver-cloudflare</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.cevin</groupId>
+                <artifactId>jqueue-driver-kafka</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -167,6 +174,11 @@
                 <groupId>software.amazon.awssdk</groupId>
                 <artifactId>sqs</artifactId>
                 <version>${aws-sdk-sqs.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.kafka</groupId>
+                <artifactId>kafka-clients</artifactId>
+                <version>${kafka-clients.version}</version>
             </dependency>
 
             <!-- Testing -->

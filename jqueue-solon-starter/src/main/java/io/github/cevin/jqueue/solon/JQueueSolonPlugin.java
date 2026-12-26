@@ -8,6 +8,7 @@ import io.github.cevin.jqueue.core.failed.InMemoryFailedJobProvider;
 import io.github.cevin.jqueue.core.serialization.JacksonJobSerializer;
 import io.github.cevin.jqueue.core.flow.JobBatchRepository;
 import io.github.cevin.jqueue.core.job.JobContext;
+import io.github.cevin.jqueue.core.delay.DelayedJobStore;
 import io.github.cevin.jqueue.core.lock.JobLockProvider;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 import io.github.cevin.jqueue.core.spi.NamedQueueConnector;
@@ -108,6 +109,12 @@ public class JQueueSolonPlugin implements Plugin {
 
             if (lockProvider != null) {
                 queueManager.setJobLockProvider(lockProvider);
+            }
+
+            DelayedJobStore delayedJobStore = context.getBean(DelayedJobStore.class);
+
+            if (delayedJobStore != null) {
+                queueManager.setDelayedJobStore(delayedJobStore);
             }
 
             JobBatchRepository batchRepo = context.getBean(JobBatchRepository.class);
@@ -406,19 +413,33 @@ public class JQueueSolonPlugin implements Plugin {
 
                     return new io.github.cevin.jqueue.database.DatabaseQueueServiceProvider(cp, store, false);
                 });
-        tryRegisterProvider(manager, "io.github.cevin.jqueue.redis.RedisQueueServiceProvider",
+        tryRegisterProvider(manager, "io.github.cevin.jqueue.redis.RedisLuaQueueServiceProvider",
                 () -> {
                     io.github.cevin.jqueue.redis.RedisClientAdapter adapter =
                             context.getBean(io.github.cevin.jqueue.redis.RedisClientAdapter.class);
 
                     if (adapter != null) {
-                        return new io.github.cevin.jqueue.redis.RedisQueueServiceProvider(adapter);
+                        return new io.github.cevin.jqueue.redis.RedisLuaQueueServiceProvider(adapter);
                     }
 
                     redis.clients.jedis.JedisPool pool = context.getBean(redis.clients.jedis.JedisPool.class);
                     return pool != null
-                            ? new io.github.cevin.jqueue.redis.RedisQueueServiceProvider(pool)
-                            : new io.github.cevin.jqueue.redis.RedisQueueServiceProvider();
+                            ? new io.github.cevin.jqueue.redis.RedisLuaQueueServiceProvider(pool)
+                            : new io.github.cevin.jqueue.redis.RedisLuaQueueServiceProvider();
+                });
+        tryRegisterProvider(manager, "io.github.cevin.jqueue.redis.RedisStreamQueueServiceProvider",
+                () -> {
+                    io.github.cevin.jqueue.redis.RedisClientAdapter adapter =
+                            context.getBean(io.github.cevin.jqueue.redis.RedisClientAdapter.class);
+
+                    if (adapter != null) {
+                        return new io.github.cevin.jqueue.redis.RedisStreamQueueServiceProvider(adapter);
+                    }
+
+                    redis.clients.jedis.JedisPool pool = context.getBean(redis.clients.jedis.JedisPool.class);
+                    return pool != null
+                            ? new io.github.cevin.jqueue.redis.RedisStreamQueueServiceProvider(pool)
+                            : new io.github.cevin.jqueue.redis.RedisStreamQueueServiceProvider();
                 });
         tryRegisterProvider(manager, "io.github.cevin.jqueue.rabbitmq.RabbitMqQueueServiceProvider",
                 () -> {
@@ -467,6 +488,15 @@ public class JQueueSolonPlugin implements Plugin {
                     io.github.cevin.jqueue.cloudflare.CloudflareQueueClient client =
                             context.getBean(io.github.cevin.jqueue.cloudflare.CloudflareQueueClient.class);
                     return new io.github.cevin.jqueue.cloudflare.CloudflareQueueServiceProvider(client);
+                });
+        tryRegisterProvider(manager, "io.github.cevin.jqueue.kafka.KafkaQueueServiceProvider",
+                () -> {
+                    org.apache.kafka.clients.producer.KafkaProducer producer =
+                            context.getBean(org.apache.kafka.clients.producer.KafkaProducer.class);
+                    org.apache.kafka.clients.consumer.KafkaConsumer consumer =
+                            context.getBean(org.apache.kafka.clients.consumer.KafkaConsumer.class);
+                    DelayedJobStore delayedStore = context.getBean(DelayedJobStore.class);
+                    return new io.github.cevin.jqueue.kafka.KafkaQueueServiceProvider(producer, consumer, delayedStore);
                 });
 
     }

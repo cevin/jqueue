@@ -1,10 +1,10 @@
 package io.github.cevin.jqueue.redis;
 
+import io.github.cevin.jqueue.core.QueueManager;
 import io.github.cevin.jqueue.core.job.Job;
 import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.queue.Queue;
 import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
-import io.github.cevin.jqueue.core.QueueManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -25,13 +25,13 @@ class RedisQueueTest {
     private RedisClientAdapter clientAdapter;
 
     @Test
-    void luaModePushesPopsReleasesAndDeletes() {
+    void luaDriverPushesPopsReleasesAndDeletes() {
         try (QueueManager manager = new QueueManager()) {
-            manager.registerProvider(new RedisQueueServiceProvider(clientAdapter));
+            manager.registerProvider(new RedisLuaQueueServiceProvider(clientAdapter));
             manager.boot();
-            manager.addConnectionConfig(QueueConnectionConfig.builder("redis-lua", "redis")
-                    .option("mode", "lua")
+            manager.addConnectionConfig(QueueConnectionConfig.builder("redis-lua", "redis-lua")
                     .option("prefix", "app:")
+                    .option("migrateIntervalMillis", 0L)
                     .build());
 
             Queue queue = manager.connection("redis-lua");
@@ -66,16 +66,16 @@ class RedisQueueTest {
     }
 
     @Test
-    void streamModePushesReadsAcksAndUsesDelayedZSet() {
+    void streamDriverPushesReadsAcksAndThrottlesDelayedMigration() {
         try (QueueManager manager = new QueueManager()) {
-            manager.registerProvider(new RedisQueueServiceProvider(clientAdapter));
+            manager.registerProvider(new RedisStreamQueueServiceProvider(clientAdapter));
             manager.boot();
-            manager.addConnectionConfig(QueueConnectionConfig.builder("redis-stream", "redis")
-                    .option("mode", "stream")
+            manager.addConnectionConfig(QueueConnectionConfig.builder("redis-stream", "redis-stream")
                     .option("prefix", "app:")
                     .option("consumerGroup", "grp-a")
                     .option("consumerName", "node-1")
                     .option("blockMillis", 0L)
+                    .option("migrateIntervalMillis", 60_000L)
                     .build());
 
             Queue queue = manager.connection("redis-stream");
@@ -106,6 +106,10 @@ class RedisQueueTest {
             assertEquals(entryId, job.getJobId());
             assertEquals(1, job.attempts());
 
+            // Second immediate pop within migrateIntervalMillis must NOT re-run migration Lua
+            queue.pop("jobs");
+            verify(clientAdapter, times(1)).evalLong(eq(RedisLuaScripts.MIGRATE_EXPIRED_TO_STREAM), anyList(), anyList());
+
             job.delete();
             verify(clientAdapter).xack("app:jobs:stream", "grp-a", entryId);
             verify(clientAdapter).xdel("app:jobs:stream", entryId);
@@ -114,6 +118,22 @@ class RedisQueueTest {
             when(clientAdapter.zcard("app:jobs:delayed")).thenReturn(2L);
             assertEquals(5L, queue.size("jobs"));
         }
+    }
+
+    @Test
+    void redisDelayedJobStoreStoresAndAtomicallyClaimsDue() {
+        RedisDelayedJobStore store = new RedisDelayedJobStore(clientAdapter, "delay:");
+        store.store("orders", "{\"id\":\"1\"}", 1000L);
+        verify(clientAdapter).zadd("delay:orders", 1000.0d, "{\"id\":\"1\"}");
+
+        when(clientAdapter.evalList(eq(RedisLuaScripts.CLAIM_DUE_DELAYED), eq(List.of("delay:orders")), eq(List.of("1001", "50"))))
+                .thenReturn(List.of("{\"id\":\"1\"}"));
+
+        List<String> claimed = store.claimDue("orders", 1001L, 50);
+        assertEquals(List.of("{\"id\":\"1\"}"), claimed);
+
+        when(clientAdapter.zcard("delay:orders")).thenReturn(0L);
+        assertEquals(0L, store.count("orders"));
     }
 
     @Test
