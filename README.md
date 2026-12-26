@@ -53,7 +53,7 @@
     <server>
       <id>github</id>
       <username>你的GitHub用户名</username>
-      <password>你的GITHUB_TOKEN</password>
+      <password>你的GITHUB_TOKEN</password> <!-- 需要 Personal Access Token，且具有 read:packages 权限 -->
     </server>
   </servers>
   ```
@@ -662,6 +662,70 @@ io.github.cevin.jqueue
 ├── core.worker          消费引擎（QueueWorker、WorkerFactory、WorkerExecutorFactory、WorkerOptions、WorkerListener）
 ├── memory               内置内存驱动
 └── sync                 内置同步驱动
+```
+
+## 从 GitHub Packages 拉取依赖
+
+**1. Maven `~/.m2/settings.xml`**
+```xml
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0
+                              https://maven.apache.org/xsd/settings-1.0.0.xsd">
+  <servers>
+    <server>
+      <id>github</id>
+      <username>你的GitHub用户名</username>
+      <!-- 需要 Personal Access Token，且具有 read:packages 权限 -->
+      <password>你的TOKEN</password>
+    </server>
+  </servers>
+</settings>
+```
+
+**2. Maven `pom.xml`**（`repository.id` 需与 `settings.xml` 中的 `server.id` 一致）
+```xml
+<repositories>
+  <repository>
+    <id>github</id>
+    <url>https://maven.pkg.github.com/cevin/jqueue</url>
+  </repository>
+</repositories>
+
+<dependencies>
+  <dependency>
+    <groupId>io.github.cevin</groupId>
+    <artifactId>jqueue-spring-boot3-starter</artifactId> <!-- Boot 4 使用 jqueue-spring-boot4-starter -->
+    <version>0.0.1</version>
+  </dependency>
+  <!-- 按需引入驱动 -->
+  <dependency>
+    <groupId>io.github.cevin</groupId>
+    <artifactId>jqueue-driver-redis-lua</artifactId>
+    <version>0.0.1</version>
+  </dependency>
+</dependencies>
+```
+
+**3. Gradle `build.gradle.kts`**
+```kotlin
+repositories {
+    maven {
+        url = uri("https://maven.pkg.github.com/cevin/jqueue")
+        credentials {
+            username = providers.gradleProperty("gpr.user").orElse(System.getenv("GITHUB_ACTOR")).orNull
+            // 需要 Personal Access Token，且具有 read:packages 权限
+            password = providers.gradleProperty("gpr.key").orElse(System.getenv("GITHUB_TOKEN")).orNull
+        }
+    }
+    mavenCentral()
+}
+
+dependencies {
+    implementation("io.github.cevin:jqueue-spring-boot3-starter:0.0.1") // Boot 4 使用 jqueue-spring-boot4-starter
+    // 按需引入驱动
+    implementation("io.github.cevin:jqueue-driver-redis-lua:0.0.1")
+}
 ```
 
 ## 许可证
