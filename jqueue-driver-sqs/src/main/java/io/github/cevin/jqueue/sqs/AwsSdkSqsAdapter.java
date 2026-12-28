@@ -15,6 +15,8 @@ import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 import software.amazon.awssdk.services.sqs.model.SendMessageResponse;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -61,18 +63,38 @@ public class AwsSdkSqsAdapter implements SqsOperations {
     @Override
     public ReceivedMessage receiveOne(String queueUrl, int waitTimeSeconds) {
 
+        List<ReceivedMessage> batch = receiveBatch(queueUrl, waitTimeSeconds, 1);
+        return batch.isEmpty() ? null : batch.get(0);
+
+    }
+
+    @Override
+    public List<ReceivedMessage> receiveBatch(String queueUrl, int waitTimeSeconds, int maxMessages) {
+
+        int clampedBatch = Math.max(1, Math.min(MAX_RECEIVE_BATCH_SIZE, maxMessages));
         ReceiveMessageResponse response = sqsClient.receiveMessage(ReceiveMessageRequest.builder()
                 .queueUrl(queueUrl)
-                .maxNumberOfMessages(1)
+                .maxNumberOfMessages(clampedBatch)
                 .waitTimeSeconds(waitTimeSeconds)
                 .messageSystemAttributeNames(MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT)
                 .build());
 
         if (response == null || !response.hasMessages() || response.messages().isEmpty()) {
-            return null;
+            return List.of();
         }
 
-        Message msg = response.messages().get(0);
+        List<ReceivedMessage> received = new ArrayList<>(response.messages().size());
+
+        for (Message msg : response.messages()) {
+            received.add(toReceivedMessage(msg));
+        }
+
+        return received;
+
+    }
+
+    private ReceivedMessage toReceivedMessage(Message msg) {
+
         int attempts = 1;
         String count = msg.attributes().get(MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT);
 

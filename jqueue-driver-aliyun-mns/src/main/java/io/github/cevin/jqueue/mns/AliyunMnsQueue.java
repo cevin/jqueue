@@ -6,7 +6,13 @@ import io.github.cevin.jqueue.core.queue.AbstractQueue;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Pure Java Aliyun Message Service (MNS) queue driver backed by {@link AliyunMnsClient}.
@@ -17,6 +23,9 @@ public class AliyunMnsQueue extends AbstractQueue {
     private final boolean ownsClient;
     private final int waitSeconds;
     private final int priority;
+    private final int pullBatchSize;
+    private final ReentrantLock pollLock = new ReentrantLock();
+    private final Map<String, BlockingQueue<AliyunMnsClient.ReceivedMessage>> buffers = new ConcurrentHashMap<>();
 
     public AliyunMnsQueue(String connectionName,
                           String defaultQueue,
@@ -25,17 +34,33 @@ public class AliyunMnsQueue extends AbstractQueue {
                           boolean ownsClient,
                           int waitSeconds,
                           int priority) {
+        this(connectionName, defaultQueue, serializer, client, ownsClient, waitSeconds, priority, 1);
+    }
+
+    public AliyunMnsQueue(String connectionName,
+                          String defaultQueue,
+                          JobSerializer serializer,
+                          AliyunMnsClient client,
+                          boolean ownsClient,
+                          int waitSeconds,
+                          int priority,
+                          int pullBatchSize) {
 
         super(connectionName, defaultQueue, serializer);
         this.client = Objects.requireNonNull(client, "client must not be null");
         this.ownsClient = ownsClient;
         this.waitSeconds = Math.min(30, Math.max(0, waitSeconds));
         this.priority = Math.min(16, Math.max(1, priority));
+        this.pullBatchSize = Math.max(1, Math.min(AliyunMnsClient.MAX_RECEIVE_BATCH_SIZE, pullBatchSize));
 
     }
 
     public AliyunMnsClient getClient() {
         return client;
+    }
+
+    public int getPullBatchSize() {
+        return pullBatchSize;
     }
 
     @Override
@@ -67,7 +92,8 @@ public class AliyunMnsQueue extends AbstractQueue {
     @Override
     protected Job doPop(String queue) {
 
-        AliyunMnsClient.ReceivedMessage msg = client.receiveMessage(queue, waitSeconds);
+        String targetQueue = resolveQueue(queue);
+        AliyunMnsClient.ReceivedMessage msg = receiveNextMessage(targetQueue);
 
         if (msg == null) {
             return null;
@@ -76,6 +102,47 @@ public class AliyunMnsQueue extends AbstractQueue {
         JobPayload payload = deserializePayload(msg.body());
         return new AliyunMnsJob(this, queue, getConnectionName(),
                 msg.messageId(), msg.receiptHandle(), msg.body(), payload, msg.dequeueCount());
+
+    }
+
+    private AliyunMnsClient.ReceivedMessage receiveNextMessage(String targetQueue) {
+
+        if (pullBatchSize <= 1) {
+            return client.receiveMessage(targetQueue, waitSeconds);
+        }
+
+        BlockingQueue<AliyunMnsClient.ReceivedMessage> buffer =
+                buffers.computeIfAbsent(targetQueue, k -> new LinkedBlockingQueue<>());
+        AliyunMnsClient.ReceivedMessage msg = buffer.poll();
+
+        if (msg != null) {
+            return msg;
+        }
+
+        pollLock.lock();
+
+        try {
+
+            msg = buffer.poll();
+
+            if (msg == null) {
+                List<AliyunMnsClient.ReceivedMessage> batch =
+                        client.batchReceiveMessages(targetQueue, waitSeconds, pullBatchSize);
+
+                if (batch != null) {
+                    for (AliyunMnsClient.ReceivedMessage item : batch) {
+                        buffer.offer(item);
+                    }
+                }
+
+                msg = buffer.poll();
+            }
+
+            return msg;
+
+        } finally {
+            pollLock.unlock();
+        }
 
     }
 
@@ -97,6 +164,8 @@ public class AliyunMnsQueue extends AbstractQueue {
 
     @Override
     public void close() {
+
+        buffers.clear();
 
         if (ownsClient) {
             client.close();

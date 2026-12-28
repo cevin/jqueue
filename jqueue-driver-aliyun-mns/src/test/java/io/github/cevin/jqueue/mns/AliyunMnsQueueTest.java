@@ -183,4 +183,66 @@ class AliyunMnsQueueTest {
         assertNull(client.receiveMessage("emails", 30));
         assertEquals(Duration.ofSeconds(35), capturedTimeout.get());
     }
+
+    @Test
+    void aliyunMnsPullBatchSizeBuffersMessagesAndClampsTo16() {
+        AtomicInteger calls = new AtomicInteger();
+        AtomicReference<String> lastUrl = new AtomicReference<>();
+        AtomicReference<Duration> capturedTimeout = new AtomicReference<>();
+        io.github.cevin.jqueue.core.http.HttpTransport transport = req -> {
+            lastUrl.set(req.url());
+            capturedTimeout.set(req.timeout());
+            int call = calls.incrementAndGet();
+
+            if (call == 1) {
+                String j1 = Base64.getEncoder().encodeToString(
+                        "{\"id\":\"m1\",\"handler\":\"h\",\"data\":\"1\",\"queue\":\"emails\",\"maxTries\":3}".getBytes(StandardCharsets.UTF_8));
+                String j2 = Base64.getEncoder().encodeToString(
+                        "{\"id\":\"m2\",\"handler\":\"h\",\"data\":\"2\",\"queue\":\"emails\",\"maxTries\":3}".getBytes(StandardCharsets.UTF_8));
+                String xml = "<Messages xmlns=\"http://mns.aliyuncs.com/doc/v1/\">"
+                        + "<Message><MessageId>id-1</MessageId><ReceiptHandle>rh-1</ReceiptHandle><MessageBody>" + j1 + "</MessageBody><DequeueCount>1</DequeueCount></Message>"
+                        + "<Message><MessageId>id-2</MessageId><ReceiptHandle>rh-2</ReceiptHandle><MessageBody>" + j2 + "</MessageBody><DequeueCount>3</DequeueCount></Message>"
+                        + "</Messages>";
+                return new io.github.cevin.jqueue.core.http.HttpTransport.HttpResponseData(200, xml);
+            }
+
+            return new io.github.cevin.jqueue.core.http.HttpTransport.HttpResponseData(
+                    404, "<Error><Code>MessageNotExist</Code></Error>"
+            );
+        };
+
+        try (QueueManager manager = new QueueManager()) {
+            manager.setHttpTransport(transport);
+            manager.registerProvider(new AliyunMnsQueueServiceProvider());
+            manager.boot();
+            manager.addConnectionConfig(QueueConnectionConfig.builder("mns-batch", "aliyun-mns")
+                    .defaultQueue("emails")
+                    .option("endpoint", "http://127.0.0.1:18080")
+                    .option("accessKeyId", "ak")
+                    .option("accessKeySecret", "sk")
+                    .option("waitSeconds", 15)
+                    .option("timeoutSeconds", 10)
+                    .option("pullBatchSize", 50)
+                    .build());
+
+            Queue queue = manager.connection("mns-batch");
+            assertEquals(16, queue.unwrap(AliyunMnsQueue.class).getPullBatchSize());
+
+            Job j1 = queue.pop("emails");
+            Job j2 = queue.pop("emails");
+            assertNotNull(j1);
+            assertNotNull(j2);
+            assertEquals(1, calls.get());
+            assertTrue(lastUrl.get().endsWith("/queues/emails/messages?numOfMessages=16&waitseconds=15"));
+            assertEquals(Duration.ofSeconds(20), capturedTimeout.get());
+            assertEquals("id-1", j1.getJobId());
+            assertEquals(1, j1.attempts());
+            assertEquals("id-2", j2.getJobId());
+            assertEquals(3, j2.attempts());
+
+            // Buffer drained -> triggers second batch HTTP call
+            assertNull(queue.pop("emails"));
+            assertEquals(2, calls.get());
+        }
+    }
 }

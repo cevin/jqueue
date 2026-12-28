@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -111,10 +112,19 @@ public class SimpleSqsHttpClient implements SqsOperations {
     @Override
     public ReceivedMessage receiveOne(String queueUrl, int waitTimeSeconds) {
 
+        List<ReceivedMessage> batch = receiveBatch(queueUrl, waitTimeSeconds, 1);
+        return batch.isEmpty() ? null : batch.get(0);
+
+    }
+
+    @Override
+    public List<ReceivedMessage> receiveBatch(String queueUrl, int waitTimeSeconds, int maxMessages) {
+
         int clampedWait = Math.max(0, Math.min(20, waitTimeSeconds));
+        int clampedBatch = Math.max(1, Math.min(MAX_RECEIVE_BATCH_SIZE, maxMessages));
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("QueueUrl", queueUrl);
-        body.put("MaxNumberOfMessages", 1);
+        body.put("MaxNumberOfMessages", clampedBatch);
         body.put("WaitTimeSeconds", clampedWait);
         body.put("MessageSystemAttributeNames", List.of("ApproximateReceiveCount"));
 
@@ -125,10 +135,21 @@ public class SimpleSqsHttpClient implements SqsOperations {
         JsonNode messages = root.path("Messages");
 
         if (!messages.isArray() || messages.isEmpty()) {
-            return null;
+            return List.of();
         }
 
-        JsonNode m = messages.get(0);
+        List<ReceivedMessage> received = new ArrayList<>(messages.size());
+
+        for (JsonNode m : messages) {
+            received.add(parseReceivedMessage(m));
+        }
+
+        return received;
+
+    }
+
+    private ReceivedMessage parseReceivedMessage(JsonNode m) {
+
         int attempts = 1;
         String countStr = m.path("Attributes").path("ApproximateReceiveCount").asText("");
 

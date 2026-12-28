@@ -49,6 +49,7 @@ public class AliyunMnsConnector implements QueueConnector {
 
         int waitSeconds = config.getInt("waitSeconds", 0);
         int priority = config.getInt("priority", 8);
+        int pullBatchSize = config.getInt("pullBatchSize", 1);
 
         return new AliyunMnsQueue(
                 config.getName(),
@@ -57,7 +58,8 @@ public class AliyunMnsConnector implements QueueConnector {
                 client,
                 ownsClient,
                 waitSeconds,
-                priority
+                priority,
+                pullBatchSize
         );
 
     }

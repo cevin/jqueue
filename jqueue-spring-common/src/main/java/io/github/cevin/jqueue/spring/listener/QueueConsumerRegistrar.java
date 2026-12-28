@@ -47,6 +47,38 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
 
         registerConsumerBeans();
         registerAnnotatedListeners();
+        registerConfiguredQueueWorkers();
+
+    }
+
+    /**
+     * Auto-registers workers for queues explicitly declared under {@code jqueue.connections.<conn>.queues.<queue>.*},
+     * enabling pure {@link io.github.cevin.jqueue.core.consumer.JQueueJob} apps without empty listener stubs.
+     */
+    protected void registerConfiguredQueueWorkers() {
+
+        for (Map.Entry<String, JQueueProperties.ConnectionProperties> connEntry : properties.getConnections().entrySet()) {
+            String connectionName = connEntry.getKey();
+            Map<String, JQueueProperties.WorkerOverrides> queues = connEntry.getValue().getQueues();
+
+            if (queues == null || queues.isEmpty()) {
+                continue;
+            }
+
+            for (Map.Entry<String, JQueueProperties.WorkerOverrides> queueEntry : queues.entrySet()) {
+                String queueName = queueEntry.getKey();
+                JQueueProperties.WorkerOverrides overrides = queueEntry.getValue();
+
+                if (overrides != null && Boolean.FALSE.equals(overrides.getAutoStart())) {
+                    continue;
+                }
+
+                WorkerOptions options = properties.resolveWorkerOptions(
+                        connectionName, queueName, null, null, null, null, null
+                );
+                workerLifecycle.registerWorker(connectionName, queueName, options);
+            }
+        }
 
     }
 
@@ -56,16 +88,15 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
 
         for (QueueConsumer<?> consumer : consumers.values()) {
             queueManager.getConsumerRegistry().register(consumer);
-            WorkerOptions options = WorkerOptions.builder()
-                    .concurrency(properties.getWorker().getConcurrency())
-                    .sleep(Duration.ofMillis(properties.getWorker().getSleepMillis()))
-                    .maxTries(consumer.maxTries() > 0 ? consumer.maxTries() : properties.getWorker().getMaxTries())
-                    .backoff(!consumer.backoff().isZero()
-                            ? consumer.backoff()
-                            : Duration.ofSeconds(properties.getWorker().getBackoffSeconds()))
-                    .exponentialBackoff(properties.getWorker().isExponentialBackoff())
-                    .shutdownTimeout(Duration.ofSeconds(properties.getWorker().getShutdownTimeoutSeconds()))
-                    .build();
+            WorkerOptions options = properties.resolveWorkerOptions(
+                    consumer.connection(),
+                    consumer.queue(),
+                    consumer.concurrency() > 0 ? consumer.concurrency() : null,
+                    consumer.sleepMillis() >= 0L ? consumer.sleepMillis() : null,
+                    consumer.maxTries() > 0 ? consumer.maxTries() : null,
+                    !consumer.backoff().isZero() ? consumer.backoff() : null,
+                    consumer.threadType().toVirtualThreadsOverride()
+            );
             workerLifecycle.registerWorker(consumer.connection(), consumer.queue(), options);
         }
 
@@ -104,26 +135,23 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
                 : ann.handler();
         String connection = ann.connection().isBlank() ? null : ann.connection();
         Class<?> payloadType = resolvePayloadType(method);
-        int maxTries = ann.maxTries() > 0 ? ann.maxTries() : properties.getWorker().getMaxTries();
-        Duration backoff = ann.backoffSeconds() > 0
-                ? Duration.ofSeconds(ann.backoffSeconds())
-                : Duration.ofSeconds(properties.getWorker().getBackoffSeconds());
+        WorkerOptions options = properties.resolveWorkerOptions(
+                connection,
+                ann.queue(),
+                ann.concurrency() > 0 ? ann.concurrency() : null,
+                ann.sleepMillis() >= 0L ? ann.sleepMillis() : null,
+                ann.maxTries() > 0 ? ann.maxTries() : null,
+                ann.backoffSeconds() > 0 ? Duration.ofSeconds(ann.backoffSeconds()) : null,
+                ann.threadType().toVirtualThreadsOverride()
+        );
 
         MethodQueueConsumer consumer = new MethodQueueConsumer(
-                bean, method, handlerName, ann.queue(), connection, payloadType, maxTries, backoff
+                bean, method, handlerName, ann.queue(), connection, payloadType,
+                options.getMaxTries(), options.getBackoff()
         );
         queueManager.getConsumerRegistry().register(consumer);
 
         if (ann.autoStart()) {
-            int concurrency = ann.concurrency() > 0 ? ann.concurrency() : properties.getWorker().getConcurrency();
-            WorkerOptions options = WorkerOptions.builder()
-                    .concurrency(concurrency)
-                    .sleep(Duration.ofMillis(properties.getWorker().getSleepMillis()))
-                    .maxTries(maxTries)
-                    .backoff(backoff)
-                    .exponentialBackoff(properties.getWorker().isExponentialBackoff())
-                    .shutdownTimeout(Duration.ofSeconds(properties.getWorker().getShutdownTimeoutSeconds()))
-                    .build();
             workerLifecycle.registerWorker(connection, ann.queue(), options);
         }
 

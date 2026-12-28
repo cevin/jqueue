@@ -8,7 +8,7 @@ import io.github.cevin.jqueue.core.spi.QueueConnector;
 import io.github.cevin.jqueue.core.admin.DefaultQueueAdmin;
 import io.github.cevin.jqueue.core.admin.QueueAdmin;
 import io.github.cevin.jqueue.core.consumer.ConsumerRegistry;
-import io.github.cevin.jqueue.core.consumer.QueueJob;
+import io.github.cevin.jqueue.core.consumer.JQueueJob;
 import io.github.cevin.jqueue.core.delay.DelayedJobStore;
 import io.github.cevin.jqueue.core.event.QueueInterceptor;
 import io.github.cevin.jqueue.core.event.QueueLogEvent;
@@ -90,7 +90,7 @@ public class QueueManager implements AutoCloseable {
     private HttpTransport httpTransport;
 
     // Container / DI integration callbacks (Spring, Solon, etc.)
-    private java.util.function.Consumer<QueueJob> jobInitializer;
+    private java.util.function.Consumer<JQueueJob> jobInitializer;
     private java.util.function.Function<Class<?>, Object> beanResolver;
 
     // Worker construction & executor pool strategies
@@ -590,7 +590,7 @@ public class QueueManager implements AutoCloseable {
         return httpTransport;
     }
 
-    public QueueManager setJobInitializer(java.util.function.Consumer<QueueJob> jobInitializer) {
+    public QueueManager setJobInitializer(java.util.function.Consumer<JQueueJob> jobInitializer) {
 
         this.jobInitializer = jobInitializer;
         this.consumerRegistry.setJobInitializer(jobInitializer);
@@ -598,7 +598,7 @@ public class QueueManager implements AutoCloseable {
 
     }
 
-    public java.util.function.Consumer<QueueJob> getJobInitializer() {
+    public java.util.function.Consumer<JQueueJob> getJobInitializer() {
         return jobInitializer;
     }
 

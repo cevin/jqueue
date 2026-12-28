@@ -9,7 +9,7 @@ import io.github.cevin.jqueue.core.spi.NamedQueueConnector;
 
 import io.github.cevin.jqueue.core.consumer.JobMiddleware;
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
-import io.github.cevin.jqueue.core.consumer.QueueJob;
+import io.github.cevin.jqueue.core.consumer.JQueueJob;
 import io.github.cevin.jqueue.core.event.QueueEvent;
 import io.github.cevin.jqueue.core.event.QueueInterceptor;
 import io.github.cevin.jqueue.core.http.HttpTransport;
@@ -512,7 +512,7 @@ class QueueCoreTest {
         }
     }
 
-    public static class SendGreetingJob implements QueueJob {
+    public static class SendGreetingJob implements JQueueJob {
         private static final List<String> RESULTS = new ArrayList<>();
         private String name;
 

@@ -4,7 +4,7 @@ import io.github.cevin.jqueue.spring.QueueListener;
 
 import io.github.cevin.jqueue.core.job.JobContext;
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
-import io.github.cevin.jqueue.core.consumer.QueueJob;
+import io.github.cevin.jqueue.core.consumer.JQueueJob;
 import org.springframework.aot.hint.BindingReflectionHintsRegistrar;
 import org.springframework.aot.hint.ExecutableMode;
 import org.springframework.aot.hint.RuntimeHints;
@@ -26,7 +26,7 @@ import java.util.Set;
  * <ul>
  *     <li>{@link QueueListener}-annotated methods (executable invocation hint + payload binding hint)</li>
  *     <li>{@link QueueConsumer} generic payload types {@code T}</li>
- *     <li>{@link QueueJob} subclasses registered as beans</li>
+ *     <li>{@link JQueueJob} subclasses registered as beans</li>
  * </ul>
  */
 public class JQueueBeanFactoryAotProcessor implements BeanFactoryInitializationAotProcessor {
@@ -74,8 +74,8 @@ public class JQueueBeanFactoryAotProcessor implements BeanFactoryInitializationA
                 }
             }
 
-            // 3) Discover self-contained QueueJob subclasses registered as beans
-            if (QueueJob.class.isAssignableFrom(beanType) && beanType != QueueJob.class) {
+            // 3) Discover self-contained JQueueJob subclasses registered as beans
+            if (JQueueJob.class.isAssignableFrom(beanType) && beanType != JQueueJob.class) {
                 payloadTypes.add(beanType);
             }
         }

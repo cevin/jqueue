@@ -155,4 +155,94 @@ class SqsQueueTest {
             server.stop(0);
         }
     }
+
+    @Test
+    void sqsPullBatchSizeBuffersMessagesAndClampsTo10ForSdkAdapter() {
+        try (QueueManager manager = new QueueManager()) {
+            manager.registerProvider(new SqsQueueServiceProvider(sqsClient));
+            manager.boot();
+            manager.addConnectionConfig(QueueConnectionConfig.builder("sqs-batch", "sqs")
+                    .option("prefix", "https://sqs.us-east-1.amazonaws.com/123456789012")
+                    .option("pullBatchSize", 50)
+                    .build());
+
+            Queue queue = manager.connection("sqs-batch");
+            assertEquals(10, queue.unwrap(SqsQueue.class).getPullBatchSize());
+
+            String raw1 = manager.getSerializer().serializePayload(JobPayload.builder().id("s1").handler("h").data("1").build());
+            String raw2 = manager.getSerializer().serializePayload(JobPayload.builder().id("s2").handler("h").data("2").build());
+            Message m1 = Message.builder().messageId("m1").receiptHandle("r1").body(raw1)
+                    .attributes(Map.of(MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT, "1")).build();
+            Message m2 = Message.builder().messageId("m2").receiptHandle("r2").body(raw2)
+                    .attributes(Map.of(MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT, "4")).build();
+
+            when(sqsClient.receiveMessage(any(ReceiveMessageRequest.class)))
+                    .thenReturn(ReceiveMessageResponse.builder().messages(m1, m2).build())
+                    .thenReturn(ReceiveMessageResponse.builder().build());
+
+            Job j1 = queue.pop("jobs");
+            Job j2 = queue.pop("jobs");
+            assertNotNull(j1);
+            assertNotNull(j2);
+            assertEquals("m1", j1.getJobId());
+            assertEquals(1, j1.attempts());
+            assertEquals("m2", j2.getJobId());
+            assertEquals(4, j2.attempts());
+
+            // Buffer drained -> triggers second receiveMessage
+            assertNull(queue.pop("jobs"));
+            ArgumentCaptor<ReceiveMessageRequest> captor = ArgumentCaptor.forClass(ReceiveMessageRequest.class);
+            verify(sqsClient, times(2)).receiveMessage(captor.capture());
+            assertEquals(10, captor.getValue().maxNumberOfMessages());
+        }
+    }
+
+    @Test
+    void simpleSqsHttpClientReceiveBatchBuffersMultipleMessages() {
+        java.util.concurrent.atomic.AtomicInteger receiveCalls = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicReference<String> lastBody = new java.util.concurrent.atomic.AtomicReference<>();
+        io.github.cevin.jqueue.core.http.HttpTransport transport = req -> {
+            lastBody.set(req.body());
+            int call = receiveCalls.incrementAndGet();
+
+            if (call == 1) {
+                String j1 = "{\\\"id\\\":\\\"h1\\\",\\\"handler\\\":\\\"demo\\\",\\\"data\\\":\\\"1\\\",\\\"queue\\\":\\\"q\\\",\\\"maxTries\\\":3}";
+                String j2 = "{\\\"id\\\":\\\"h2\\\",\\\"handler\\\":\\\"demo\\\",\\\"data\\\":\\\"2\\\",\\\"queue\\\":\\\"q\\\",\\\"maxTries\\\":3}";
+                String resp = "{\"Messages\":["
+                        + "{\"MessageId\":\"hm1\",\"ReceiptHandle\":\"rh1\",\"Body\":\"" + j1 + "\",\"Attributes\":{\"ApproximateReceiveCount\":\"1\"}},"
+                        + "{\"MessageId\":\"hm2\",\"ReceiptHandle\":\"rh2\",\"Body\":\"" + j2 + "\",\"Attributes\":{\"ApproximateReceiveCount\":\"2\"}}"
+                        + "]}";
+                return new io.github.cevin.jqueue.core.http.HttpTransport.HttpResponseData(200, resp);
+            }
+
+            return new io.github.cevin.jqueue.core.http.HttpTransport.HttpResponseData(200, "{}");
+        };
+
+        try (QueueManager manager = new QueueManager()) {
+            manager.setHttpTransport(transport);
+            manager.registerProvider(new SqsQueueServiceProvider());
+            manager.boot();
+            manager.addConnectionConfig(QueueConnectionConfig.builder("sqs-http-batch", "sqs")
+                    .option("accessKey", "AK")
+                    .option("secretKey", "SK")
+                    .option("region", "us-east-1")
+                    .option("prefix", "http://127.0.0.1/000")
+                    .option("pullBatchSize", 5)
+                    .build());
+
+            Queue queue = manager.connection("sqs-http-batch");
+            Job j1 = queue.pop("q");
+            Job j2 = queue.pop("q");
+            assertNotNull(j1);
+            assertNotNull(j2);
+            assertEquals(1, receiveCalls.get());
+            assertTrue(lastBody.get().contains("\"MaxNumberOfMessages\":5"));
+            assertEquals("hm1", j1.getJobId());
+            assertEquals("hm2", j2.getJobId());
+            assertEquals(2, j2.attempts());
+
+            assertNull(queue.pop("q"));
+            assertEquals(2, receiveCalls.get());
+        }
+    }
 }

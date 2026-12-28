@@ -4,6 +4,8 @@ import io.github.cevin.jqueue.core.QueueException;
 import io.github.cevin.jqueue.core.http.HttpTransport;
 import io.github.cevin.jqueue.core.http.JdkHttpTransport;
 import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 
@@ -18,8 +20,10 @@ import java.time.Duration;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -131,17 +135,79 @@ public class JdkAliyunMnsClient implements AliyunMnsClient {
 
         ensureSuccess(response, resource);
         Document doc = parseXml(response.body());
-        String receiptHandle = textOf(doc, "ReceiptHandle");
+        return parseMessageElement(doc.getDocumentElement());
+
+    }
+
+    @Override
+    public List<ReceivedMessage> batchReceiveMessages(String queue, int waitSeconds, int maxMessages) {
+
+        int clampedCount = Math.max(1, Math.min(MAX_RECEIVE_BATCH_SIZE, maxMessages));
+
+        if (clampedCount <= 1) {
+            ReceivedMessage single = receiveMessage(queue, waitSeconds);
+            return single == null ? List.of() : List.of(single);
+        }
+
+        int clampedWait = Math.max(0, Math.min(30, waitSeconds));
+        String resource = "/queues/" + encodeSegment(queue) + "/messages?numOfMessages=" + clampedCount;
+
+        if (clampedWait > 0) {
+            resource = resource + "&waitseconds=" + clampedWait;
+        }
+
+        Duration effectiveTimeout = clampedWait > 0
+                ? Duration.ofSeconds(Math.max(timeout.toSeconds(), clampedWait + 5L))
+                : timeout;
+        HttpTransport.HttpResponseData response = execute("GET", resource, null, "", effectiveTimeout);
+
+        if (response.statusCode() == 404 && response.body() != null && response.body().contains("MessageNotExist")) {
+            return List.of();
+        }
+
+        ensureSuccess(response, resource);
+        Document doc = parseXml(response.body());
+        NodeList nodes = doc.getElementsByTagName("Message");
+
+        if (nodes.getLength() == 0) {
+            return List.of();
+        }
+
+        List<ReceivedMessage> messages = new ArrayList<>(nodes.getLength());
+
+        for (int i = 0; i < nodes.getLength(); i++) {
+            Node node = nodes.item(i);
+
+            if (node instanceof Element element) {
+                ReceivedMessage parsed = parseMessageElement(element);
+
+                if (parsed != null) {
+                    messages.add(parsed);
+                }
+            }
+        }
+
+        return messages;
+
+    }
+
+    private ReceivedMessage parseMessageElement(Element element) {
+
+        if (element == null) {
+            return null;
+        }
+
+        String receiptHandle = childText(element, "ReceiptHandle");
 
         if (receiptHandle == null || receiptHandle.isBlank()) {
             return null;
         }
 
-        String rawBody = textOf(doc, "MessageBody");
+        String rawBody = childText(element, "MessageBody");
         String body = rawBody == null ? "" : (base64Encode
                 ? new String(Base64.getDecoder().decode(rawBody.trim()), StandardCharsets.UTF_8)
                 : rawBody);
-        String dequeueStr = textOf(doc, "DequeueCount");
+        String dequeueStr = childText(element, "DequeueCount");
         int dequeueCount = 1;
 
         if (dequeueStr != null && !dequeueStr.isBlank()) {
@@ -152,7 +218,23 @@ public class JdkAliyunMnsClient implements AliyunMnsClient {
             }
         }
 
-        return new ReceivedMessage(textOf(doc, "MessageId"), receiptHandle, body, dequeueCount);
+        return new ReceivedMessage(childText(element, "MessageId"), receiptHandle, body, dequeueCount);
+
+    }
+
+    private static String childText(Element parent, String tagName) {
+
+        NodeList children = parent.getChildNodes();
+
+        for (int i = 0; i < children.getLength(); i++) {
+            Node child = children.item(i);
+
+            if (child.getNodeType() == Node.ELEMENT_NODE && tagName.equals(child.getNodeName())) {
+                return child.getTextContent();
+            }
+        }
+
+        return null;
 
     }
 
@@ -227,6 +309,7 @@ public class JdkAliyunMnsClient implements AliyunMnsClient {
             return httpTransport.execute(new HttpTransport.HttpRequestData(
                     method, endpoint + canonicalResource, headers, body, effectiveTimeout
             ));
+
         } catch (QueueException e) {
             throw e;
         } catch (Exception e) {

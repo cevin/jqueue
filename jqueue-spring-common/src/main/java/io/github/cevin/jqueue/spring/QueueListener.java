@@ -1,5 +1,7 @@
 package io.github.cevin.jqueue.spring;
 
+import io.github.cevin.jqueue.core.worker.WorkerThreadType;
+
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -37,19 +39,30 @@ public @interface QueueListener {
     String handler() default "";
 
     /**
-     * Number of worker threads for this listener. 0 uses {@code jqueue.worker.concurrency}.
+     * Number of worker threads for this listener. 0 inherits queue/connection/global default.
      */
     int concurrency() default 0;
 
     /**
-     * Max retry attempts before moving to the failed job provider. 0 uses {@code jqueue.worker.max-tries}.
+     * Sleep interval in milliseconds when the queue is empty.
+     * Negative inherits queue/connection/global default; {@code 0} disables sleeping between polls.
+     */
+    long sleepMillis() default -1L;
+
+    /**
+     * Max retry attempts before moving to the failed job provider. 0 inherits queue/connection/global default.
      */
     int maxTries() default 0;
 
     /**
-     * Backoff delay in seconds between retries. 0 uses {@code jqueue.worker.backoff-seconds}.
+     * Backoff delay in seconds between retries. 0 inherits queue/connection/global default.
      */
     long backoffSeconds() default 0L;
+
+    /**
+     * Thread model for this listener. {@link WorkerThreadType#DEFAULT} inherits queue/connection/global default.
+     */
+    WorkerThreadType threadType() default WorkerThreadType.DEFAULT;
 
     /**
      * Whether to automatically start a background worker for this listener (skipped on {@code sync} driver).

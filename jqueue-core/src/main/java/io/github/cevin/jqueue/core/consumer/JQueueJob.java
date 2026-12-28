@@ -1,7 +1,6 @@
 package io.github.cevin.jqueue.core.consumer;
 
 import io.github.cevin.jqueue.core.job.JobContext;
-import io.github.cevin.jqueue.core.queue.Queue;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -11,7 +10,7 @@ import java.util.List;
  * Self-contained, Laravel-style dispatchable job (mirrors {@code ShouldQueue} + {@code handle()}).
  * Users can dispatch instances directly without manually registering a {@link QueueConsumer}:
  * <pre>{@code
- * public record SendEmailJob(String to, String subject) implements QueueJob {
+ * public record SendEmailJob(String to, String subject) implements JQueueJob {
  *     @Override
  *     public void handle(JobContext context) {
  *         MailService mail = context.getBean(MailService.class);
@@ -23,7 +22,7 @@ import java.util.List;
  * }</pre>
  */
 @FunctionalInterface
-public interface QueueJob {
+public interface JQueueJob {
 
     String HANDLER_PREFIX = "jqueue.job:";
 

@@ -118,7 +118,8 @@ public class SqsConnector implements QueueConnector {
                 operations,
                 config.getString("prefix", ""),
                 config.getString("suffix", ""),
-                config.getInt("waitTimeSeconds", 0)
+                config.getInt("waitTimeSeconds", 0),
+                config.getInt("pullBatchSize", 1)
         );
 
     }

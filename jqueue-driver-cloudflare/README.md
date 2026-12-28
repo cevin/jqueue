@@ -8,12 +8,12 @@ Cloudflare Queues 驱动，基于可插拔 `HttpTransport`（默认 JDK 17 `Http
 <dependency>
     <groupId>io.github.cevin</groupId>
     <artifactId>jqueue-driver-cloudflare</artifactId>
-    <version>0.0.1</version>
+    <version>0.1.0</version>
 </dependency>
 ```
 
 ```kotlin
-implementation("io.github.cevin:jqueue-driver-cloudflare:0.0.1")
+implementation("io.github.cevin:jqueue-driver-cloudflare:0.1.0")
 ```
 
 ## 配置项（`jqueue.connections.<name>.options`）
@@ -28,6 +28,7 @@ implementation("io.github.cevin:jqueue-driver-cloudflare:0.0.1")
 | `queueIds` | - | 多个逻辑队列名到 Queue ID 的映射（Map） |
 | `endpoint` | `https://api.cloudflare.com` | 可自定义代理或测试地址 |
 | `visibilityTimeout` | `PT30S` | 拉取消息后的可见性超时 |
+| `pullBatchSize` | `1` | 单次 HTTP 拉取批量条数（1～100），大于 `1` 时驱动内部自动缓冲并按双检锁复用 |
 | `timeoutSeconds` / `timeout` | `30` / `PT30S` | HTTP 请求超时时间（两者均支持，默认 30 秒） |
 | `httpTransport` | 全局 `manager.getHttpTransport()` | 替换为 OkHttp / Apache HttpClient 等自定义实现 |
 | `client` | - | 直接传入外部 `CloudflareQueueClient` |

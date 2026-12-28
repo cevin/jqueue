@@ -147,7 +147,20 @@ public class QueueWorker implements AutoCloseable {
             String resolvedQueue = resolveQueueName();
 
             WorkerExecutorFactory executorFactory = queueManager.getWorkerExecutorFactory();
-            executor = executorFactory.create(connectionName, resolvedQueue, concurrency);
+
+            if (options.isVirtualThreads() && !WorkerExecutorFactory.isVirtualThreadsSupported()) {
+                emitLog(QueueLogEvent.ofWorker(
+                        QueueLogEvent.Level.WARN,
+                        QueueLogEvent.Category.WORKER_THREAD_FALLBACK,
+                        connectionName,
+                        resolvedQueue,
+                        "Virtual threads requested for connection '" + connectionName + "' queue '" + resolvedQueue
+                                + "' but are not supported on this JVM; falling back to platform threads",
+                        null
+                ));
+            }
+
+            executor = executorFactory.create(connectionName, resolvedQueue, options);
             executorShutdownManaged = executorFactory.isShutdownManaged();
 
             for (int i = 0; i < concurrency; i++) {

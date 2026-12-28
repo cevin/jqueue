@@ -10,6 +10,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Pure Java Cloudflare Queues driver.
@@ -21,6 +25,9 @@ public class CloudflareQueue extends AbstractQueue {
     private final CloudflareQueueClient client;
     private final Duration visibilityTimeout;
     private final Map<String, String> queueIds;
+    private final int pullBatchSize;
+    private final ReentrantLock pollLock = new ReentrantLock();
+    private final Map<String, BlockingQueue<CloudflareQueueClient.PulledMessage>> buffers = new ConcurrentHashMap<>();
 
     public CloudflareQueue(String connectionName,
                            String defaultQueue,
@@ -28,17 +35,32 @@ public class CloudflareQueue extends AbstractQueue {
                            JobSerializer serializer,
                            CloudflareQueueClient client,
                            Map<String, String> queueIds) {
+        this(connectionName, defaultQueue, visibilityTimeout, serializer, client, queueIds, 1);
+    }
+
+    public CloudflareQueue(String connectionName,
+                           String defaultQueue,
+                           Duration visibilityTimeout,
+                           JobSerializer serializer,
+                           CloudflareQueueClient client,
+                           Map<String, String> queueIds,
+                           int pullBatchSize) {
 
         super(connectionName, defaultQueue, serializer);
         this.client = Objects.requireNonNull(client, "client must not be null");
         this.visibilityTimeout = (visibilityTimeout == null || visibilityTimeout.isNegative() || visibilityTimeout.isZero())
                 ? Duration.ofSeconds(30) : visibilityTimeout;
         this.queueIds = queueIds == null ? Map.of() : Map.copyOf(queueIds);
+        this.pullBatchSize = Math.max(1, Math.min(CloudflareQueueClient.MAX_PULL_BATCH_SIZE, pullBatchSize));
 
     }
 
     public CloudflareQueueClient getClient() {
         return client;
+    }
+
+    public int getPullBatchSize() {
+        return pullBatchSize;
     }
 
     protected String resolveQueueId(String queue) {
@@ -96,7 +118,7 @@ public class CloudflareQueue extends AbstractQueue {
     protected Job doPop(String queue) {
 
         String queueId = resolveQueueId(queue);
-        CloudflareQueueClient.PulledMessage msg = client.pullOne(queueId, visibilityTimeout);
+        CloudflareQueueClient.PulledMessage msg = pullNextMessage(queueId);
 
         if (msg == null) {
             return null;
@@ -105,6 +127,47 @@ public class CloudflareQueue extends AbstractQueue {
         JobPayload payload = deserializePayload(msg.body());
         return new CloudflareJob(this, queue, queueId, getConnectionName(),
                 msg.id(), msg.leaseId(), msg.body(), payload, msg.attempts());
+
+    }
+
+    private CloudflareQueueClient.PulledMessage pullNextMessage(String queueId) {
+
+        if (pullBatchSize <= 1) {
+            return client.pullOne(queueId, visibilityTimeout);
+        }
+
+        BlockingQueue<CloudflareQueueClient.PulledMessage> buffer =
+                buffers.computeIfAbsent(queueId, k -> new LinkedBlockingQueue<>());
+        CloudflareQueueClient.PulledMessage msg = buffer.poll();
+
+        if (msg != null) {
+            return msg;
+        }
+
+        pollLock.lock();
+
+        try {
+
+            msg = buffer.poll();
+
+            if (msg == null) {
+                List<CloudflareQueueClient.PulledMessage> batch =
+                        client.pullBatch(queueId, visibilityTimeout, pullBatchSize);
+
+                if (batch != null) {
+                    for (CloudflareQueueClient.PulledMessage item : batch) {
+                        buffer.offer(item);
+                    }
+                }
+
+                msg = buffer.poll();
+            }
+
+            return msg;
+
+        } finally {
+            pollLock.unlock();
+        }
 
     }
 
@@ -123,6 +186,9 @@ public class CloudflareQueue extends AbstractQueue {
 
     @Override
     public void close() {
+
+        buffers.clear();
         client.close();
+
     }
 }

@@ -8,7 +8,7 @@ import io.github.cevin.jqueue.core.flow.JobChain;
 import io.github.cevin.jqueue.core.job.JobContext;
 import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
-import io.github.cevin.jqueue.core.consumer.QueueJob;
+import io.github.cevin.jqueue.core.consumer.JQueueJob;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.aot.generate.GenerationContext;
@@ -42,7 +42,7 @@ class JQueueAotTest {
         }
     }
 
-    static class SampleSelfContainedJob implements QueueJob {
+    static class SampleSelfContainedJob implements JQueueJob {
         @Override
         public void handle(JobContext context) {
         }

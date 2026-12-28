@@ -7,9 +7,13 @@ import io.github.cevin.jqueue.core.serialization.JobSerializer;
 import software.amazon.awssdk.services.sqs.SqsClient;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Pure Java AWS SQS queue driver mirroring Laravel's Illuminate\Queue\SqsQueue.
@@ -24,7 +28,10 @@ public class SqsQueue extends AbstractQueue {
     private final String prefix;
     private final String suffix;
     private final int waitTimeSeconds;
+    private final int pullBatchSize;
+    private final ReentrantLock pollLock = new ReentrantLock();
     private final Map<String, String> queueUrlCache = new ConcurrentHashMap<>();
+    private final Map<String, BlockingQueue<SqsOperations.ReceivedMessage>> buffers = new ConcurrentHashMap<>();
 
     public SqsQueue(String connectionName,
                     String defaultQueue,
@@ -33,12 +40,24 @@ public class SqsQueue extends AbstractQueue {
                     String prefix,
                     String suffix,
                     int waitTimeSeconds) {
+        this(connectionName, defaultQueue, serializer, sqsOperations, prefix, suffix, waitTimeSeconds, 1);
+    }
+
+    public SqsQueue(String connectionName,
+                    String defaultQueue,
+                    JobSerializer serializer,
+                    SqsOperations sqsOperations,
+                    String prefix,
+                    String suffix,
+                    int waitTimeSeconds,
+                    int pullBatchSize) {
 
         super(connectionName, defaultQueue, serializer);
         this.sqsOperations = Objects.requireNonNull(sqsOperations, "sqsOperations must not be null");
         this.prefix = prefix == null ? "" : prefix;
         this.suffix = suffix == null ? "" : suffix;
         this.waitTimeSeconds = Math.max(0, Math.min(20, waitTimeSeconds));
+        this.pullBatchSize = Math.max(1, Math.min(SqsOperations.MAX_RECEIVE_BATCH_SIZE, pullBatchSize));
 
     }
 
@@ -52,12 +71,16 @@ public class SqsQueue extends AbstractQueue {
                     int waitTimeSeconds) {
 
         this(connectionName, defaultQueue, serializer,
-                new AwsSdkSqsAdapter(sqsClient, ownsClient), prefix, suffix, waitTimeSeconds);
+                new AwsSdkSqsAdapter(sqsClient, ownsClient), prefix, suffix, waitTimeSeconds, 1);
 
     }
 
     public SqsOperations getSqsOperations() {
         return sqsOperations;
+    }
+
+    public int getPullBatchSize() {
+        return pullBatchSize;
     }
 
     protected String resolveQueueUrl(String queue) {
@@ -102,7 +125,7 @@ public class SqsQueue extends AbstractQueue {
     protected Job doPop(String queue) {
 
         String url = resolveQueueUrl(queue);
-        SqsOperations.ReceivedMessage msg = sqsOperations.receiveOne(url, waitTimeSeconds);
+        SqsOperations.ReceivedMessage msg = receiveNextMessage(url);
 
         if (msg == null) {
             return null;
@@ -111,6 +134,47 @@ public class SqsQueue extends AbstractQueue {
         JobPayload payload = deserializePayload(msg.body());
         return new SqsJob(this, queue, url, getConnectionName(),
                 msg.messageId(), msg.receiptHandle(), msg.body(), payload, msg.approximateReceiveCount());
+
+    }
+
+    private SqsOperations.ReceivedMessage receiveNextMessage(String queueUrl) {
+
+        if (pullBatchSize <= 1) {
+            return sqsOperations.receiveOne(queueUrl, waitTimeSeconds);
+        }
+
+        BlockingQueue<SqsOperations.ReceivedMessage> buffer =
+                buffers.computeIfAbsent(queueUrl, k -> new LinkedBlockingQueue<>());
+        SqsOperations.ReceivedMessage msg = buffer.poll();
+
+        if (msg != null) {
+            return msg;
+        }
+
+        pollLock.lock();
+
+        try {
+
+            msg = buffer.poll();
+
+            if (msg == null) {
+                List<SqsOperations.ReceivedMessage> batch =
+                        sqsOperations.receiveBatch(queueUrl, waitTimeSeconds, pullBatchSize);
+
+                if (batch != null) {
+                    for (SqsOperations.ReceivedMessage item : batch) {
+                        buffer.offer(item);
+                    }
+                }
+
+                msg = buffer.poll();
+            }
+
+            return msg;
+
+        } finally {
+            pollLock.unlock();
+        }
 
     }
 
@@ -129,6 +193,9 @@ public class SqsQueue extends AbstractQueue {
 
     @Override
     public void close() {
+
+        buffers.clear();
         sqsOperations.close();
+
     }
 }

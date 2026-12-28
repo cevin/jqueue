@@ -14,12 +14,12 @@
 <dependency>
     <groupId>io.github.cevin</groupId>
     <artifactId>jqueue-driver-redis-common</artifactId>
-    <version>0.0.1</version>
+    <version>0.1.0</version>
 </dependency>
 ```
 
 ```kotlin
-implementation("io.github.cevin:jqueue-driver-redis-common:0.0.1")
+implementation("io.github.cevin:jqueue-driver-redis-common:0.1.0")
 ```
 
 ## 分布式锁与延迟任务存储

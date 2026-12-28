@@ -8,12 +8,12 @@
 <dependency>
     <groupId>io.github.cevin</groupId>
     <artifactId>jqueue-driver-rocketmq</artifactId>
-    <version>0.0.1</version>
+    <version>0.1.0</version>
 </dependency>
 ```
 
 ```kotlin
-implementation("io.github.cevin:jqueue-driver-rocketmq:0.0.1")
+implementation("io.github.cevin:jqueue-driver-rocketmq:0.1.0")
 ```
 
 ## 配置项（`jqueue.connections.<name>.options`）

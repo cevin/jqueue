@@ -8,12 +8,12 @@
 <dependency>
     <groupId>io.github.cevin</groupId>
     <artifactId>jqueue-driver-database</artifactId>
-    <version>0.0.1</version>
+    <version>0.1.0</version>
 </dependency>
 ```
 
 ```kotlin
-implementation("io.github.cevin:jqueue-driver-database:0.0.1")
+implementation("io.github.cevin:jqueue-driver-database:0.1.0")
 ```
 
 > 另需自行引入对应数据库 JDBC 驱动（如 `mysql-connector-j`、`postgresql`、`h2`）。

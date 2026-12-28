@@ -1,6 +1,7 @@
 package io.github.cevin.jqueue.mns;
 
 import java.time.Duration;
+import java.util.List;
 
 /**
  * Transport contract for Aliyun Message Service (MNS) queues.
@@ -14,6 +15,9 @@ public interface AliyunMnsClient extends AutoCloseable {
 
     /** Aliyun MNS ChangeMessageVisibility timeout limit: 12 hours (43200 seconds). */
     int MAX_VISIBILITY_TIMEOUT_SECONDS = 43200;
+
+    /** Aliyun MNS BatchReceiveMessage numOfMessages limit. */
+    int MAX_RECEIVE_BATCH_SIZE = 16;
 
     static int normalizeDelaySeconds(Duration delay) {
 
@@ -43,6 +47,17 @@ public interface AliyunMnsClient extends AutoCloseable {
     String sendMessage(String queue, String body, int delaySeconds, int priority);
 
     ReceivedMessage receiveMessage(String queue, int waitSeconds);
+
+    /**
+     * Receives up to {@code maxMessages} messages in a single HTTP request (clamped to {@link #MAX_RECEIVE_BATCH_SIZE}).
+     * Defaults to delegating to {@link #receiveMessage(String, int)} for backward compatibility.
+     */
+    default List<ReceivedMessage> batchReceiveMessages(String queue, int waitSeconds, int maxMessages) {
+
+        ReceivedMessage msg = receiveMessage(queue, waitSeconds);
+        return msg == null ? List.of() : List.of(msg);
+
+    }
 
     void deleteMessage(String queue, String receiptHandle);
 

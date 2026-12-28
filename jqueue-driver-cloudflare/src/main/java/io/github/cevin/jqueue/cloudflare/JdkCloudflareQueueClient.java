@@ -140,10 +140,19 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
     @Override
     public PulledMessage pullOne(String queueId, Duration visibilityTimeout) {
 
+        List<PulledMessage> batch = pullBatch(queueId, visibilityTimeout, 1);
+        return batch.isEmpty() ? null : batch.get(0);
+
+    }
+
+    @Override
+    public List<PulledMessage> pullBatch(String queueId, Duration visibilityTimeout, int batchSize) {
+
         long visibilityMs = (visibilityTimeout == null || visibilityTimeout.isNegative() || visibilityTimeout.isZero())
                 ? 30000L : visibilityTimeout.toMillis();
+        int clampedBatch = Math.max(1, Math.min(MAX_PULL_BATCH_SIZE, batchSize));
         Map<String, Object> req = new LinkedHashMap<>();
-        req.put("batch_size", 1);
+        req.put("batch_size", clampedBatch);
         req.put("visibility_timeout_ms", visibilityMs);
 
         JsonNode root = post(queueUrl(queueId, "/messages/pull"), req);
@@ -151,10 +160,21 @@ public class JdkCloudflareQueueClient implements CloudflareQueueClient {
         JsonNode messages = root.path("result").path("messages");
 
         if (!messages.isArray() || messages.isEmpty()) {
-            return null;
+            return List.of();
         }
 
-        JsonNode m = messages.get(0);
+        List<PulledMessage> pulled = new ArrayList<>(messages.size());
+
+        for (JsonNode m : messages) {
+            pulled.add(parsePulledMessage(m));
+        }
+
+        return pulled;
+
+    }
+
+    private PulledMessage parsePulledMessage(JsonNode m) {
+
         JsonNode bodyNode = m.path("body");
         String bodyStr = bodyNode.isTextual() ? bodyNode.asText() : bodyNode.toString();
         // Cloudflare Queues reports 0-based attempts (0 on first delivery); convert to JQueue's 1-based count

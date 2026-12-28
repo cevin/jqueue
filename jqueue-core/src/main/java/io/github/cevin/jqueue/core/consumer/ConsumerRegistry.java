@@ -25,13 +25,13 @@ public class ConsumerRegistry {
     private final Map<String, QueueConsumer<?>> queueDefaults = new ConcurrentHashMap<>();
     private final List<JobMiddleware> globalMiddleware = new CopyOnWriteArrayList<>();
     private JobSerializer serializer;
-    private java.util.function.Consumer<QueueJob> jobInitializer;
+    private java.util.function.Consumer<JQueueJob> jobInitializer;
 
     public ConsumerRegistry(JobSerializer serializer) {
         this.serializer = Objects.requireNonNull(serializer, "serializer must not be null");
     }
 
-    public void setJobInitializer(java.util.function.Consumer<QueueJob> jobInitializer) {
+    public void setJobInitializer(java.util.function.Consumer<JQueueJob> jobInitializer) {
         this.jobInitializer = jobInitializer;
     }
 
@@ -109,7 +109,7 @@ public class ConsumerRegistry {
             consumer = queueDefaults.get(payload.getQueue());
         }
 
-        if (consumer == null && handler != null && handler.startsWith(QueueJob.HANDLER_PREFIX)) {
+        if (consumer == null && handler != null && handler.startsWith(JQueueJob.HANDLER_PREFIX)) {
             consumer = resolveSelfContainedJobConsumer(payload);
         }
 
@@ -120,18 +120,18 @@ public class ConsumerRegistry {
     @SuppressWarnings("unchecked")
     protected QueueConsumer<?> resolveSelfContainedJobConsumer(JobPayload payload) {
 
-        String className = payload.getHandler().substring(QueueJob.HANDLER_PREFIX.length());
+        String className = payload.getHandler().substring(JQueueJob.HANDLER_PREFIX.length());
 
         try {
 
             Class<?> clazz = Class.forName(className);
 
-            if (!QueueJob.class.isAssignableFrom(clazz)) {
+            if (!JQueueJob.class.isAssignableFrom(clazz)) {
                 return null;
             }
 
-            Class<? extends QueueJob> jobClass = (Class<? extends QueueJob>) clazz;
-            QueueJob instance = serializer.deserializeData(payload.getData(), jobClass);
+            Class<? extends JQueueJob> jobClass = (Class<? extends JQueueJob>) clazz;
+            JQueueJob instance = serializer.deserializeData(payload.getData(), jobClass);
 
             if (instance != null && jobInitializer != null) {
                 jobInitializer.accept(instance);
@@ -145,21 +145,21 @@ public class ConsumerRegistry {
 
     }
 
-    private static final class SelfContainedJobConsumer implements QueueConsumer<QueueJob> {
-        private final QueueJob prototype;
-        private final Class<QueueJob> jobClass;
+    private static final class SelfContainedJobConsumer implements QueueConsumer<JQueueJob> {
+        private final JQueueJob prototype;
+        private final Class<JQueueJob> jobClass;
 
         @SuppressWarnings("unchecked")
-        private SelfContainedJobConsumer(QueueJob prototype, Class<? extends QueueJob> jobClass) {
+        private SelfContainedJobConsumer(JQueueJob prototype, Class<? extends JQueueJob> jobClass) {
 
             this.prototype = prototype;
-            this.jobClass = (Class<QueueJob>) jobClass;
+            this.jobClass = (Class<JQueueJob>) jobClass;
 
         }
 
         @Override
         public String handlerName() {
-            return QueueJob.HANDLER_PREFIX + jobClass.getName();
+            return JQueueJob.HANDLER_PREFIX + jobClass.getName();
         }
 
         @Override
@@ -173,7 +173,7 @@ public class ConsumerRegistry {
         }
 
         @Override
-        public Class<QueueJob> payloadType() {
+        public Class<JQueueJob> payloadType() {
 
             return jobClass;
         }
@@ -214,27 +214,27 @@ public class ConsumerRegistry {
         }
 
         @Override
-        public void onBefore(QueueJob payload, JobContext context) throws Exception {
+        public void onBefore(JQueueJob payload, JobContext context) throws Exception {
             payload.onBefore(context);
         }
 
         @Override
-        public void handle(QueueJob payload, JobContext context) throws Exception {
+        public void handle(JQueueJob payload, JobContext context) throws Exception {
             payload.handle(context);
         }
 
         @Override
-        public void onSuccess(QueueJob payload, JobContext context) {
+        public void onSuccess(JQueueJob payload, JobContext context) {
             payload.onSuccess(context);
         }
 
         @Override
-        public void onException(QueueJob payload, JobContext context, Throwable exception) {
+        public void onException(JQueueJob payload, JobContext context, Throwable exception) {
             payload.onException(context, exception);
         }
 
         @Override
-        public void onFailed(QueueJob payload, JobContext context, Throwable exception) {
+        public void onFailed(JQueueJob payload, JobContext context, Throwable exception) {
             payload.onFailed(context, exception);
         }
     }

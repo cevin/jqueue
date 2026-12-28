@@ -1,5 +1,7 @@
 package io.github.cevin.jqueue.solon;
 
+import io.github.cevin.jqueue.core.worker.WorkerThreadType;
+
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -22,9 +24,13 @@ public @interface QueueListener {
 
     int concurrency() default 0;
 
+    long sleepMillis() default -1L;
+
     int maxTries() default 0;
 
     long backoffSeconds() default 0L;
+
+    WorkerThreadType threadType() default WorkerThreadType.DEFAULT;
 
     boolean autoStart() default true;
 }

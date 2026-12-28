@@ -37,6 +37,7 @@ public record QueueLogEvent(
         DISPATCH_UNIQUE_CONFLICT("dispatch.unique_conflict"),
         DISPATCH_ERROR("dispatch.error"),
         DELAY_FORWARD_ERROR("delay.forward_error"),
+        WORKER_THREAD_FALLBACK("worker.thread.fallback"),
         SHUTDOWN_ERROR("shutdown.error");
 
         private final String code;

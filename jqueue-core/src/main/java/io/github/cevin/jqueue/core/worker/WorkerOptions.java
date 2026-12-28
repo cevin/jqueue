@@ -14,6 +14,7 @@ public class WorkerOptions {
     private final boolean exponentialBackoff;
     private final int maxJobs;
     private final Duration shutdownTimeout;
+    private final boolean virtualThreads;
 
     public WorkerOptions(int concurrency,
                          Duration sleep,
@@ -22,6 +23,17 @@ public class WorkerOptions {
                          boolean exponentialBackoff,
                          int maxJobs,
                          Duration shutdownTimeout) {
+        this(concurrency, sleep, maxTries, backoff, exponentialBackoff, maxJobs, shutdownTimeout, false);
+    }
+
+    public WorkerOptions(int concurrency,
+                         Duration sleep,
+                         int maxTries,
+                         Duration backoff,
+                         boolean exponentialBackoff,
+                         int maxJobs,
+                         Duration shutdownTimeout,
+                         boolean virtualThreads) {
 
         this.concurrency = Math.max(1, concurrency);
         this.sleep = (sleep == null || sleep.isNegative()) ? Duration.ofMillis(200) : sleep;
@@ -31,6 +43,7 @@ public class WorkerOptions {
         this.maxJobs = Math.max(0, maxJobs);
         this.shutdownTimeout = (shutdownTimeout == null || shutdownTimeout.isNegative())
                 ? Duration.ofSeconds(10) : shutdownTimeout;
+        this.virtualThreads = virtualThreads;
 
     }
 
@@ -70,6 +83,10 @@ public class WorkerOptions {
         return shutdownTimeout;
     }
 
+    public boolean isVirtualThreads() {
+        return virtualThreads;
+    }
+
     public static final class Builder {
         private int concurrency = 1;
         private Duration sleep = Duration.ofMillis(200);
@@ -78,6 +95,7 @@ public class WorkerOptions {
         private boolean exponentialBackoff = false;
         private int maxJobs = 0;
         private Duration shutdownTimeout = Duration.ofSeconds(10);
+        private boolean virtualThreads = false;
 
         public Builder concurrency(int concurrency) {
 
@@ -128,10 +146,17 @@ public class WorkerOptions {
 
         }
 
+        public Builder virtualThreads(boolean virtualThreads) {
+
+            this.virtualThreads = virtualThreads;
+            return this;
+
+        }
+
         public WorkerOptions build() {
 
             return new WorkerOptions(
-                    concurrency, sleep, maxTries, backoff, exponentialBackoff, maxJobs, shutdownTimeout
+                    concurrency, sleep, maxTries, backoff, exponentialBackoff, maxJobs, shutdownTimeout, virtualThreads
             );
 
         }

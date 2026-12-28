@@ -9,7 +9,7 @@
 - **多框架 Starter**：提供 `jqueue-spring-boot3-starter`（3.x）、`jqueue-spring-boot4-starter`（4.x）和 `jqueue-solon-starter`（Solon 3.x），自动复用容器已有连接对象（`DataSource`、`RedisConnectionFactory`、`Connection`、`DefaultMQProducer`/`DefaultLitePullConsumer`、`SqsClient`、`KafkaProducer`/`KafkaConsumer`、`DelayedJobStore`）。
 - **11 种驱动开箱即用**：`sync`、`memory`、`database`、`redis-lua`、`redis-stream`、`rabbitmq`、`rocketmq`、`sqs`（内置零 SDK SigV4 客户端 + 可选 AWS SDK v2）、`cloudflare`（Cloudflare Queues REST v4）、`aliyun-mns`（零 SDK HMAC-SHA1 客户端）、`kafka`（Apache Kafka + 可插拔 `DelayedJobStore`）。
 - **统一可插拔 HTTP 契约**：`HttpTransport`（默认零依赖 JDK 17 `HttpClient`），可通过 YAML、Spring/Solon Bean 或编程式替换为 OkHttp / Apache HttpClient 等自定义实现。
-- **三种消费风格**：支持 `QueueJob` 自包含任务（`dispatcher.dispatch(new SendEmailJob(...))`，免手动注册）、`QueueConsumer<T>` 接口与 `@QueueListener` 方法注解。
+- **三种消费风格**：支持 `JQueueJob` 自包含任务（`dispatcher.dispatch(new SendEmailJob(...))`，免手动注册）、`QueueConsumer<T>` 接口与 `@QueueListener` 方法注解。
 - **任务级自主生命周期钩子与中间件**：`onBefore`、`onSuccess`、`onException`（可自主忽略/立即失败/自定义延迟重试）、`onFailed`、`shouldRetry`、`backoffSchedule` / `retryBackoff`、`retryUntil`，以及全局/任务级 `JobMiddleware` 管道。
 - **全链路回调拦截与优雅停机**：`QueueEvent`（含连接名、队列名、任务 ID、处理器名、数据类型、payload、重试次数、耗时、元数据、`traceId`、异常）+ `QueueInterceptor`（覆盖准备入队/已入队/拉取/开始/成功/异常/重试/失败/Worker 启停及错误），支持 Worker 防崩溃异常隔离、JVM ShutdownHook 与容器优雅排空。
 - **分布式 `traceId` 透传**：基于 SLF4J `MDC`，入队自动捕获、消费自动还原并清理，日志默认带 `[traceId=...]`。
@@ -80,29 +80,29 @@
   }
   ```
 
-**触发自动发布**：推送 `v*` 标签（例如 `git tag v0.0.1 && git push origin v0.0.1`）或在 GitHub Actions 手动运行 `Publish to GitHub Packages`。
+**触发自动发布**：推送 `v*` 标签（例如 `git tag v0.1.0 && git push origin v0.1.0`）或在 GitHub Actions 手动运行 `Publish to GitHub Packages`。
 
 **Maven**
 ```xml
 <dependency>
     <groupId>io.github.cevin</groupId>
     <artifactId>jqueue-spring-boot3-starter</artifactId> <!-- Boot 4 使用 jqueue-spring-boot4-starter -->
-    <version>0.0.1</version>
+    <version>0.1.0</version>
 </dependency>
 <!-- 按需引入驱动（如 redis-lua / redis-stream / kafka 等） -->
 <dependency>
     <groupId>io.github.cevin</groupId>
     <artifactId>jqueue-driver-redis-lua</artifactId>
-    <version>0.0.1</version>
+    <version>0.1.0</version>
 </dependency>
 ```
 
 **Gradle (Kotlin DSL)**
 ```kotlin
 dependencies {
-    implementation("io.github.cevin:jqueue-spring-boot3-starter:0.0.1") // Boot 4 使用 jqueue-spring-boot4-starter
+    implementation("io.github.cevin:jqueue-spring-boot3-starter:0.1.0") // Boot 4 使用 jqueue-spring-boot4-starter
     // 按需引入驱动（如 redis-lua / redis-stream / kafka 等）
-    implementation("io.github.cevin:jqueue-driver-redis-lua:0.0.1")
+    implementation("io.github.cevin:jqueue-driver-redis-lua:0.1.0")
 }
 ```
 
@@ -229,6 +229,8 @@ jqueue:
     max-tries: 3
     backoff-seconds: 5
     exponential-backoff: true
+    shutdown-timeout-seconds: 10
+    virtual-threads: false # JDK 21+ 可设为 true；低版本 JVM 自动回退到守护平台线程
   connections:
     # 1) 本地同步直调 / 单元测试
     sync:
@@ -290,15 +292,24 @@ jqueue:
         region: us-east-1
         prefix: https://sqs.us-east-1.amazonaws.com/123456789012
         waitTimeSeconds: 10
+        pullBatchSize: 1 # 可选，1~10，大于 1 时自动批量拉取并缓冲
     # 9) Cloudflare Queues（纯 JDK 17 HttpClient，零额外依赖）
     cf:
       driver: cloudflare
       default-queue: emails
+      worker:
+        sleep-millis: 5000 # 连接级 Worker 覆盖（可选），未设置时回退到全局 jqueue.worker.*
+      queues:
+        emails:
+          concurrency: 2 # 队列级 Worker 覆盖（可选），优先级高于连接级和全局默认
+          sleep-millis: 3000
+          virtual-threads: true # 可选，JDK 21+ 启用虚拟线程，低版本自动回退到平台线程
       options:
         accountId: your-account-id
         apiToken: your-api-token
         queueId: your-queue-id
         visibilityTimeout: PT30S
+        pullBatchSize: 1 # 可选，1~100，大于 1 时自动批量拉取并缓冲
     # 10) 阿里云 MNS（零额外 SDK 依赖，原生 HMAC-SHA1 签名）
     mns:
       driver: aliyun-mns
@@ -309,6 +320,7 @@ jqueue:
         accessKeySecret: ...
         waitSeconds: 10
         priority: 8
+        pullBatchSize: 1 # 可选，1~16，大于 1 时自动批量拉取并缓冲
     # 11) Apache Kafka（显式配置 DelayedJobStore Bean 或 options.delayedStoreClass 支持延迟任务）
     kafka:
       driver: kafka
@@ -320,6 +332,21 @@ jqueue:
         delayPollBatchSize: 100
         # requireDelayedStore: true  # 开启后启动期未配置 DelayedJobStore 直接报错阻止启动
 ```
+
+**Worker 参数覆盖优先级（从低到高，自上而下覆盖）**：
+
+`全局 jqueue.worker.*` → `连接 jqueue.connections.<conn>.worker.*` → `队列 jqueue.connections.<conn>.queues.<queue>.*` → `@QueueListener` / `QueueConsumer`
+
+| 配置项 | 全局默认 | 连接级 / 队列级覆盖 | 注解 / `QueueConsumer` |
+| --- | --- | --- | --- |
+| `concurrency` | `1` | `Integer` | `concurrency`（`0` = 继承） |
+| `sleep-millis` | `200` | `Long`（`0` = 不休眠） | `sleepMillis`（`-1` = 继承，`0` = 不休眠） |
+| `max-tries` | `3` | `Integer` | `maxTries`（`0` = 继承） |
+| `backoff-seconds` | `0` | `Long` | `backoffSeconds` / `backoff()`（`0` = 继承） |
+| `exponential-backoff` | `false` | `Boolean` | - |
+| `shutdown-timeout-seconds` | `10` | `Long` | - |
+| `virtual-threads` | `false` | `Boolean` | `threadType`（`DEFAULT` / `PLATFORM` / `VIRTUAL`） |
+| `auto-start` | `true`（仅队列级） | `Boolean`（声明 `queues.<q>.*` 即自动拉起 Worker，纯 `JQueueJob` 项目无需空壳 Listener） | `autoStart` |
 
 ### 2. 定义消费者（两种写法二选一或混用）
 
@@ -348,7 +375,9 @@ public class SendEmailConsumer implements QueueConsumer<EmailPayload> {
 ```java
 @Service
 public class OrderListeners {
-    @QueueListener(queue = "orders", connection = "redis-stream", concurrency = 2, maxTries = 3)
+    // concurrency/sleepMillis/maxTries/backoffSeconds/threadType 均可按监听方法覆盖队列级、连接级与全局默认；sleepMillis=0 表示不休眠
+    @QueueListener(queue = "orders", connection = "redis-stream", concurrency = 2, sleepMillis = 0,
+            maxTries = 3, threadType = WorkerThreadType.VIRTUAL)
     public void onOrderCreated(OrderCreatedEvent event, JobContext context) {
         // 执行任务逻辑
     }
@@ -357,7 +386,7 @@ public class OrderListeners {
 
 **方式 C：自包含任务（类 Laravel `dispatch(new Job())`，免注册）**
 ```java
-public record SendWelcomeJob(String email) implements QueueJob {
+public record SendWelcomeJob(String email) implements JQueueJob {
     @Override
     public String queue() {
         return "emails";
@@ -647,7 +676,7 @@ mvn -pl jqueue-example exec:java -Dexec.mainClass="io.github.cevin.jqueue.exampl
 io.github.cevin.jqueue
 ├── core                 顶层入口（QueueManager、QueueDispatcher、QueueServiceProvider、QueueException）
 ├── core.admin           监控与管理接口（QueueAdmin、DefaultQueueAdmin、QueueSizeSnapshot、WorkerSnapshot）
-├── core.consumer        消费者、自包含任务与中间件（QueueConsumer、QueueJob、ConsumerRegistry、JobMiddleware、WithoutOverlappingMiddleware）
+├── core.consumer        消费者、自包含任务与中间件（QueueConsumer、JQueueJob、ConsumerRegistry、JobMiddleware、WithoutOverlappingMiddleware）
 ├── core.delay           可插拔延迟任务存储（DelayedJobStore、InMemoryDelayedJobStore）
 ├── core.event           生命周期事件、拦截器与日志拦截（QueueEvent、QueueInterceptor、QueueLogEvent）
 ├── core.failed          失败任务存储（FailedJobProvider、FailedJobRecord、InMemoryFailedJobProvider、NoopFailedJobProvider）
@@ -696,13 +725,13 @@ io.github.cevin.jqueue
   <dependency>
     <groupId>io.github.cevin</groupId>
     <artifactId>jqueue-spring-boot3-starter</artifactId> <!-- Boot 4 使用 jqueue-spring-boot4-starter -->
-    <version>0.0.1</version>
+    <version>0.1.0</version>
   </dependency>
   <!-- 按需引入驱动 -->
   <dependency>
     <groupId>io.github.cevin</groupId>
     <artifactId>jqueue-driver-redis-lua</artifactId>
-    <version>0.0.1</version>
+    <version>0.1.0</version>
   </dependency>
 </dependencies>
 ```
@@ -722,9 +751,9 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.cevin:jqueue-spring-boot3-starter:0.0.1") // Boot 4 使用 jqueue-spring-boot4-starter
+    implementation("io.github.cevin:jqueue-spring-boot3-starter:0.1.0") // Boot 4 使用 jqueue-spring-boot4-starter
     // 按需引入驱动
-    implementation("io.github.cevin:jqueue-driver-redis-lua:0.0.1")
+    implementation("io.github.cevin:jqueue-driver-redis-lua:0.1.0")
 }
 ```
 

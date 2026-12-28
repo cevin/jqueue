@@ -10,6 +10,7 @@ import java.util.List;
 public interface CloudflareQueueClient extends AutoCloseable {
 
     int MAX_DELAY_SECONDS = 43200; // 12 hours Cloudflare limit
+    int MAX_PULL_BATCH_SIZE = 100; // Cloudflare HTTP pull API max batch_size
 
     /**
      * Normalizes a delay duration to Cloudflare's supported integer second range
@@ -35,6 +36,17 @@ public interface CloudflareQueueClient extends AutoCloseable {
     void sendBatch(String queueId, List<String> bodies);
 
     PulledMessage pullOne(String queueId, Duration visibilityTimeout);
+
+    /**
+     * Pulls up to {@code batchSize} messages in a single HTTP request (clamped to {@link #MAX_PULL_BATCH_SIZE}).
+     * Defaults to delegating to {@link #pullOne(String, Duration)} for backward compatibility.
+     */
+    default List<PulledMessage> pullBatch(String queueId, Duration visibilityTimeout, int batchSize) {
+
+        PulledMessage msg = pullOne(queueId, visibilityTimeout);
+        return msg == null ? List.of() : List.of(msg);
+
+    }
 
     void ack(String queueId, String leaseId);
 

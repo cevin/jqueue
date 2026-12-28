@@ -177,6 +177,8 @@ public class JQueueSolonPlugin implements Plugin {
         long defaultBackoffSeconds = cfg.getLong("jqueue.worker.backoff-seconds", 0L);
         boolean exponentialBackoff = cfg.getBool("jqueue.worker.exponential-backoff", false);
         long shutdownTimeoutSeconds = cfg.getLong("jqueue.worker.shutdown-timeout-seconds", 10L);
+        boolean defaultVirtualThreads = cfg.getBool("jqueue.worker.virtual-threads",
+                cfg.getBool("jqueue.worker.virtualThreads", false));
 
         context.onEvent(AppLoadEndEvent.class, event -> {
             // Collect extension beans after all components are registered
@@ -219,14 +221,18 @@ public class JQueueSolonPlugin implements Plugin {
             // Register QueueConsumer beans
             for (QueueConsumer<?> consumer : context.getBeansOfType(QueueConsumer.class)) {
                 queueManager.getConsumerRegistry().register(consumer);
-                WorkerOptions options = WorkerOptions.builder()
-                        .concurrency(defaultConcurrency)
-                        .sleep(Duration.ofMillis(defaultSleepMillis))
-                        .maxTries(consumer.maxTries() > 0 ? consumer.maxTries() : defaultMaxTries)
-                        .backoff(!consumer.backoff().isZero() ? consumer.backoff() : Duration.ofSeconds(defaultBackoffSeconds))
-                        .exponentialBackoff(exponentialBackoff)
-                        .shutdownTimeout(Duration.ofSeconds(shutdownTimeoutSeconds))
-                        .build();
+                WorkerOptions options = resolveWorkerOptions(
+                        cfg,
+                        consumer.connection(),
+                        consumer.queue(),
+                        consumer.concurrency() > 0 ? consumer.concurrency() : null,
+                        consumer.sleepMillis() >= 0L ? consumer.sleepMillis() : null,
+                        consumer.maxTries() > 0 ? consumer.maxTries() : null,
+                        !consumer.backoff().isZero() ? consumer.backoff() : null,
+                        consumer.threadType().toVirtualThreadsOverride(),
+                        defaultConcurrency, defaultSleepMillis, defaultMaxTries,
+                        defaultBackoffSeconds, exponentialBackoff, shutdownTimeoutSeconds, defaultVirtualThreads
+                );
                 registerWorker(consumer.connection(), consumer.queue(), options);
             }
 
@@ -247,11 +253,14 @@ public class JQueueSolonPlugin implements Plugin {
                         continue;
                     }
 
-                    registerMethodListener(bean, clz, method, ann,
+                    registerMethodListener(cfg, bean, clz, method, ann,
                             defaultConcurrency, defaultSleepMillis, defaultMaxTries,
-                            defaultBackoffSeconds, exponentialBackoff, shutdownTimeoutSeconds);
+                            defaultBackoffSeconds, exponentialBackoff, shutdownTimeoutSeconds, defaultVirtualThreads);
                 }
             });
+
+            registerConfiguredQueueWorkers(cfg, defaultConcurrency, defaultSleepMillis, defaultMaxTries,
+                    defaultBackoffSeconds, exponentialBackoff, shutdownTimeoutSeconds, defaultVirtualThreads);
 
             if (autoStart) {
                 List<QueueWorker> snapshot;
@@ -270,7 +279,206 @@ public class JQueueSolonPlugin implements Plugin {
 
     }
 
-    private void registerMethodListener(Object bean,
+    private void registerConfiguredQueueWorkers(Props cfg,
+                                                int defaultConcurrency,
+                                                long defaultSleepMillis,
+                                                int defaultMaxTries,
+                                                long defaultBackoffSeconds,
+                                                boolean exponentialBackoff,
+                                                long shutdownTimeoutSeconds,
+                                                boolean defaultVirtualThreads) {
+
+        Props connections = cfg.getProp("jqueue.connections");
+
+        if (connections == null || connections.isEmpty()) {
+            return;
+        }
+
+        Set<String> connNames = new java.util.LinkedHashSet<>();
+
+        for (String key : connections.stringPropertyNames()) {
+            int dot = key.indexOf('.');
+
+            if (dot > 0) {
+                connNames.add(key.substring(0, dot));
+            }
+        }
+
+        for (String connName : connNames) {
+            Props queuesProps = cfg.getProp("jqueue.connections." + connName + ".queues");
+
+            if (queuesProps == null || queuesProps.isEmpty()) {
+                continue;
+            }
+
+            Set<String> queueNames = new java.util.LinkedHashSet<>();
+
+            for (String key : queuesProps.stringPropertyNames()) {
+                int dot = key.indexOf('.');
+
+                if (dot > 0) {
+                    queueNames.add(key.substring(0, dot));
+                }
+            }
+
+            for (String queueName : queueNames) {
+                Props queueOverrides = cfg.getProp("jqueue.connections." + connName + ".queues." + queueName);
+
+                if (!resolveBoolean(queueOverrides, null, "auto-start", "autoStart", true)) {
+                    continue;
+                }
+
+                WorkerOptions options = resolveWorkerOptions(
+                        cfg, connName, queueName, null, null, null, null, null,
+                        defaultConcurrency, defaultSleepMillis, defaultMaxTries,
+                        defaultBackoffSeconds, exponentialBackoff, shutdownTimeoutSeconds, defaultVirtualThreads
+                );
+                registerWorker(connName, queueName, options);
+            }
+        }
+
+    }
+
+    private WorkerOptions resolveWorkerOptions(Props cfg,
+                                               String connectionName,
+                                               String queueName,
+                                               Integer explicitConcurrency,
+                                               Long explicitSleepMillis,
+                                               Integer explicitMaxTries,
+                                               Duration explicitBackoff,
+                                               Boolean explicitVirtualThreads,
+                                               int defaultConcurrency,
+                                               long defaultSleepMillis,
+                                               int defaultMaxTries,
+                                               long defaultBackoffSeconds,
+                                               boolean defaultExponentialBackoff,
+                                               long defaultShutdownTimeoutSeconds,
+                                               boolean defaultVirtualThreads) {
+
+        String resolvedConnection = (connectionName == null || connectionName.isBlank())
+                ? queueManager.getDefaultConnection() : connectionName;
+        String resolvedQueue = (queueName == null || queueName.isBlank()) ? "default" : queueName;
+
+        Props connWorker = cfg.getProp("jqueue.connections." + resolvedConnection + ".worker");
+        Props queueWorker = cfg.getProp("jqueue.connections." + resolvedConnection + ".queues." + resolvedQueue);
+
+        int concurrency = (explicitConcurrency != null && explicitConcurrency > 0)
+                ? explicitConcurrency
+                : resolvePositiveInt(queueWorker, connWorker, "concurrency", defaultConcurrency);
+        long sleepMillis = (explicitSleepMillis != null && explicitSleepMillis >= 0L)
+                ? explicitSleepMillis
+                : resolveNonNegativeLong(queueWorker, connWorker, "sleep-millis", "sleepMillis", defaultSleepMillis);
+        int maxTries = (explicitMaxTries != null && explicitMaxTries > 0)
+                ? explicitMaxTries
+                : resolvePositiveInt(queueWorker, connWorker, "max-tries", "maxTries", defaultMaxTries);
+        Duration backoff = (explicitBackoff != null && !explicitBackoff.isZero())
+                ? explicitBackoff
+                : Duration.ofSeconds(resolveNonNegativeLong(
+                        queueWorker, connWorker, "backoff-seconds", "backoffSeconds", defaultBackoffSeconds));
+        boolean exponentialBackoff = resolveBoolean(
+                queueWorker, connWorker, "exponential-backoff", "exponentialBackoff", defaultExponentialBackoff);
+        long shutdownTimeoutSeconds = resolvePositiveLong(
+                queueWorker, connWorker, "shutdown-timeout-seconds", "shutdownTimeoutSeconds", defaultShutdownTimeoutSeconds);
+        boolean virtualThreads = explicitVirtualThreads != null
+                ? explicitVirtualThreads
+                : resolveBoolean(queueWorker, connWorker, "virtual-threads", "virtualThreads", defaultVirtualThreads);
+
+        return WorkerOptions.builder()
+                .concurrency(concurrency)
+                .sleep(Duration.ofMillis(sleepMillis))
+                .maxTries(maxTries)
+                .backoff(backoff)
+                .exponentialBackoff(exponentialBackoff)
+                .shutdownTimeout(Duration.ofSeconds(shutdownTimeoutSeconds))
+                .virtualThreads(virtualThreads)
+                .build();
+
+    }
+
+    private int resolvePositiveInt(Props first, Props second, String key, int fallback) {
+        return resolvePositiveInt(first, second, key, key, fallback);
+    }
+
+    private int resolvePositiveInt(Props first, Props second, String kebabKey, String camelKey, int fallback) {
+
+        String val = firstNonBlank(first, second, kebabKey, camelKey);
+
+        if (val != null) {
+            int parsed = Integer.parseInt(val.trim());
+
+            if (parsed > 0) {
+                return parsed;
+            }
+        }
+
+        return fallback;
+
+    }
+
+    private long resolveNonNegativeLong(Props first, Props second, String kebabKey, String camelKey, long fallback) {
+
+        String val = firstNonBlank(first, second, kebabKey, camelKey);
+
+        if (val != null) {
+            long parsed = Long.parseLong(val.trim());
+
+            if (parsed >= 0L) {
+                return parsed;
+            }
+        }
+
+        return fallback;
+
+    }
+
+    private long resolvePositiveLong(Props first, Props second, String kebabKey, String camelKey, long fallback) {
+
+        String val = firstNonBlank(first, second, kebabKey, camelKey);
+
+        if (val != null) {
+            long parsed = Long.parseLong(val.trim());
+
+            if (parsed > 0L) {
+                return parsed;
+            }
+        }
+
+        return fallback;
+
+    }
+
+    private boolean resolveBoolean(Props first, Props second, String kebabKey, String camelKey, boolean fallback) {
+
+        String val = firstNonBlank(first, second, kebabKey, camelKey);
+        return val != null ? Boolean.parseBoolean(val.trim()) : fallback;
+
+    }
+
+    private String firstNonBlank(Props first, Props second, String kebabKey, String camelKey) {
+
+        String val = getPropValue(first, kebabKey, camelKey);
+        return val != null ? val : getPropValue(second, kebabKey, camelKey);
+
+    }
+
+    private String getPropValue(Props props, String kebabKey, String camelKey) {
+
+        if (props == null || props.isEmpty()) {
+            return null;
+        }
+
+        String val = props.get(kebabKey);
+
+        if (val == null || val.isBlank()) {
+            val = props.get(camelKey);
+        }
+
+        return (val == null || val.isBlank()) ? null : val;
+
+    }
+
+    private void registerMethodListener(Props cfg,
+                                        Object bean,
                                         Class<?> clz,
                                         Method method,
                                         QueueListener ann,
@@ -279,15 +487,28 @@ public class JQueueSolonPlugin implements Plugin {
                                         int defaultMaxTries,
                                         long defaultBackoffSeconds,
                                         boolean exponentialBackoff,
-                                        long shutdownTimeoutSeconds) {
+                                        long shutdownTimeoutSeconds,
+                                        boolean defaultVirtualThreads) {
 
         method.setAccessible(true);
         String handlerName = ann.handler().isBlank() ? clz.getName() + "#" + method.getName() : ann.handler();
         String connection = ann.connection().isBlank() ? null : ann.connection();
         Class<?>[] params = method.getParameterTypes();
         Class<?> payloadType = resolvePayloadType(params);
-        int maxTries = ann.maxTries() > 0 ? ann.maxTries() : defaultMaxTries;
-        Duration backoff = Duration.ofSeconds(ann.backoffSeconds() > 0 ? ann.backoffSeconds() : defaultBackoffSeconds);
+        WorkerOptions options = resolveWorkerOptions(
+                cfg,
+                connection,
+                ann.queue(),
+                ann.concurrency() > 0 ? ann.concurrency() : null,
+                ann.sleepMillis() >= 0L ? ann.sleepMillis() : null,
+                ann.maxTries() > 0 ? ann.maxTries() : null,
+                ann.backoffSeconds() > 0 ? Duration.ofSeconds(ann.backoffSeconds()) : null,
+                ann.threadType().toVirtualThreadsOverride(),
+                defaultConcurrency, defaultSleepMillis, defaultMaxTries,
+                defaultBackoffSeconds, exponentialBackoff, shutdownTimeoutSeconds, defaultVirtualThreads
+        );
+        int maxTries = options.getMaxTries();
+        Duration backoff = options.getBackoff();
 
         QueueConsumer<Object> consumer = new QueueConsumer<>() {
             @Override
@@ -361,14 +582,6 @@ public class JQueueSolonPlugin implements Plugin {
         queueManager.getConsumerRegistry().register(consumer);
 
         if (ann.autoStart()) {
-            WorkerOptions options = WorkerOptions.builder()
-                    .concurrency(ann.concurrency() > 0 ? ann.concurrency() : defaultConcurrency)
-                    .sleep(Duration.ofMillis(defaultSleepMillis))
-                    .maxTries(maxTries)
-                    .backoff(backoff)
-                    .exponentialBackoff(exponentialBackoff)
-                    .shutdownTimeout(Duration.ofSeconds(shutdownTimeoutSeconds))
-                    .build();
             registerWorker(connection, ann.queue(), options);
         }
 

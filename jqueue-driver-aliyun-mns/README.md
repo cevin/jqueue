@@ -8,12 +8,12 @@
 <dependency>
     <groupId>io.github.cevin</groupId>
     <artifactId>jqueue-driver-aliyun-mns</artifactId>
-    <version>0.0.1</version>
+    <version>0.1.0</version>
 </dependency>
 ```
 
 ```kotlin
-implementation("io.github.cevin:jqueue-driver-aliyun-mns:0.0.1")
+implementation("io.github.cevin:jqueue-driver-aliyun-mns:0.1.0")
 ```
 
 ## 配置项（`jqueue.connections.<name>.options`）
@@ -26,6 +26,7 @@ implementation("io.github.cevin:jqueue-driver-aliyun-mns:0.0.1")
 | `securityToken` | - | 可选 STS 临时令牌（`x-mns-security-token`） |
 | `base64Encode` | `true` | 是否对消息体做 Base64 编解码 |
 | `waitSeconds` | `0` | 长轮询等待秒数（`0`–`30`），长轮询请求自动预留至少 `+5s` 的 HTTP 超时缓冲 |
+| `pullBatchSize` | `1` | 单次 `BatchReceiveMessage` 批量条数（`1`–`16`），大于 `1` 时驱动内部自动缓冲并按双检锁复用 |
 | `priority` | `8` | 消息优先级（`1`–`16`，值越小优先级越高） |
 | `timeoutSeconds` / `timeout` | `30` / `PT30S` | HTTP 请求超时时间（两者均支持，未配置默认 30 秒） |
 | `httpTransport` | 全局 `HttpTransport` | 单独覆盖 HTTP 传输实现 |

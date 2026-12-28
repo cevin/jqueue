@@ -10,12 +10,12 @@ AWS SQS 队列驱动（兼容 LocalStack / ElasticMQ）。提供**双实现**：
 <dependency>
     <groupId>io.github.cevin</groupId>
     <artifactId>jqueue-driver-sqs</artifactId>
-    <version>0.0.1</version>
+    <version>0.1.0</version>
 </dependency>
 ```
 
 ```kotlin
-implementation("io.github.cevin:jqueue-driver-sqs:0.0.1")
+implementation("io.github.cevin:jqueue-driver-sqs:0.1.0")
 ```
 
 ## 配置项（`jqueue.connections.<name>.options`）
@@ -28,6 +28,7 @@ implementation("io.github.cevin:jqueue-driver-sqs:0.0.1")
 | `endpoint` | AWS 官方地址 | 自定义地址（如 LocalStack `http://localhost:4566/`） |
 | `prefix` / `suffix` | `""` | 队列 URL 前缀与队列名后缀 |
 | `waitTimeSeconds` | `0` | 长轮询等待秒数（0～20），长轮询请求自动预留至少 `+5s` 的 HTTP 超时缓冲 |
+| `pullBatchSize` | `1` | 单次 `ReceiveMessage` 批量条数（1～10），大于 `1` 时驱动内部自动缓冲并按双检锁复用 |
 | `timeoutSeconds` / `timeout` | `30` / `PT30S` | HTTP 请求超时时间（两者均支持，默认 30 秒） |
 | `httpTransport` | 全局 `manager.getHttpTransport()` | 替换为 OkHttp / Apache HttpClient 等自定义实现 |
 | `sqsOperations` / `sqsClient` | - | 直接传入外部客户端对象 |

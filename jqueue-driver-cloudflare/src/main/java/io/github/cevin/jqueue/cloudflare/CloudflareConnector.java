@@ -180,7 +180,8 @@ public class CloudflareConnector implements QueueConnector {
                 config.getDuration("visibilityTimeout", Duration.ofSeconds(30)),
                 queueManager.getSerializer(),
                 client,
-                queueIds
+                queueIds,
+                config.getInt("pullBatchSize", 1)
         );
 
     }

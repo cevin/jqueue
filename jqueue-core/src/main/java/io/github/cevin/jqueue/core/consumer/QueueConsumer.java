@@ -2,6 +2,7 @@ package io.github.cevin.jqueue.core.consumer;
 
 import io.github.cevin.jqueue.core.job.JobContext;
 import io.github.cevin.jqueue.core.queue.Queue;
+import io.github.cevin.jqueue.core.worker.WorkerThreadType;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -46,6 +47,28 @@ public interface QueueConsumer<T> {
     default Class<T> payloadType() {
 
         return (Class<T>) String.class;
+    }
+
+    /**
+     * Number of worker threads for this consumer. {@code 0} inherits the queue/connection/global default.
+     */
+    default int concurrency() {
+        return 0;
+    }
+
+    /**
+     * Sleep interval in milliseconds when the queue is empty.
+     * A negative value inherits the queue/connection/global default; {@code 0} disables sleeping between polls.
+     */
+    default long sleepMillis() {
+        return -1L;
+    }
+
+    /**
+     * Thread model for this consumer. {@link WorkerThreadType#DEFAULT} inherits the queue/connection/global default.
+     */
+    default WorkerThreadType threadType() {
+        return WorkerThreadType.DEFAULT;
     }
 
     /**

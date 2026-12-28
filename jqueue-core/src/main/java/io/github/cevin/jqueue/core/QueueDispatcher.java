@@ -6,7 +6,7 @@ import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.queue.Queue;
 
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
-import io.github.cevin.jqueue.core.consumer.QueueJob;
+import io.github.cevin.jqueue.core.consumer.JQueueJob;
 import io.github.cevin.jqueue.core.event.QueueEvent;
 import io.github.cevin.jqueue.core.event.QueueInterceptor;
 import io.github.cevin.jqueue.core.event.QueueLogEvent;
@@ -48,22 +48,22 @@ public class QueueDispatcher {
     }
 
     /**
-     * Dispatches a self-contained Laravel-style {@link QueueJob} directly:
+     * Dispatches a self-contained Laravel-style {@link JQueueJob} directly:
      * {@code dispatcher.dispatch(new SendEmailJob("a@b.com"))}.
      */
-    public DispatchResult dispatch(QueueJob job) {
+    public DispatchResult dispatch(JQueueJob job) {
         return dispatchJob(job).send();
     }
 
     /**
-     * Creates a fluent {@link PendingDispatch} for a self-contained {@link QueueJob},
+     * Creates a fluent {@link PendingDispatch} for a self-contained {@link JQueueJob},
      * allowing overrides such as {@code .onConnection(...)}, {@code .onQueue(...)}, {@code .delay(...)}.
      */
-    public PendingDispatch dispatchJob(QueueJob job) {
+    public PendingDispatch dispatchJob(JQueueJob job) {
 
         Objects.requireNonNull(job, "job must not be null");
         PendingDispatch pending = new PendingDispatch(
-                queueManager, QueueJob.HANDLER_PREFIX + job.getClass().getName(), job
+                queueManager, JQueueJob.HANDLER_PREFIX + job.getClass().getName(), job
         );
 
         if (job.connection() != null && !job.connection().isBlank()) {
