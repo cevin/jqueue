@@ -20,6 +20,9 @@ import java.util.concurrent.TimeUnit;
  */
 public class PureJavaExample {
 
+    /**
+     * Prefer small immutable DTO records (or business IDs) as queue payloads.
+     */
     public record EmailTask(String to, String subject) {
     }
 

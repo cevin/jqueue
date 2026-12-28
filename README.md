@@ -403,6 +403,8 @@ public record SendWelcomeJob(String email) implements JQueueJob {
 queueDispatcher.dispatch(new SendWelcomeJob("a@b.com"));
 ```
 
+> **载荷设计建议**：默认使用 Jackson 纯 JSON 序列化。派发任务（`JQueueJob` / `dispatch(...)`）时，推荐只传递**业务 ID**（在 `handle` 内再查最新状态）或**扁平、不可变的简单 DTO / `record`**，保持消息轻量、类型清晰且安全。
+
 ### 3. 投递任务
 
 ```java

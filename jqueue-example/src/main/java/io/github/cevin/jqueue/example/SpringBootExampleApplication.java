@@ -1,6 +1,7 @@
 package io.github.cevin.jqueue.example;
 
 import io.github.cevin.jqueue.core.job.JobContext;
+import io.github.cevin.jqueue.core.consumer.JQueueJob;
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.QueueDispatcher;
 import io.github.cevin.jqueue.spring.QueueListener;
@@ -26,7 +27,36 @@ import java.util.concurrent.TimeUnit;
 @SpringBootApplication
 public class SpringBootExampleApplication {
 
+    /**
+     * Prefer passing IDs or small immutable DTO records as job payloads.
+     */
     public record OrderEvent(String orderId, int amountCents) {
+    }
+
+    /**
+     * Self-contained Laravel-style {@link JQueueJob}: carries only the business ID
+     * and resolves Spring beans via {@link JobContext#getBean(Class)} inside {@link #handle(JobContext)}.
+     */
+    public record SendOrderSummaryJob(String orderId) implements JQueueJob {
+
+        @Override
+        public String connection() {
+            return "memory";
+        }
+
+        @Override
+        public String queue() {
+            return "self-jobs";
+        }
+
+        @Override
+        public void handle(JobContext context) {
+
+            System.out.println("[SendOrderSummaryJob/memory] order=" + orderId
+                    + " queue=" + context.getQueue());
+            context.getBean(CountDownLatch.class).countDown();
+
+        }
     }
 
     public static void main(String[] args) {
@@ -64,7 +94,7 @@ public class SpringBootExampleApplication {
 
     @Bean
     CountDownLatch exampleDoneLatch() {
-        return new CountDownLatch(2);
+        return new CountDownLatch(3);
     }
 
     /**
@@ -144,6 +174,9 @@ public class SpringBootExampleApplication {
                     .onQueue("invoices")
                     .delay(Duration.ofMillis(200))
                     .send();
+
+            // Self-contained JQueueJob on auto-started memory::self-jobs queue (carries only orderId)
+            dispatcher.dispatch(new SendOrderSummaryJob("ORD-1001"));
 
             boolean ok = exampleDoneLatch.await(5, TimeUnit.SECONDS);
             System.out.println("[SpringBootExample] All jobs finished=" + ok);

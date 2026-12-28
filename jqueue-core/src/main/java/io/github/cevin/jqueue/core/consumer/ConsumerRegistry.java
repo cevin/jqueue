@@ -124,7 +124,13 @@ public class ConsumerRegistry {
 
         try {
 
-            Class<?> clazz = Class.forName(className);
+            ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
+
+            if (classLoader == null) {
+                classLoader = ConsumerRegistry.class.getClassLoader();
+            }
+
+            Class<?> clazz = Class.forName(className, false, classLoader);
 
             if (!JQueueJob.class.isAssignableFrom(clazz)) {
                 return null;

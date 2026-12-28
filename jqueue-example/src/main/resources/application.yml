@@ -9,6 +9,10 @@ jqueue:
     memory:
       driver: memory
       default-queue: default
+      queues:
+        self-jobs:
+          concurrency: 1
+          sleep-millis: 50
     db:
       driver: database
       default-queue: invoices
