@@ -1,7 +1,6 @@
 package io.github.cevin.jqueue.sync;
 
-import io.github.cevin.jqueue.core.queue.Queue;
-
+import io.github.cevin.jqueue.core.QueueException;
 import io.github.cevin.jqueue.core.job.AbstractJob;
 import io.github.cevin.jqueue.core.job.JobPayload;
 
@@ -13,6 +12,7 @@ import java.time.Duration;
 public class SyncJob extends AbstractJob {
 
     private int attempts;
+    private Throwable failure;
 
     public SyncJob(String jobId,
                    String queue,
@@ -42,6 +42,25 @@ public class SyncJob extends AbstractJob {
 
     @Override
     protected void doRelease(Duration delay) {
-        // Handled inline by SyncQueue retry loop
+        // Synchronous jobs have no broker reservation.
+    }
+
+    @Override
+    protected void doFail(Throwable exception) {
+        failure = exception;
+    }
+
+    void throwIfFailed() {
+
+        if (!hasFailed()) {
+            return;
+        }
+
+        if (failure instanceof RuntimeException runtime) {
+            throw runtime;
+        }
+
+        throw new QueueException("Sync job execution failed: " + getJobId(), failure);
+
     }
 }

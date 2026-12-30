@@ -310,7 +310,7 @@ public class QueueWorker implements AutoCloseable {
 
         try {
 
-            queueManager.getConsumerRegistry().invoke(consumer, job, context);
+            invokeConsumer(consumer, job, context);
 
             if (!job.isDeleted() && !job.isReleased() && !job.hasFailed()) {
                 job.delete();
@@ -343,6 +343,14 @@ public class QueueWorker implements AutoCloseable {
             activeJobs.decrementAndGet();
         }
 
+    }
+
+    protected void invokeConsumer(QueueConsumer<?> consumer, Job job, JobContext context) throws Exception {
+        queueManager.getConsumerRegistry().invoke(consumer, job, context);
+    }
+
+    protected boolean releaseUniqueLockOnFailure() {
+        return true;
     }
 
     private void releaseUniqueLockIfPresent(Job job) {
@@ -503,7 +511,10 @@ public class QueueWorker implements AutoCloseable {
     private void recordFailedJob(Job job, QueueConsumer<?> consumer, JobContext context, Throwable ex) {
 
         failedJobs.incrementAndGet();
-        releaseUniqueLockIfPresent(job);
+
+        if (releaseUniqueLockOnFailure()) {
+            releaseUniqueLockIfPresent(job);
+        }
 
         try {
 

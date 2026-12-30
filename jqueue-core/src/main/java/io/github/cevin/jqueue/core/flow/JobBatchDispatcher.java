@@ -109,7 +109,8 @@ public final class JobBatchDispatcher {
                     .send();
         }
 
-        return batch;
+        // Inline jobs can already have completed by the time dispatch returns.
+        return queueManager.getBatchRepository().find(batchId).orElse(batch);
 
     }
 
