@@ -32,6 +32,8 @@ implementation("io.github.cevin:jqueue-driver-redis-stream:0.1.0")
 
 ## 重试与确认
 
+每个队列使用独立的 Stream 和延迟集合。例如前缀 `app:` 和队列 `orders` 对应 `app:orders:stream` 与 `app:orders:delayed`。在同一 Redis 库中部署多个连接或混用 Redis Lua 与 Stream 时，为独立业务配置不同前缀，避免同名队列共用延迟集合。
+
 每个队列独立计算迁移间隔。重新入队时，驱动将累计消费次数保存到 `_jqueue_redis_stream_attempts` 元数据中。下一次消费将历史次数与当前 Stream 消息的投递次数相加，超时接管也会增加次数。
 
 确认和重试通过 Lua 校验消费组、消息 ID、消费者和本次投递次数。重试先写入新消息或延迟集合，成功后才确认原消息。使用 Redis Cluster 时，可将 `prefix` 设为 `{orders}:`，使同一脚本访问的 Stream 和延迟集合位于同一槽位。

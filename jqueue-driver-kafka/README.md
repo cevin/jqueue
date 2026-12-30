@@ -35,9 +35,11 @@ implementation("io.github.cevin:jqueue-driver-kafka:0.1.0")
 | `requireDelayedStore` | `false` | 设为 `true` 时，启动期未配置 `DelayedJobStore` 会直接抛出 `QueueException` 阻止启动 |
 | `delayPollIntervalMillis` | `1000` | 扫描到期延迟任务并转发回 Kafka 的间隔毫秒数 |
 | `delayPollBatchSize` | `100` | 单批最多转发的到期延迟任务数 |
-| `producer` / `consumer` | - | 成对传入外部 `KafkaProducer<String, String>` 与 Kafka 的 `Consumer<String, String>`，例如 `KafkaConsumer` |
+| `producer` / `consumer` | - | 成对传入外部 `Producer<String, String>` 与 Kafka 的 `Consumer<String, String>`，例如 `KafkaConsumer` |
 
 ## 分区并发与提交顺序
+
+同一消费组的多个实例由 Kafka 分配分区。每个实例仅在本地维护自己负责的分区的双端队列。消费者退出时，新持有者从已提交的位置接管。不同消费组各自消费，同一组内的并行度受分区数和分区内模式共同影响。
 
 默认的 `serial` 适用于需要按分区顺序执行的任务。每个分区同一时间处理一条消息，不同分区可同时执行。例如 4 个分区配置 8 个消费线程时，该连接最多同时处理这 4 个分区中的 4 条消息。重试会重新投递，顺序保证针对原分区中的读取顺序。
 
@@ -99,7 +101,7 @@ try (QueueManager manager = new QueueManager()) {
 
 ## Spring Boot / Solon 自动复用
 
-若容器内存在 `KafkaProducer<String, String>`、`KafkaConsumer<String, String>` 或 `DelayedJobStore` Bean，Starter 会自动复用。
+若容器内存在 `Producer<String, String>`、`Consumer<String, String>` 或 `DelayedJobStore` Bean，Starter 会自动复用。
 
 ## 延迟转发机制说明
 

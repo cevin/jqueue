@@ -6,7 +6,7 @@
 
 - **纯 Java 17 核心库**：`jqueue-core` 及全部驱动模块零框架依赖，发布产物同时兼容 Maven 与 Gradle。
 - **可插拔延迟任务存储（`DelayedJobStore`）**：提供统一接口与 `InMemoryDelayedJobStore`、`RedisDelayedJobStore`、`DatabaseDelayedJobStore` 三套实现，支持 `kafka` 等驱动显式配置延迟存储并按 `delayPollIntervalMillis` / `delayPollBatchSize` 周期转发；`redis-lua` / `redis-stream` 支持 `migrateIntervalMillis` 节流扫描与 `blockMillis` 阻塞拉取。
-- **多框架 Starter**：提供 `jqueue-spring-boot3-starter`（3.x）、`jqueue-spring-boot4-starter`（4.x）和 `jqueue-solon-starter`（Solon 3.x），自动复用容器已有连接对象（`DataSource`、`RedisConnectionFactory`、`Connection`、`DefaultMQProducer`/`DefaultLitePullConsumer`、`SqsClient`、`KafkaProducer`/`KafkaConsumer`、`DelayedJobStore`）。
+- **多框架 Starter**：提供 `jqueue-spring-boot3-starter`（3.x）、`jqueue-spring-boot4-starter`（4.x）和 `jqueue-solon-starter`（Solon 3.x），自动复用容器已有连接对象（`DataSource`、`RedisConnectionFactory`、`Connection`、`DefaultMQProducer`/`DefaultLitePullConsumer`、`SqsClient`、Kafka `Producer`/`Consumer`、`DelayedJobStore`）。
 - **11 种驱动开箱即用**：`sync`、`memory`、`database`、`redis-lua`、`redis-stream`、`rabbitmq`、`rocketmq`、`sqs`（内置零 SDK SigV4 客户端 + 可选 AWS SDK v2）、`cloudflare`（Cloudflare Queues REST v4）、`aliyun-mns`（零 SDK HMAC-SHA1 客户端）、`kafka`（Apache Kafka + 可插拔 `DelayedJobStore`）。
 - **统一可插拔 HTTP 契约**：`HttpTransport`（默认零依赖 JDK 17 `HttpClient`），可通过 YAML、Spring/Solon Bean 或编程式替换为 OkHttp / Apache HttpClient 等自定义实现。
 - **三种消费风格**：支持 `JQueueJob` 自包含任务（`dispatcher.dispatch(new SendEmailJob(...))`，免手动注册）、`QueueConsumer<T>` 接口与 `@QueueListener` 方法注解。
@@ -248,6 +248,7 @@ jqueue:
       retry-after-seconds: 90
       options:
         table: jqueue_jobs
+        failedJobProviderClass: io.github.cevin.jqueue.database.DatabaseFailedJobProvider
         failedTable: jqueue_failed_jobs
     # 4) Redis Lua 驱动（复刻 Laravel List + ZSet + Lua；Spring Boot 中会自动复用 RedisConnectionFactory）
     redis-lua:
@@ -264,7 +265,7 @@ jqueue:
       driver: redis-stream
       default-queue: default
       options:
-        prefix: "jqueue:"
+        prefix: "stream:"
         consumerGroup: my-service
         blockMillis: 100
         migrateIntervalMillis: 1000
@@ -343,14 +344,33 @@ jqueue:
 | --- | --- | --- | --- |
 | `concurrency` | `1` | `Integer` | `concurrency`（`0` = 继承） |
 | `sleep-millis` | `200` | `Long`（`0` = 不休眠） | `sleepMillis`（`-1` = 继承，`0` = 不休眠） |
-| `max-tries` | `3` | `Integer` | `maxTries`（`0` = 继承） |
+| `max-tries` | `1` | `Integer` | `maxTries`（`0` = 继承） |
 | `backoff-seconds` | `0` | `Long` | `backoffSeconds` / `backoff()`（`0` = 继承） |
 | `exponential-backoff` | `false` | `Boolean` | - |
 | `shutdown-timeout-seconds` | `10` | `Long` | - |
 | `virtual-threads` | `false` | `Boolean` | `threadType`（`DEFAULT` / `PLATFORM` / `VIRTUAL`） |
 | `auto-start` | `true`（仅队列级） | `Boolean`（声明 `queues.<q>.*` 即自动拉起 Worker，纯 `JQueueJob` 项目无需空壳 Listener） | `autoStart` |
 
-### 2. 定义消费者（两种写法二选一或混用）
+### 2. 按任务名路由和重试
+
+同一连接和队列共享一个 Worker，可配置多个并发执行线程。Spring 和 Solon 按实际连接、队列、任务名查找监听器。只使用 `JQueueJob` 时，可用 `jqueue.connections.work.queues.orders.auto-start=true` 声明需要轮询的队列，并将任务发到该连接和队列。同步驱动直接执行。纯 Java 应用通过 `manager.createWorker(...).start()` 启动消费。
+
+```java
+@QueueListener(connection = "work", queue = "orders", name = "audit", jobs = {"a", "b", "c"})
+public void audit(String value, JobContext context) {
+    auditService.record(value);
+}
+```
+
+`jobs` 是普通任务名列表。上例仅匹配 `a`、`b`、`c`，`audit` 是监听器名称。留空时使用 `name`、`handler` 或默认方法标识。相同路由重复绑定会在注册时报告冲突。自包含任务直接执行自己的 `handle()`。纯 Java 的 `registerForQueue(connection, queue, consumer)` 可显式为没有匹配处理器的普通任务指定兜底消费者。
+
+`maxTries` 表示**总执行次数**。发送时的 `.maxTries(n)` 优先于 `JQueueJob.maxTries()`。未指定时，JSON 中 `maxTries` 为 `null`，消费时依次继承消费者、队列、连接和全局 Worker 配置，最终默认执行 1 次。同队列中其他监听器的重试次数独立生效。
+
+`onFail(JobFailure failure)` 在重试或最终失败时触发，可读取 `lastAttempt()`、`willRetry()`、`exception()`、`event().rawPayload()`。已领取但格式损坏的消息走全局 `QueueInterceptor.onFail`，其中 `preparationFailed()` 为真。拉取阶段的连接异常由 `onWorkerError` 处理。
+
+最终失败时，Worker 先确认任务，再调用 `onFail`，然后写入失败记录。优先使用任务或消费者的 `failedJobProvider()`，其次使用连接选项 `failedJobProvider` 或 `failedJobProviderClass`，最后使用全局 Provider。默认使用 `InMemoryFailedJobProvider`。可选择 `DatabaseFailedJobProvider`、`NoopFailedJobProvider` 或自定义实现。自行在回调里保存时可返回 `NoopFailedJobProvider`。存储异常由 `FAILED_JOB_LOG_ERROR` 记录。
+
+### 消费者写法
 
 **方式 A：接口风格（`QueueConsumer<T>`）**
 ```java
@@ -447,6 +467,8 @@ try (QueueManager manager = new QueueManager()) {
 
 ## 连接适配与 Spring 资源复用
 
+连接优先使用显式传入的客户端或连接对象。配置 JDBC `url`、Redis `host`、RabbitMQ `uri`、RocketMQ `namesrvAddr` 或 Kafka `bootstrapServers` 时，驱动按该地址创建客户端。未指定地址时优先复用容器资源，最后使用驱动的默认建连策略。外部客户端由调用方管理生命周期。Spring 项目可以直接提供 Hikari `DataSource`，由驱动按次借还连接。
+
 - **数据库驱动（`DatabaseJobStore` + `JdbcConnectionProvider`）**：
   - 支持 MySQL 5.7/8.x、MariaDB、PostgreSQL、H2 等常见 JDBC 数据库，使用前按下方参考表结构建表即可。
   - **所有时间戳均为秒级 Unix 时间戳**（`available_at`、`reserved_at`、`created_at`、`failed_at`、`expires_at`），与 Laravel `jobs` 表一致。
@@ -529,7 +551,7 @@ CREATE TABLE IF NOT EXISTS jqueue_delayed_jobs (
 CREATE INDEX IF NOT EXISTS idx_jqueue_delayed_jobs_due ON jqueue_delayed_jobs (queue, available_at);
 ```
 
-> **高并发认领建议（`SKIP LOCKED`）**：默认的 `JdbcDatabaseJobStore` 与 `DatabaseDelayedJobStore` 兼顾 MySQL 5.7 / 8.x、PostgreSQL、H2 通用兼容性；在 **MySQL 8.x** 或 **PostgreSQL** 的多实例高并发场景下，可自定义实现 `DatabaseJobStore` / `DelayedJobStore` 并使用 `SELECT ... FOR UPDATE SKIP LOCKED` 降低锁竞争（具体示例见 [jqueue-driver-database/README.md](./jqueue-driver-database/README.md)）。
+> 内置任务和延迟任务存储按数据库能力选择 `FOR UPDATE SKIP LOCKED` 或条件更新、删除。详见[领取事务与完整 SQL](./jqueue-driver-database/README.md)。
 
 ### 分布式 `traceId` 透传（SLF4J MDC）
 
@@ -656,11 +678,11 @@ jqueue:
 ```java
 dispatcher.dispatch("charge", order)
         .onConnection("work").onQueue("orders")
-        .unique(order.id(), Duration.ofSeconds(90))
+        .unique(String.valueOf(order.id()), Duration.ofSeconds(90))
         .send();
 ```
 
-业务键由发送方提供。使用任务实例可实现 `JQueueJob.uniqueKey()`，传入消费者实例时可实现 `QueueConsumer.uniqueKey(payload)`。两者均支持通过 `lockOptions()` 返回 `LockOptions(store, name, ttlSeconds)`。使用任务名发送时在 `.unique(key, ttl)` 指定，传入空的 TTL 可继承配置。默认作用域为 `<连接名>.<队列名>`，上述示例的最终 Redis 键为 `app:lock:unique:billing:<订单号>`。
+业务键由发送方提供。使用任务实例可实现 `JQueueJob.uniqueKey()`，传入消费者实例时可实现 `QueueConsumer.uniqueKey(payload)`。两者均支持通过 `lockOptions()` 返回 `LockOptions(store, name, ttlSeconds)`。使用任务名发送时在 `.unique(key, ttl)` 指定，传入 `null` 可继承配置。默认作用域为 `<连接名>.<队列名>`，上述示例的最终 Redis 键为 `app:lock:unique:billing:<订单号>`。
 
 重试沿用同一把锁。完成、最终失败或取消投递时按令牌释放。内存锁的范围是同一个 Provider 实例，跨进程去重可使用共享 Redis 或数据库。租期应覆盖排队、执行和重试时间。数据库锁表的 `owner_token` 保存本次持有者令牌。
 
