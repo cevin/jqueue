@@ -1,5 +1,6 @@
 package io.github.cevin.jqueue.redis;
 
+import io.github.cevin.jqueue.core.QueueException;
 import io.github.cevin.jqueue.core.job.Job;
 import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
@@ -7,7 +8,10 @@ import redis.clients.jedis.JedisPool;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -20,6 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class RedisStreamQueue extends AbstractRedisQueue {
 
     public static final String PAYLOAD_FIELD = "payload";
+    public static final String ATTEMPTS_META = "_jqueue_redis_stream_attempts";
 
     private final String consumerGroup;
     private final String consumerName;
@@ -179,38 +184,70 @@ public class RedisStreamQueue extends AbstractRedisQueue {
         String raw = entry.fields().get(PAYLOAD_FIELD);
         JobPayload payload = deserializePayload(raw);
         Long pendingCount = getClient().xpendingDeliveryCount(streamKey, consumerGroup, entry.id(), consumerName);
-        int attempts = pendingCount != null
-                ? (int) Math.max(1L, pendingCount)
-                : (int) Math.max(1L, getClient().hincrBy(attemptsKey(queue), payload.getId(), 1));
-        return new RedisStreamJob(this, queue, getConnectionName(), entry.id(), raw, payload, attempts);
+
+        // Use the same owner and delivery count for both attempt accounting and the final ACK.
+        long deliveries = pendingCount != null ? pendingCount : getClient().evalLong(
+                RedisLuaScripts.STREAM_DELIVERIES, List.of(streamKey), List.of(consumerGroup, entry.id(), consumerName));
+
+        if (deliveries <= 0) {
+            return null;
+        }
+
+        int previous = previousAttempts(payload);
+        int attempts = deliveries >= Integer.MAX_VALUE - previous ? Integer.MAX_VALUE : previous + (int) deliveries;
+        return new RedisStreamJob(this, queue, getConnectionName(), entry.id(), raw, payload, attempts, deliveries);
 
     }
 
-    protected void ackAndDelete(String queue, String entryId) {
+    private int previousAttempts(JobPayload payload) {
 
-        String key = streamKey(queue);
-        getClient().xack(key, consumerGroup, entryId);
+        String previous = payload.getMetadata().get(ATTEMPTS_META);
 
-        if (deleteOnAck) {
-            getClient().xdel(key, entryId);
+        if (previous == null) {
+            return 0;
+        }
+
+        try {
+            return Math.max(0, Integer.parseInt(previous));
+        } catch (NumberFormatException ex) {
+            throw new QueueException("Invalid Stream attempt count for job " + payload.getId(), ex);
         }
 
     }
 
-    protected void releaseEntry(String queue, String entryId, String rawBody, Duration delay) {
+    protected void ackAndDelete(String queue, String entryId, long deliveries) {
+        finishEntry(queue, entryId, deliveries, null, 0L);
+    }
 
-        String key = streamKey(queue);
-        getClient().xack(key, consumerGroup, entryId);
+    protected void releaseEntry(String queue, String entryId, String rawBody, Duration delay,
+                                int attempts, long deliveries) {
 
-        if (deleteOnAck) {
-            getClient().xdel(key, entryId);
+        // XADD creates a new entry whose delivery counter starts at one, including after delayed migration.
+        JobPayload retry = deserializePayload(rawBody);
+        Map<String, String> metadata = new LinkedHashMap<>(retry.getMetadata());
+        metadata.put(ATTEMPTS_META, Integer.toString(attempts));
+        retry.setMetadata(metadata);
+
+        long due = delay == null || delay.isNegative() || delay.isZero() ? 0L : Instant.now().plus(delay).toEpochMilli();
+        finishEntry(queue, entryId, deliveries, serializePayload(retry), due);
+
+    }
+
+    private void finishEntry(String queue, String entryId, long deliveries, String retry, long due) {
+
+        String stream = streamKey(queue);
+        List<String> keys = due > 0 ? List.of(stream, delayedKey(queue)) : List.of(stream);
+        List<String> args = new ArrayList<>(List.of(consumerGroup, entryId, consumerName,
+                Long.toString(deliveries), deleteOnAck ? "1" : "0"));
+
+        if (retry != null) {
+            args.add(retry);
+            args.add(Long.toString(due));
+            args.add(PAYLOAD_FIELD);
         }
 
-        if (delay == null || delay.isZero() || delay.isNegative()) {
-            getClient().xadd(key, PAYLOAD_FIELD, rawBody);
-        } else {
-            long availableAt = Instant.now().plus(delay).toEpochMilli();
-            getClient().zadd(delayedKey(queue), availableAt, rawBody);
+        if (getClient().evalLong(RedisLuaScripts.FINISH_STREAM_ENTRY, keys, args) != 1L) {
+            throw new QueueException("Stream entry " + stream + "/" + entryId + " is no longer owned by this delivery");
         }
 
     }

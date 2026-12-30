@@ -58,7 +58,8 @@ class RedisStreamQueueTest {
                             entryId, Map.of(RedisStreamQueue.PAYLOAD_FIELD, raw)
                     )));
             when(clientAdapter.xpendingDeliveryCount("app:jobs:stream", "grp-a", entryId, "node-1")).thenReturn(null);
-            when(clientAdapter.hincrBy("app:jobs:attempts", "s1", 1L)).thenReturn(1L);
+            when(clientAdapter.evalLong(RedisLuaScripts.STREAM_DELIVERIES, List.of("app:jobs:stream"),
+                    List.of("grp-a", entryId, "node-1"))).thenReturn(1L);
 
             Job job = queue.pop("jobs");
             assertNotNull(job);
@@ -73,9 +74,10 @@ class RedisStreamQueueTest {
             verify(clientAdapter).evalLong(eq(RedisLuaScripts.MIGRATE_EXPIRED_TO_STREAM),
                     eq(List.of("app:other:delayed", "app:other:stream")), anyList());
 
+            when(clientAdapter.evalLong(RedisLuaScripts.FINISH_STREAM_ENTRY, List.of("app:jobs:stream"),
+                    List.of("grp-a", entryId, "node-1", "1", "1"))).thenReturn(1L);
             job.delete();
-            verify(clientAdapter).xack("app:jobs:stream", "grp-a", entryId);
-            verify(clientAdapter).xdel("app:jobs:stream", entryId);
+            assertTrue(job.isDeleted());
 
             when(clientAdapter.xlen("app:jobs:stream")).thenReturn(3L);
             when(clientAdapter.zcard("app:jobs:delayed")).thenReturn(2L);

@@ -253,7 +253,7 @@ public class JedisClientAdapter implements RedisClientAdapter {
                 }
 
             } catch (Exception ignored) {
-                // Fall back to attempts hash
+                // The queue can query the pending entry via Lua.
             }
             return null;
         });

@@ -92,13 +92,44 @@ public final class RedisLuaScripts {
      */
     public static final String MIGRATE_EXPIRED_TO_STREAM = """
             local val = redis.call('zrangebyscore', KEYS[1], '-inf', ARGV[1])
-            if (next(val) ~= nil) then
-                redis.call('zremrangebyrank', KEYS[1], 0, #val - 1)
-                for i = 1, #val do
-                    redis.call('xadd', KEYS[2], '*', ARGV[2], val[i])
-                end
+            for i = 1, #val do
+                redis.call('xadd', KEYS[2], '*', ARGV[2], val[i])
+                redis.call('zrem', KEYS[1], val[i])
             end
             return #val
+            """;
+
+    // XPENDING returns [entry id, owner, idle millis, delivery count].
+    private static final String READ_STREAM_OWNER = """
+            local pending = redis.call('XPENDING', KEYS[1], ARGV[1], ARGV[2], ARGV[2], 1)
+            if #pending == 0 or pending[1][2] ~= ARGV[3] then
+                return 0
+            end
+            """;
+
+    public static final String STREAM_DELIVERIES = READ_STREAM_OWNER + "return pending[1][4]";
+
+    /**
+     * KEYS: stream, optional delayed set. ARGV: group, id, owner, delivery count,
+     * delete flag, optional retry payload, due millis (0 = immediate), payload field.
+     * A failed write must leave the original pending, since Lua errors do not undo writes.
+     */
+    public static final String FINISH_STREAM_ENTRY = READ_STREAM_OWNER + """
+            if pending[1][4] ~= tonumber(ARGV[4]) then
+                return 0
+            end
+            if ARGV[6] then
+                if tonumber(ARGV[7]) > 0 then
+                    redis.call('ZADD', KEYS[2], ARGV[7], ARGV[6])
+                else
+                    redis.call('XADD', KEYS[1], '*', ARGV[8], ARGV[6])
+                end
+            end
+            redis.call('XACK', KEYS[1], ARGV[1], ARGV[2])
+            if ARGV[5] == '1' then
+                redis.call('XDEL', KEYS[1], ARGV[2])
+            end
+            return 1
             """;
 
     /**

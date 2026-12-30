@@ -30,6 +30,18 @@ implementation("io.github.cevin:jqueue-driver-redis-stream:0.1.0")
 | `maxTotal` / `timeoutMillis` | `16` / `2000` | JedisPool 连接池参数 |
 | `redisAdapter` / `jedisPool` / `jedis` | - | 直接传入外部客户端/连接池 |
 
+## 重试与确认
+
+每个队列独立计算迁移间隔。重新入队时，驱动将累计消费次数保存到 `_jqueue_redis_stream_attempts` 元数据中。下一次消费将历史次数与当前 Stream 消息的投递次数相加，超时接管也会增加次数。
+
+确认和重试通过 Lua 校验消费组、消息 ID、消费者和本次投递次数。重试先写入新消息或延迟集合，成功后才确认原消息。使用 Redis Cluster 时，可将 `prefix` 设为 `{orders}:`，使同一脚本访问的 Stream 和延迟集合位于同一槽位。
+
+本地 Redis 集成测试使用 `127.0.0.1:6379`，每次运行创建独立的键前缀。
+
+```bash
+mvn -pl jqueue-driver-redis-stream -am -Dtest=RedisStreamQueueIT -Dsurefire.failIfNoSpecifiedTests=false test
+```
+
 ## 纯 Java 基本用法
 
 ```java
