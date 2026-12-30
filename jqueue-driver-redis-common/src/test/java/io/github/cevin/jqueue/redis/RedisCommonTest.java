@@ -39,14 +39,14 @@ class RedisCommonTest {
     void redisJobLockProviderChecksConflictAcquiresAndReleases() {
         RedisJobLockProvider lockProvider = new RedisJobLockProvider(clientAdapter, "lock:");
         when(clientAdapter.exists("lock:job:1")).thenReturn(false, true);
-        when(clientAdapter.setIfAbsent("lock:job:1", "1", 5000L)).thenReturn(true, false);
+        when(clientAdapter.setIfAbsent("lock:job:1", "owner", 5000L)).thenReturn(true, false);
 
         assertFalse(lockProvider.isConflict("job:1"));
-        assertTrue(lockProvider.acquire("job:1", Duration.ofSeconds(5)));
+        assertTrue(lockProvider.acquire("job:1", "owner", Duration.ofSeconds(5)));
         assertTrue(lockProvider.isConflict("job:1"));
-        assertFalse(lockProvider.acquire("job:1", Duration.ofSeconds(5)));
+        assertFalse(lockProvider.acquire("job:1", "owner", Duration.ofSeconds(5)));
 
-        lockProvider.release("job:1");
-        verify(clientAdapter).deleteKey("lock:job:1");
+        lockProvider.release("job:1", "owner");
+        verify(clientAdapter).evalLong(RedisLuaScripts.RELEASE_LOCK, List.of("lock:job:1"), List.of("owner"));
     }
 }

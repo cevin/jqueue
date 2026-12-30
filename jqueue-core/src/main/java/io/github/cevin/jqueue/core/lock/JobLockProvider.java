@@ -18,10 +18,10 @@ public interface JobLockProvider {
      *
      * @return true if acquired, false if already held
      */
-    boolean acquire(String key, Duration ttl);
+    boolean acquire(String key, String token, Duration ttl);
 
     /**
-     * Releases the lock for the given key.
+     * Release only when the supplied ownership token still matches.
      */
-    void release(String key);
+    void release(String key, String token);
 }

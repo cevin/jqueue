@@ -91,14 +91,14 @@ class QueueAdvancedFeaturesTest {
             });
 
             // Simulate another worker holding the lock
-            assertTrue(lock.acquire("overlap:account-1", Duration.ofMinutes(1)));
+            assertTrue(lock.acquire("overlap:account-1", "owner", Duration.ofMinutes(1)));
             manager.dispatcher().dispatch("exclusive", "skipped").send();
             QueueWorker worker = manager.createWorker("memory", "default", WorkerOptions.defaults());
             assertTrue(worker.runNextJob());
             assertTrue(executed.isEmpty());
 
             // Release lock -> job executes normally
-            lock.release("overlap:account-1");
+            lock.release("overlap:account-1", "owner");
             manager.dispatcher().dispatch("exclusive", "ran").send();
             assertTrue(worker.runNextJob());
             assertEquals(List.of("ran"), executed);
@@ -489,7 +489,7 @@ class QueueAdvancedFeaturesTest {
                     .unique("k-global", Duration.ofMinutes(1))
                     .send();
             assertTrue(globalRes.isSuccess());
-            assertTrue(globalLock.isConflict("unique:k-global"));
+            assertTrue(globalLock.isConflict("unique:memory.default:k-global"));
 
             // 3) Per-connection lock overrides global lock
             InMemoryJobLockProvider connLock = new InMemoryJobLockProvider();
@@ -502,8 +502,8 @@ class QueueAdvancedFeaturesTest {
                     .unique("k-conn", Duration.ofMinutes(1))
                     .send();
             assertTrue(connRes.isSuccess());
-            assertTrue(connLock.isConflict("unique:k-conn"));
-            assertFalse(globalLock.isConflict("unique:k-conn"));
+            assertTrue(connLock.isConflict("unique:mem-custom.default:k-conn"));
+            assertFalse(globalLock.isConflict("unique:mem-custom.default:k-conn"));
 
             // 4) Invalid connection lockProviderClass fails validateConfigurations()
             manager.addConnectionConfig(io.github.cevin.jqueue.core.queue.QueueConnectionConfig.builder("mem-bad-lock", "memory")

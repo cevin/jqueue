@@ -65,6 +65,11 @@ public class DatabaseConnector implements QueueConnector {
             return type.cast(jdbcStore(config));
         }
 
+        if (type == DatabaseFailedJobProvider.class) {
+            return type.cast(new DatabaseFailedJobProvider(resolveConnectionProvider(config),
+                    config.getString("failedTable", DatabaseFailedJobProvider.DEFAULT_FAILED_JOBS_TABLE)));
+        }
+
         try {
             return type.getConstructor(JdbcConnectionProvider.class).newInstance(resolveConnectionProvider(config));
         } catch (NoSuchMethodException e) {

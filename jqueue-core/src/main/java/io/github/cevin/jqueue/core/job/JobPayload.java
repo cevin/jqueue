@@ -1,6 +1,6 @@
 package io.github.cevin.jqueue.core.job;
 
-import io.github.cevin.jqueue.core.queue.Queue;
+import io.github.cevin.jqueue.core.lock.LockHandle;
 
 import java.time.Instant;
 import java.util.Collections;
@@ -24,6 +24,7 @@ public class JobPayload {
     private String dataType;
     private String queue;
     private String connection;
+    private LockHandle lock;
     private Integer maxTries;
     private long backoffSeconds;
     private long timeoutSeconds;
@@ -84,6 +85,14 @@ public class JobPayload {
 
     public void setQueue(String queue) {
         this.queue = queue;
+    }
+
+    public LockHandle getLock() {
+        return lock;
+    }
+
+    public void setLock(LockHandle lock) {
+        this.lock = lock;
     }
 
     public String getConnection() {
@@ -180,6 +189,13 @@ public class JobPayload {
         public Builder queue(String queue) {
 
             payload.queue = queue;
+            return this;
+
+        }
+
+        public Builder lock(LockHandle lock) {
+
+            payload.lock = lock;
             return this;
 
         }

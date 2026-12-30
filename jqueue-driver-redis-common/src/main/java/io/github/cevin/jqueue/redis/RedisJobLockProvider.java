@@ -3,6 +3,7 @@ package io.github.cevin.jqueue.redis;
 import io.github.cevin.jqueue.core.lock.JobLockProvider;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -41,7 +42,7 @@ public class RedisJobLockProvider implements JobLockProvider {
     }
 
     @Override
-    public boolean acquire(String key, Duration ttl) {
+    public boolean acquire(String key, String token, Duration ttl) {
 
         if (key == null || key.isBlank()) {
             return true;
@@ -49,15 +50,15 @@ public class RedisJobLockProvider implements JobLockProvider {
 
         long ttlMillis = (ttl == null || ttl.isNegative() || ttl.isZero())
                 ? Duration.ofMinutes(5).toMillis() : ttl.toMillis();
-        return client.setIfAbsent(fullKey(key), "1", ttlMillis);
+        return client.setIfAbsent(fullKey(key), token, Math.max(1, ttlMillis));
 
     }
 
     @Override
-    public void release(String key) {
+    public void release(String key, String token) {
 
         if (key != null && !key.isBlank()) {
-            client.deleteKey(fullKey(key));
+            client.evalLong(RedisLuaScripts.RELEASE_LOCK, List.of(fullKey(key)), List.of(token));
         }
 
     }

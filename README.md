@@ -479,6 +479,7 @@ CREATE TABLE IF NOT EXISTS jqueue_failed_jobs (
 
 CREATE TABLE IF NOT EXISTS jqueue_locks (
     lock_key VARCHAR(255) NOT NULL PRIMARY KEY,
+    owner_token VARCHAR(64) NOT NULL,
     expires_at BIGINT UNSIGNED NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -515,6 +516,7 @@ CREATE TABLE IF NOT EXISTS jqueue_failed_jobs (
 
 CREATE TABLE IF NOT EXISTS jqueue_locks (
     lock_key VARCHAR(255) PRIMARY KEY,
+    owner_token VARCHAR(64) NOT NULL,
     expires_at BIGINT NOT NULL
 );
 
@@ -615,8 +617,57 @@ JQueue 全部核心与驱动模块统一面向 **SLF4J** 输出日志（Logger �
 
 ## 锁、事务、编排与监控接口用法
 
+### 配置唯一任务锁
+
+```yaml
+jqueue:
+  lock:
+    store: local
+    ttl-seconds: 300
+    stores:
+      local:
+        driver: memory
+      shared:
+        driver: redis
+        connection: cache
+        prefix: "app:lock:"
+      sql:
+        driver: database
+        connection: db
+        table: jqueue_locks
+  connections:
+    cache:
+      driver: redis-lua
+    db:
+      driver: database
+    work:
+      driver: memory
+      lock:
+        store: shared
+      queues:
+        orders:
+          lock:
+            name: billing
+            ttl-seconds: 60
+```
+
+各字段依次继承全局、连接、队列、任务的配置。上例的 `shared` 使用 `cache` 已有的 Redis 客户端，`sql` 复用 `db` 的 JDBC 连接提供者。自定义存储可在 `stores.<别名>.class-name` 指定 `JobLockProvider` 实现，或调用 `manager.locks().register("shared", provider)`。
+
+```java
+dispatcher.dispatch("charge", order)
+        .onConnection("work").onQueue("orders")
+        .unique(order.id(), Duration.ofSeconds(90))
+        .send();
+```
+
+业务键由发送方提供。使用任务实例可实现 `JQueueJob.uniqueKey()`，传入消费者实例时可实现 `QueueConsumer.uniqueKey(payload)`。两者均支持通过 `lockOptions()` 返回 `LockOptions(store, name, ttlSeconds)`。使用任务名发送时在 `.unique(key, ttl)` 指定，传入空的 TTL 可继承配置。默认作用域为 `<连接名>.<队列名>`，上述示例的最终 Redis 键为 `app:lock:unique:billing:<订单号>`。
+
+重试沿用同一把锁。完成、最终失败或取消投递时按令牌释放。内存锁的范围是同一个 Provider 实例，跨进程去重可使用共享 Redis 或数据库。租期应覆盖排队、执行和重试时间。数据库锁表的 `owner_token` 保存本次持有者令牌。
+
+### 其他接口
+
 - **事务提交后投递（`afterCommit`）**：`dispatcher.dispatch(...).afterCommit().send()`。Spring Boot Starter 中自动接入 `TransactionSynchronizationManager`；纯 Java 可通过 `manager.setTransactionSupport(...)` 接入自定义事务。
-- **唯一任务锁与防并发重叠（`JobLockProvider`）**：统一接口包含 `isConflict(key)` / `acquire(key, ttl)` / `release(key)`，支持在全局（`jqueue.lock-provider` / Spring & Solon `JobLockProvider` Bean）或单个连接下（`options.lockProvider` / `options.lockProviderClass`）配置，连接级优先于全局；若均未配置且任务使用了 `unique(...)` 排重，则返回 `DispatchResult.failed(...)`（`isSuccess() == false`）。内置三套实现：
+- **唯一任务锁与防并发重叠（`JobLockProvider`）**：统一接口包含 `isConflict(key)` / `acquire(key, token, ttl)` / `release(key, token)`，支持在全局（`jqueue.lock-provider` / Spring & Solon `JobLockProvider` Bean）或单个连接下（`options.lockProvider` / `options.lockProviderClass`）配置，连接级优先于全局；若均未配置且任务使用了 `unique(...)` 排重，则返回 `DispatchResult.failed(...)`（`isSuccess() == false`）。内置三套实现：
   - `InMemoryJobLockProvider`（`jqueue-core`，JVM 进程内）
   - `RedisJobLockProvider`（`jqueue-driver-redis-common`，基于 `SET NX PX`，同时兼容 Jedis 与 Spring Lettuce）
   - `DatabaseJobLockProvider`（`jqueue-driver-database`，基于 `jqueue_locks` 表，兼容 MySQL 5.7/8.x、PG、H2）

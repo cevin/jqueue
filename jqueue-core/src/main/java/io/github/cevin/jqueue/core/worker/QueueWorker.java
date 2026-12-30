@@ -13,7 +13,7 @@ import io.github.cevin.jqueue.core.flow.JobChain;
 import io.github.cevin.jqueue.core.job.Job;
 import io.github.cevin.jqueue.core.job.JobReservationLostException;
 import io.github.cevin.jqueue.core.job.JobContext;
-import io.github.cevin.jqueue.core.job.JobPayload;
+import io.github.cevin.jqueue.core.lock.LockHandle;
 import io.github.cevin.jqueue.core.queue.Queue;
 import io.github.cevin.jqueue.core.QueueException;
 import io.github.cevin.jqueue.core.QueueManager;
@@ -374,14 +374,25 @@ public class QueueWorker implements AutoCloseable {
 
     private void releaseUniqueLockIfPresent(Job job) {
 
-        String lockKey = job.getPayload().getMetadata().get(JobPayload.META_UNIQUE_LOCK);
+        LockHandle lock = job.getPayload().getLock();
 
-        if (lockKey != null && !lockKey.isBlank()) {
-            JobLockProvider lockProvider = queueManager.resolveJobLockProvider(job.getConnectionName());
+        if (lock == null) {
+            return;
+        }
 
-            if (lockProvider != null) {
-                lockProvider.release(lockKey);
+        try {
+
+            JobLockProvider provider = queueManager.locks().provider(job.getConnectionName(), lock.store());
+
+            if (provider == null) {
+                throw new QueueException("Missing lock provider for " + job.getConnectionName());
             }
+
+            provider.release(lock.key(), lock.token());
+
+        } catch (Throwable ex) {
+            emitJobLog(QueueLogEvent.Level.WARN, QueueLogEvent.Category.LOCK_RELEASE_ERROR, job,
+                    "Could not release unique lock " + lock.key(), ex, true);
         }
 
     }
@@ -441,7 +452,8 @@ public class QueueWorker implements AutoCloseable {
         }
 
         if (job.isDeleted()) {
-            // Consumer explicitly ignored/deleted the job
+            // Explicit deletion is terminal, even when requested by onException.
+            releaseUniqueLockIfPresent(job);
             return;
         }
 

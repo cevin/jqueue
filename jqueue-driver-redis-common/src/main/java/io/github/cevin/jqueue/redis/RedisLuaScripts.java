@@ -6,6 +6,13 @@ package io.github.cevin.jqueue.redis;
  */
 public final class RedisLuaScripts {
 
+    public static final String RELEASE_LOCK = """
+            if redis.call('GET', KEYS[1]) == ARGV[1] then
+                return redis.call('DEL', KEYS[1])
+            end
+            return 0
+            """;
+
     private RedisLuaScripts() {
     }
 

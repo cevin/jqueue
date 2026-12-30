@@ -193,6 +193,7 @@ public class JQueueAutoConfiguration {
             manager.addConnectionConfig(entry.getValue().toConfig(entry.getKey()));
         }
 
+        properties.configureLocks(manager.locks());
         manager.validateConfigurations();
         return manager;
 

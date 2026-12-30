@@ -1,6 +1,9 @@
 package io.github.cevin.jqueue.spring.autoconfigure;
 
 import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
+import io.github.cevin.jqueue.core.lock.LockOptions;
+import io.github.cevin.jqueue.core.lock.LockRegistry;
+import io.github.cevin.jqueue.core.lock.LockStore;
 import io.github.cevin.jqueue.core.worker.WorkerOptions;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -19,6 +22,7 @@ public class JQueueProperties {
     private boolean autoStartWorkers = true;
     private String httpTransport;
     private String lockProvider;
+    private LockProperties lock;
     private WorkerProperties worker = new WorkerProperties();
     private Map<String, String> drivers = new LinkedHashMap<>();
     private Map<String, ConnectionProperties> connections = new LinkedHashMap<>();
@@ -53,6 +57,34 @@ public class JQueueProperties {
 
     public void setHttpTransport(String httpTransport) {
         this.httpTransport = httpTransport;
+    }
+
+    public record LockProperties(String store, String name, Long ttlSeconds, Map<String, LockStore> stores) {
+    }
+
+    public LockProperties getLock() {
+        return lock;
+    }
+
+    public void setLock(LockProperties lock) {
+        this.lock = lock;
+    }
+
+    public void configureLocks(LockRegistry registry) {
+
+        if (lock != null) {
+            registry.defaults(new LockOptions(lock.store(), lock.name(), lock.ttlSeconds()));
+
+            if (lock.stores() != null) {
+                lock.stores().forEach(registry::register);
+            }
+        }
+
+        connections.forEach((name, connection) -> {
+            registry.configure(name, null, connection.getLock());
+            connection.getQueues().forEach((queue, options) -> registry.configure(name, queue, options.getLock()));
+        });
+
     }
 
     public String getLockProvider() {
@@ -321,6 +353,15 @@ public class JQueueProperties {
         private Long shutdownTimeoutSeconds;
         private Boolean virtualThreads;
         private Boolean autoStart;
+        private LockOptions lock;
+
+        public LockOptions getLock() {
+            return lock;
+        }
+
+        public void setLock(LockOptions lock) {
+            this.lock = lock;
+        }
 
         public Integer getConcurrency() {
             return concurrency;
@@ -394,6 +435,15 @@ public class JQueueProperties {
         private Map<String, Object> options = new LinkedHashMap<>();
         private WorkerOverrides worker = new WorkerOverrides();
         private Map<String, WorkerOverrides> queues = new LinkedHashMap<>();
+        private LockOptions lock;
+
+        public LockOptions getLock() {
+            return lock;
+        }
+
+        public void setLock(LockOptions lock) {
+            this.lock = lock;
+        }
 
         public QueueConnectionConfig toConfig(String name) {
 

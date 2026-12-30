@@ -3,6 +3,7 @@ package io.github.cevin.jqueue.redis;
 import io.github.cevin.jqueue.core.QueueException;
 import io.github.cevin.jqueue.core.QueueManager;
 import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.lock.LockStore;
 import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
 import io.github.cevin.jqueue.core.worker.WorkerOptions;
@@ -22,6 +23,32 @@ class RedisStreamQueueIT {
     private final String prefix = "jqueue-it:" + UUID.randomUUID() + ":";
     private final String stream = prefix + "q:stream";
     private final String delayed = prefix + "q:delayed";
+
+    @Test
+    void releaseComparesTokenUsingExistingRedisClient() {
+
+        try (Jedis redis = new Jedis("127.0.0.1", 6379); QueueManager manager = new QueueManager()) {
+
+            manager.registerProvider(new RedisStreamQueueServiceProvider(new JedisClientAdapter(redis)));
+            manager.boot().addConnectionConfig(QueueConnectionConfig.builder("test", "redis-stream").build());
+            manager.locks().register("shared", new LockStore("redis", "test", prefix, null, null));
+            var lock = manager.locks().provider("memory", "shared");
+
+            try {
+
+                assertTrue(lock.acquire("key", "new", Duration.ofSeconds(5)));
+                lock.release("key", "stale");
+                assertEquals("new", redis.get(prefix + "key"));
+                lock.release("key", "new");
+                assertFalse(redis.exists(prefix + "key"));
+
+            } finally {
+                redis.del(prefix + "key");
+            }
+
+        }
+
+    }
 
     @Test
     void workerStopsAtMaxTriesAfterRequeue() {

@@ -2,6 +2,10 @@ package io.github.cevin.jqueue.database;
 
 import io.github.cevin.jqueue.core.queue.AbstractQueue;
 import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.QueueException;
+import io.github.cevin.jqueue.core.lock.JobLockProvider;
+import io.github.cevin.jqueue.core.lock.LockProviderFactory;
+import io.github.cevin.jqueue.core.lock.LockStore;
 import io.github.cevin.jqueue.core.job.JobReservationLostException;
 import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
@@ -16,7 +20,7 @@ import java.util.Objects;
  * Delegates all SQL persistence to {@link DatabaseJobStore} (so users can plug in
  * custom SQL, table schemas, MyBatis, JPA, or jOOQ) and uses Unix epoch <strong>seconds</strong>.
  */
-public class DatabaseQueue extends AbstractQueue {
+public class DatabaseQueue extends AbstractQueue implements LockProviderFactory {
 
     private final DatabaseJobStore jobStore;
     private final Duration retryAfter;
@@ -54,6 +58,17 @@ public class DatabaseQueue extends AbstractQueue {
 
         this(connectionName, defaultQueue, retryAfter, serializer,
                 new JdbcDatabaseJobStore(JdbcConnectionProvider.fromDataSource(dataSource), table));
+
+    }
+
+    @Override
+    public JobLockProvider createLockProvider(LockStore store) {
+
+        if (!"database".equals(store.driver()) || !(jobStore instanceof JdbcDatabaseJobStore jdbc)) {
+            throw new QueueException("Database locks need a JDBC store or an explicit JobLockProvider");
+        }
+
+        return new DatabaseJobLockProvider(jdbc.getConnectionProvider(), store.table());
 
     }
 

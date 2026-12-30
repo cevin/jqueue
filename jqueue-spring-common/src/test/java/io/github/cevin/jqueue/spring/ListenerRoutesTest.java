@@ -7,6 +7,10 @@ import io.github.cevin.jqueue.spring.autoconfigure.JQueueProperties;
 import io.github.cevin.jqueue.spring.lifecycle.QueueWorkerLifecycle;
 import io.github.cevin.jqueue.spring.listener.QueueConsumerRegistrar;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+
+import java.util.Map;
 import org.springframework.context.support.GenericApplicationContext;
 
 import java.util.ArrayList;
@@ -32,6 +36,30 @@ class ListenerRoutesTest {
         public void handle(JobContext context) {
             context.getBean(Listener.class).calls.add("self");
         }
+    }
+
+    @Test
+    void bindsNamedLocksAndInheritsOnlyMissingFields() {
+
+        var source = new MapConfigurationPropertySource(Map.of(
+                "jqueue.lock.store", "local",
+                "jqueue.lock.stores.local.driver", "memory",
+                "jqueue.connections.mem.driver", "memory",
+                "jqueue.connections.mem.lock.ttl-seconds", "45",
+                "jqueue.connections.mem.queues.orders.lock.name", "order"));
+        var props = new Binder(source).bind("jqueue", JQueueProperties.class).get();
+
+        try (QueueManager manager = new QueueManager()) {
+
+            props.configureLocks(manager.locks());
+            var options = manager.locks().options("mem", "orders", null);
+            assertEquals("local", options.store());
+            assertEquals("order", options.name());
+            assertEquals(45L, options.ttlSeconds());
+            assertNotNull(manager.locks().provider("mem", options.store()));
+
+        }
+
     }
 
     @Test

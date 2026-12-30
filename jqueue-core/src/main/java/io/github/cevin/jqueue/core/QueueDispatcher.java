@@ -11,6 +11,8 @@ import io.github.cevin.jqueue.core.event.QueueEvent;
 import io.github.cevin.jqueue.core.event.QueueInterceptor;
 import io.github.cevin.jqueue.core.event.QueueLogEvent;
 import io.github.cevin.jqueue.core.lock.JobLockProvider;
+import io.github.cevin.jqueue.core.lock.LockHandle;
+import io.github.cevin.jqueue.core.lock.LockOptions;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 
 import java.time.Duration;
@@ -18,6 +20,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -78,6 +81,7 @@ public class QueueDispatcher {
             pending.delay(job.delay());
         }
 
+        pending.unique(job.uniqueKey(), null).lockOptions(job.lockOptions());
         pending.maxTries(job.maxTries());
         pending.backoff(job.backoff());
         pending.timeoutSeconds(job.timeoutSeconds());
@@ -94,7 +98,7 @@ public class QueueDispatcher {
         return new PendingDispatch(queueManager, consumerClass.getName(), data);
     }
 
-    public PendingDispatch dispatch(QueueConsumer<?> consumer, Object data) {
+    public <T> PendingDispatch dispatch(QueueConsumer<T> consumer, T data) {
 
         PendingDispatch pending = new PendingDispatch(queueManager, consumer.handlerName(), data);
 
@@ -106,6 +110,7 @@ public class QueueDispatcher {
             pending.onQueue(consumer.queue());
         }
 
+        pending.unique(consumer.uniqueKey(data), null).lockOptions(consumer.lockOptions());
         pending.backoff(consumer.backoff());
         pending.timeoutSeconds(consumer.timeoutSeconds());
         return pending;
@@ -130,7 +135,8 @@ public class QueueDispatcher {
 
         // Uniqueness lock (anti-duplication)
         private String uniqueKey;
-        private Duration uniqueTtl = Duration.ofMinutes(5);
+        private Duration uniqueTtl;
+        private LockOptions lockOptions;
 
         // Transaction & tracing context
         private boolean afterCommit = false;
@@ -211,7 +217,14 @@ public class QueueDispatcher {
         public PendingDispatch unique(String uniqueKey, Duration ttl) {
 
             this.uniqueKey = uniqueKey;
-            this.uniqueTtl = (ttl == null || ttl.isNegative() || ttl.isZero()) ? Duration.ofMinutes(5) : ttl;
+            this.uniqueTtl = ttl;
+            return this;
+
+        }
+
+        public PendingDispatch lockOptions(LockOptions options) {
+
+            this.lockOptions = options;
             return this;
 
         }
@@ -282,77 +295,7 @@ public class QueueDispatcher {
         private DispatchResult doSend() {
 
             JobLockProvider acquiredLockProvider = null;
-            String acquiredLockKey = null;
-
-            if (uniqueKey != null && !uniqueKey.isBlank()) {
-                String lockKey = "unique:" + uniqueKey;
-
-                try {
-
-                    JobLockProvider lockProvider = queueManager.resolveJobLockProvider(connectionName);
-
-                    if (lockProvider == null) {
-                        QueueException ex = new QueueException(
-                                "Unique lock requested for job '" + handlerName + "' on connection '"
-                                        + (connectionName != null ? connectionName : queueManager.getDefaultConnection())
-                                        + "', but no JobLockProvider is configured"
-                        );
-                        queueManager.emitLog(new QueueLogEvent(
-                                QueueLogEvent.Level.ERROR,
-                                QueueLogEvent.Category.DISPATCH_ERROR,
-                                connectionName,
-                                queueName,
-                                null,
-                                handlerName,
-                                traceId,
-                                0,
-                                ex.getMessage(),
-                                ex,
-                                false
-                        ));
-                        return DispatchResult.failed(connectionName, queueName, handlerName, traceId, ex);
-                    }
-
-                    if (!lockProvider.acquire(lockKey, uniqueTtl)) {
-                        queueManager.emitLog(new QueueLogEvent(
-                                QueueLogEvent.Level.DEBUG,
-                                QueueLogEvent.Category.DISPATCH_UNIQUE_CONFLICT,
-                                connectionName,
-                                queueName,
-                                null,
-                                handlerName,
-                                traceId,
-                                0,
-                                "Skipped duplicate unique job '" + handlerName + "' for lock key: " + lockKey,
-                                null,
-                                false
-                        ));
-                        return DispatchResult.locked(connectionName, queueName, handlerName, traceId);
-                    }
-
-                    acquiredLockProvider = lockProvider;
-
-                } catch (Throwable ex) {
-                    queueManager.emitLog(new QueueLogEvent(
-                            QueueLogEvent.Level.ERROR,
-                            QueueLogEvent.Category.DISPATCH_ERROR,
-                            connectionName,
-                            queueName,
-                            null,
-                            handlerName,
-                            traceId,
-                            0,
-                            "Failed to acquire unique lock '" + lockKey + "' for job '" + handlerName + "': " + ex.getMessage(),
-                            ex,
-                            true
-                    ));
-                    return DispatchResult.failed(connectionName, queueName, handlerName, traceId, ex);
-                }
-
-                acquiredLockKey = lockKey;
-                metadata.put(JobPayload.META_UNIQUE_LOCK, lockKey);
-            }
-
+            LockHandle acquiredLock = null;
             Queue queue;
             String targetQueue;
             JobPayload payload;
@@ -361,6 +304,33 @@ public class QueueDispatcher {
 
                 queue = queueManager.connection(connectionName);
                 targetQueue = (queueName == null || queueName.isBlank()) ? queue.getDefaultQueue() : queueName;
+
+                if (uniqueKey != null && !uniqueKey.isBlank()) {
+                    String connection = queue.getConnectionName();
+                    LockOptions options = queueManager.locks().options(connection, targetQueue, lockOptions);
+                    String scope = options.name() == null ? connection + "." + targetQueue : options.name();
+                    String key = "unique:" + scope + ":" + uniqueKey;
+                    String token = UUID.randomUUID().toString();
+                    JobLockProvider provider = queueManager.locks().provider(connection, options.store());
+
+                    if (provider == null) {
+                        throw new QueueException("No JobLockProvider configured for " + connection);
+                    }
+
+                    Duration ttl = uniqueTtl != null ? uniqueTtl
+                            : Duration.ofSeconds(options.ttlSeconds() == null ? 300 : options.ttlSeconds());
+
+                    if (!provider.acquire(key, token, ttl)) {
+                        queueManager.emitLog(new QueueLogEvent(
+                                QueueLogEvent.Level.DEBUG, QueueLogEvent.Category.DISPATCH_UNIQUE_CONFLICT,
+                                connection, targetQueue, null, handlerName, traceId, 0,
+                                "Skipped duplicate unique job '" + handlerName + "' for lock key: " + key, null, false));
+                        return DispatchResult.locked(connection, targetQueue, handlerName, traceId);
+                    }
+
+                    acquiredLockProvider = provider;
+                    acquiredLock = new LockHandle(options.store(), key, token);
+                }
 
                 JobSerializer serializer = queueManager.getSerializer();
                 String serializedData = serializer.serializeData(data);
@@ -371,6 +341,7 @@ public class QueueDispatcher {
                         .data(serializedData)
                         .dataType(data == null ? null : data.getClass().getName())
                         .connection(queue.getConnectionName())
+                        .lock(acquiredLock)
                         .queue(targetQueue)
                         .maxTries(maxTries)
                         .backoffSeconds(backoffSeconds)
@@ -381,7 +352,7 @@ public class QueueDispatcher {
                         .build();
 
             } catch (Throwable ex) {
-                releaseLockSafely(acquiredLockProvider, acquiredLockKey, connectionName, queueName, traceId);
+                releaseLockSafely(acquiredLockProvider, acquiredLock, connectionName, queueName, traceId);
                 queueManager.emitLog(new QueueLogEvent(
                         QueueLogEvent.Level.ERROR,
                         QueueLogEvent.Category.DISPATCH_ERROR,
@@ -414,12 +385,12 @@ public class QueueDispatcher {
                 try {
 
                     if (!interceptor.onDispatching(dispatchingEvent)) {
-                        releaseLockSafely(acquiredLockProvider, acquiredLockKey, queue.getConnectionName(), targetQueue, payload.getTraceId());
+                        releaseLockSafely(acquiredLockProvider, acquiredLock, queue.getConnectionName(), targetQueue, payload.getTraceId());
                         return DispatchResult.cancelled(queue.getConnectionName(), targetQueue, handlerName, payload.getTraceId());
                     }
 
                 } catch (Throwable ex) {
-                    releaseLockSafely(acquiredLockProvider, acquiredLockKey, queue.getConnectionName(), targetQueue, payload.getTraceId());
+                    releaseLockSafely(acquiredLockProvider, acquiredLock, queue.getConnectionName(), targetQueue, payload.getTraceId());
                     queueManager.emitLog(QueueLogEvent.ofEvent(
                             QueueLogEvent.Level.ERROR,
                             QueueLogEvent.Category.INTERCEPTOR_ERROR,
@@ -437,7 +408,7 @@ public class QueueDispatcher {
                     : queue.later(targetQueue, delay, payload);
 
             if (!pushResult.isSuccess()) {
-                releaseLockSafely(acquiredLockProvider, acquiredLockKey, queue.getConnectionName(), targetQueue, payload.getTraceId());
+                releaseLockSafely(acquiredLockProvider, acquiredLock, queue.getConnectionName(), targetQueue, payload.getTraceId());
 
                 if (pushResult.hasException()) {
                     Throwable ex = pushResult.exception();
@@ -498,14 +469,14 @@ public class QueueDispatcher {
 
         }
 
-        private void releaseLockSafely(JobLockProvider lockProvider, String lockKey, String conn, String queue, String currentTraceId) {
+        private void releaseLockSafely(JobLockProvider lockProvider, LockHandle lock, String conn, String queue, String currentTraceId) {
 
-            if (lockProvider == null || lockKey == null || lockKey.isBlank()) {
+            if (lockProvider == null || lock == null) {
                 return;
             }
 
             try {
-                lockProvider.release(lockKey);
+                lockProvider.release(lock.key(), lock.token());
             } catch (Throwable ex) {
                 queueManager.emitLog(new QueueLogEvent(
                         QueueLogEvent.Level.WARN,
@@ -516,7 +487,7 @@ public class QueueDispatcher {
                         handlerName,
                         currentTraceId,
                         0,
-                        "Failed to release unique lock '" + lockKey + "' after aborted dispatch: " + ex.getMessage(),
+                        "Failed to release unique lock '" + lock.key() + "' after aborted dispatch: " + ex.getMessage(),
                         ex,
                         true
                 ));

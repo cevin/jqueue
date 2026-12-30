@@ -14,7 +14,10 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class InMemoryJobLockProvider implements JobLockProvider {
 
-    private final Map<String, Instant> locks = new ConcurrentHashMap<>();
+    private record Entry(String token, Instant expiresAt) {
+    }
+
+    private final Map<String, Entry> locks = new ConcurrentHashMap<>();
 
     @Override
     public boolean isConflict(String key) {
@@ -23,13 +26,13 @@ public class InMemoryJobLockProvider implements JobLockProvider {
             return false;
         }
 
-        Instant expiry = locks.get(key);
+        Entry expiry = locks.get(key);
 
         if (expiry == null) {
             return false;
         }
 
-        if (!expiry.isAfter(Instant.now())) {
+        if (!expiry.expiresAt().isAfter(Instant.now())) {
             locks.remove(key, expiry);
             return false;
         }
@@ -39,7 +42,7 @@ public class InMemoryJobLockProvider implements JobLockProvider {
     }
 
     @Override
-    public boolean acquire(String key, Duration ttl) {
+    public boolean acquire(String key, String token, Duration ttl) {
 
         if (key == null || key.isBlank()) {
             return true;
@@ -49,25 +52,14 @@ public class InMemoryJobLockProvider implements JobLockProvider {
         Instant expiresAt = now.plus((ttl == null || ttl.isNegative() || ttl.isZero())
                 ? Duration.ofMinutes(5) : ttl);
 
-        boolean[] acquired = {false};
-        locks.compute(key, (k, currentExpiry) -> {
-            if (currentExpiry == null || !currentExpiry.isAfter(now)) {
-                acquired[0] = true;
-                return expiresAt;
-            }
-
-            return currentExpiry;
-        });
-        return acquired[0];
+        Entry candidate = new Entry(token, expiresAt);
+        return locks.compute(key, (k, current) ->
+                current == null || !current.expiresAt().isAfter(now) ? candidate : current) == candidate;
 
     }
 
     @Override
-    public void release(String key) {
-
-        if (key != null) {
-            locks.remove(key);
-        }
-
+    public void release(String key, String token) {
+        locks.computeIfPresent(key, (k, entry) -> entry.token().equals(token) ? null : entry);
     }
 }

@@ -10,6 +10,8 @@ import io.github.cevin.jqueue.core.flow.JobBatchRepository;
 import io.github.cevin.jqueue.core.job.JobContext;
 import io.github.cevin.jqueue.core.delay.DelayedJobStore;
 import io.github.cevin.jqueue.core.lock.JobLockProvider;
+import io.github.cevin.jqueue.core.lock.LockOptions;
+import io.github.cevin.jqueue.core.lock.LockStore;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 import io.github.cevin.jqueue.core.spi.NamedQueueConnector;
 import io.github.cevin.jqueue.core.admin.QueueAdmin;
@@ -221,6 +223,7 @@ public class JQueueSolonPlugin implements Plugin {
 
             queueManager.boot();
             registerConnectionsFromConfig(cfg, queueManager);
+            configureLocks(cfg, queueManager);
             queueManager.validateConfigurations();
 
             // Register QueueConsumer beans
@@ -791,6 +794,38 @@ public class JQueueSolonPlugin implements Plugin {
             String driverName = String.valueOf(entry.getKey());
             String className = String.valueOf(entry.getValue());
             manager.registerDriverClass(driverName, className);
+        }
+
+    }
+
+    private static LockOptions lockOptions(Props props) {
+
+        String ttl = props.get("ttl-seconds", props.get("ttlSeconds"));
+        return new LockOptions(props.get("store"), props.get("name"), ttl == null ? null : Long.valueOf(ttl));
+
+    }
+
+    private void configureLocks(Props cfg, QueueManager manager) {
+
+        Props lock = cfg.getProp("jqueue.lock");
+        manager.locks().defaults(lockOptions(lock));
+        Props stores = lock.getProp("stores");
+
+        stores.stringPropertyNames().stream().filter(key -> key.contains("."))
+                .map(key -> key.substring(0, key.indexOf('.'))).distinct().forEach(name -> {
+                    Props store = stores.getProp(name);
+                    manager.locks().register(name, new LockStore(store.get("driver"), store.get("connection"),
+                            store.get("prefix"), store.get("table"), store.get("class-name", store.get("className"))));
+                });
+
+        for (String name : manager.getConnectionNames()) {
+            Props connection = cfg.getProp("jqueue.connections." + name);
+            manager.locks().configure(name, null, lockOptions(connection.getProp("lock")));
+            Props queues = connection.getProp("queues");
+
+            queues.stringPropertyNames().stream().filter(key -> key.contains(".lock."))
+                    .map(key -> key.substring(0, key.indexOf(".lock."))).distinct()
+                    .forEach(queue -> manager.locks().configure(name, queue, lockOptions(queues.getProp(queue + ".lock"))));
         }
 
     }

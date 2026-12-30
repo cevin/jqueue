@@ -85,10 +85,10 @@ class SyncQueueTest {
             List<String> releases = new ArrayList<>();
             manager.setJobLockProvider(new InMemoryJobLockProvider() {
                 @Override
-                public void release(String key) {
+                public void release(String key, String token) {
 
                     releases.add(key);
-                    super.release(key);
+                    super.release(key, token);
 
                 }
             });
@@ -102,7 +102,7 @@ class SyncQueueTest {
                         result.status());
             }
 
-            assertEquals(List.of("unique:key", "unique:key", "unique:key", "unique:key"), releases);
+            assertEquals(java.util.Collections.nCopies(4, "unique:sync.default:key"), releases);
 
         }
 

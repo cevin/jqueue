@@ -40,7 +40,7 @@ class RedisStreamQueueTest {
             Queue queue = manager.connection("redis-stream");
             assertInstanceOf(RedisStreamQueue.class, queue);
 
-            JobPayload payload = JobPayload.builder().id("s1").queue("jobs").handler("demo").data("hello").build();
+            JobPayload payload = JobPayload.builder().id("s1").connection("redis-stream").queue("jobs").handler("demo").data("hello").build();
             String raw = manager.getSerializer().serializePayload(payload);
             String entryId = "1700000000000-0";
 

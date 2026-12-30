@@ -36,6 +36,7 @@ public record QueueLogEvent(
         LISTENER_ERROR("listener.error"),
         INTERCEPTOR_ERROR("interceptor.error"),
         DISPATCH_UNIQUE_CONFLICT("dispatch.unique_conflict"),
+        LOCK_RELEASE_ERROR("lock.release.error"),
         DISPATCH_ERROR("dispatch.error"),
         DELAY_FORWARD_ERROR("delay.forward_error"),
         WORKER_THREAD_FALLBACK("worker.thread.fallback"),

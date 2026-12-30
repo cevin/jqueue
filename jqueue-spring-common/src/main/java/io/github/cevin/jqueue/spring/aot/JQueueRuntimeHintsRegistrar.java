@@ -4,6 +4,7 @@ import io.github.cevin.jqueue.core.failed.FailedJobRecord;
 import io.github.cevin.jqueue.core.flow.JobBatch;
 import io.github.cevin.jqueue.core.flow.JobChain;
 import io.github.cevin.jqueue.core.job.JobPayload;
+import io.github.cevin.jqueue.core.lock.LockHandle;
 import io.github.cevin.jqueue.core.event.QueueEvent;
 import io.github.cevin.jqueue.core.event.QueueLogEvent;
 import io.github.cevin.jqueue.core.admin.QueueSizeSnapshot;
@@ -38,6 +39,7 @@ public class JQueueRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
         BINDING_HINTS.registerReflectionHints(
                 hints.reflection(),
                 JobPayload.class,
+                LockHandle.class,
                 JobChain.ChainStep.class,
                 JobBatch.class,
                 FailedJobRecord.class,

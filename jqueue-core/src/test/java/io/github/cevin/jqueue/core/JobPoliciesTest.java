@@ -8,6 +8,9 @@ import io.github.cevin.jqueue.core.failed.InMemoryFailedJobProvider;
 import io.github.cevin.jqueue.core.failed.JobFailure;
 import io.github.cevin.jqueue.core.failed.NoopFailedJobProvider;
 import io.github.cevin.jqueue.core.job.JobContext;
+import io.github.cevin.jqueue.core.job.DispatchResult;
+import io.github.cevin.jqueue.core.lock.LockOptions;
+import io.github.cevin.jqueue.core.lock.LockStore;
 import io.github.cevin.jqueue.core.worker.WorkerOptions;
 import org.junit.jupiter.api.Test;
 
@@ -29,6 +32,53 @@ class JobPoliciesTest {
         public void handle(JobContext context) {
             context.fail(new IllegalStateException(value));
         }
+    }
+
+    @Test
+    void namedLockSurvivesRetryAndOldOwnerCannotUnlockNewDispatch() {
+
+        try (QueueManager manager = new QueueManager().setDefaultConnection("memory")) {
+
+            manager.locks().register("local", new LockStore("memory", null, null, null, null));
+            manager.locks().defaults(new LockOptions("local", null, 60L));
+            manager.locks().configure("memory", "default", new LockOptions(null, "billing", null));
+            var lock = manager.locks().provider("memory", "local");
+            List<String> tokens = new ArrayList<>();
+            QueueConsumer<String> consumer = new QueueConsumer<>() {
+                @Override
+                public String uniqueKey(String value) {
+                    return value;
+                }
+
+                @Override
+                public void handle(String value, JobContext ctx) {
+
+                    tokens.add(ctx.getJob().getPayload().getLock().token());
+
+                    if (ctx.attempts() == 1) {
+                        throw new IllegalStateException("retry");
+                    }
+
+                }
+            };
+            manager.getConsumerRegistry().register(consumer);
+            var worker = manager.createWorker("memory", "default", WorkerOptions.defaults());
+            manager.dispatcher().dispatch(consumer, "42").maxTries(2).sendOrException();
+            assertTrue(worker.runNextJob());
+            assertEquals(DispatchResult.Status.LOCKED, manager.dispatcher().dispatch(consumer, "42").send().status());
+            assertTrue(worker.runNextJob());
+            assertEquals(2, tokens.size());
+            assertEquals(tokens.get(0), tokens.get(1));
+            assertFalse(lock.isConflict("unique:billing:42"));
+
+            manager.dispatcher().dispatch(consumer, "42").sendOrException();
+            lock.release("unique:billing:42", tokens.get(0));
+            assertTrue(lock.isConflict("unique:billing:42"));
+            assertTrue(worker.runNextJob());
+            assertFalse(lock.isConflict("unique:billing:42"));
+
+        }
+
     }
 
     @Test

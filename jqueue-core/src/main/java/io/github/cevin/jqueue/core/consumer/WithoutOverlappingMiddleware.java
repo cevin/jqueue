@@ -5,6 +5,7 @@ import io.github.cevin.jqueue.core.lock.JobLockProvider;
 
 import java.time.Duration;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.function.Function;
 
 /**
@@ -53,8 +54,9 @@ public class WithoutOverlappingMiddleware implements JobMiddleware {
     public void handle(Object payload, JobContext context, Next next) throws Exception {
 
         String key = "overlap:" + keyExtractor.apply(context);
+        String token = UUID.randomUUID().toString();
 
-        if (!lockProvider.acquire(key, lockTtl)) {
+        if (!lockProvider.acquire(key, token, lockTtl)) {
             if (skipWhenLocked) {
                 context.delete();
             } else {
@@ -67,7 +69,7 @@ public class WithoutOverlappingMiddleware implements JobMiddleware {
         try {
             next.proceed();
         } finally {
-            lockProvider.release(key);
+            lockProvider.release(key, token);
         }
 
     }

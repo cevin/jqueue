@@ -1,6 +1,10 @@
 package io.github.cevin.jqueue.redis;
 
 import io.github.cevin.jqueue.core.queue.AbstractQueue;
+import io.github.cevin.jqueue.core.QueueException;
+import io.github.cevin.jqueue.core.lock.JobLockProvider;
+import io.github.cevin.jqueue.core.lock.LockProviderFactory;
+import io.github.cevin.jqueue.core.lock.LockStore;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 import redis.clients.jedis.JedisPool;
 
@@ -15,7 +19,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * Works against the unified {@link RedisClientAdapter} so either Jedis, Spring Data Redis
  * (Lettuce/Jedis), or a custom Redis client can be plugged in seamlessly.
  */
-public abstract class AbstractRedisQueue extends AbstractQueue {
+public abstract class AbstractRedisQueue extends AbstractQueue implements LockProviderFactory {
 
     private final RedisClientAdapter client;
     private boolean ownsClient;
@@ -65,6 +69,17 @@ public abstract class AbstractRedisQueue extends AbstractQueue {
 
     void setOwnsClient(boolean ownsClient) {
         this.ownsClient = ownsClient;
+    }
+
+    @Override
+    public JobLockProvider createLockProvider(LockStore store) {
+
+        if (!"redis".equals(store.driver())) {
+            throw new QueueException("Expected a redis lock store");
+        }
+
+        return new RedisJobLockProvider(client, store.prefix());
+
     }
 
     public RedisClientAdapter getClient() {

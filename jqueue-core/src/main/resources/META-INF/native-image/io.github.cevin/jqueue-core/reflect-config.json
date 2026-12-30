@@ -6,6 +6,12 @@
     "allDeclaredMethods": true
   },
   {
+    "name": "io.github.cevin.jqueue.core.lock.LockHandle",
+    "allDeclaredFields": true,
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true
+  },
+  {
     "name": "io.github.cevin.jqueue.core.flow.JobChain$ChainStep",
     "allDeclaredFields": true,
     "allDeclaredConstructors": true,

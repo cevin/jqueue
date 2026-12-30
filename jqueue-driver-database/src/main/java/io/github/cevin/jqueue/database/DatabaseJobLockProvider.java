@@ -68,7 +68,7 @@ public class DatabaseJobLockProvider implements JobLockProvider {
     }
 
     @Override
-    public boolean acquire(String key, Duration ttl) {
+    public boolean acquire(String key, String token, Duration ttl) {
 
         if (key == null || key.isBlank()) {
             return true;
@@ -80,7 +80,7 @@ public class DatabaseJobLockProvider implements JobLockProvider {
         long expiresAtSec = nowSec + ttlSec;
 
         String deleteExpiredSql = "DELETE FROM " + table + " WHERE lock_key = ? AND expires_at <= ?";
-        String insertSql = "INSERT INTO " + table + " (lock_key, expires_at) VALUES (?, ?)";
+        String insertSql = "INSERT INTO " + table + " (lock_key, owner_token, expires_at) VALUES (?, ?, ?)";
 
         try {
 
@@ -96,7 +96,8 @@ public class DatabaseJobLockProvider implements JobLockProvider {
                 try (PreparedStatement ins = conn.prepareStatement(insertSql)) {
 
                     ins.setString(1, key);
-                    ins.setLong(2, expiresAtSec);
+                    ins.setString(2, token);
+                    ins.setLong(3, expiresAtSec);
                     ins.executeUpdate();
                     return true;
 
@@ -133,13 +134,13 @@ public class DatabaseJobLockProvider implements JobLockProvider {
     }
 
     @Override
-    public void release(String key) {
+    public void release(String key, String token) {
 
         if (key == null || key.isBlank()) {
             return;
         }
 
-        String sql = "DELETE FROM " + table + " WHERE lock_key = ?";
+        String sql = "DELETE FROM " + table + " WHERE lock_key = ? AND owner_token = ?";
 
         try {
 
@@ -147,6 +148,7 @@ public class DatabaseJobLockProvider implements JobLockProvider {
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
 
                     ps.setString(1, key);
+                    ps.setString(2, token);
                     ps.executeUpdate();
 
                 }

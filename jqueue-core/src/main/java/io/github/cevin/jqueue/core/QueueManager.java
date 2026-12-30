@@ -20,7 +20,7 @@ import io.github.cevin.jqueue.core.flow.JobBatchRepository;
 import io.github.cevin.jqueue.core.flow.JobChain;
 import io.github.cevin.jqueue.core.http.HttpTransport;
 import io.github.cevin.jqueue.core.http.JdkHttpTransport;
-import io.github.cevin.jqueue.core.lock.InMemoryJobLockProvider;
+import io.github.cevin.jqueue.core.lock.LockRegistry;
 import io.github.cevin.jqueue.core.lock.JobLockProvider;
 import io.github.cevin.jqueue.core.serialization.JacksonJobSerializer;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
@@ -85,6 +85,7 @@ public class QueueManager implements AutoCloseable {
     private ConsumerRegistry consumerRegistry;
     private FailedJobProvider failedJobProvider;
     private JobLockProvider jobLockProvider;
+    private final LockRegistry locks = new LockRegistry(this);
     private DelayedJobStore delayedJobStore;
     private JobBatchRepository batchRepository;
     private DispatchTransactionSupport transactionSupport;
@@ -288,6 +289,7 @@ public class QueueManager implements AutoCloseable {
         Objects.requireNonNull(config, "config must not be null");
         configs.put(config.getName(), config);
         connectionLockProviders.remove(config.getName());
+        locks.invalidate(config.getName());
         connectionFailureStores.remove(config.getName());
         // Clear cached instance so updated config takes effect cleanly
         Queue removed = connections.remove(config.getName());
@@ -513,6 +515,12 @@ public class QueueManager implements AutoCloseable {
         }
 
         try {
+            if (config == null) {
+                var constructor = type.getDeclaredConstructor();
+                constructor.setAccessible(true);
+                return constructor.newInstance();
+            }
+
             return getConnector(config.getDriver()).createAdapter(config, type);
         } catch (ReflectiveOperationException e) {
             throw new QueueException("Failed to construct adapter: " + className, e);
@@ -529,6 +537,10 @@ public class QueueManager implements AutoCloseable {
         this.failedJobProvider = Objects.requireNonNull(failedJobProvider, "failedJobProvider must not be null");
         return this;
 
+    }
+
+    public LockRegistry locks() {
+        return locks;
     }
 
     public JobLockProvider getJobLockProvider() {

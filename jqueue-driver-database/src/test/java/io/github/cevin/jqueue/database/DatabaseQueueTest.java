@@ -252,21 +252,23 @@ class DatabaseQueueTest {
         ds.setPassword("");
 
         try (Connection c = ds.getConnection(); Statement s = c.createStatement()) {
-            s.execute("CREATE TABLE IF NOT EXISTS jqueue_locks (lock_key VARCHAR(255) PRIMARY KEY, expires_at BIGINT NOT NULL)");
+            s.execute("CREATE TABLE IF NOT EXISTS jqueue_locks (lock_key VARCHAR(255) PRIMARY KEY, owner_token VARCHAR(64) NOT NULL, expires_at BIGINT NOT NULL)");
         }
 
         DatabaseJobLockProvider lockProvider = new DatabaseJobLockProvider(ds);
         assertFalse(lockProvider.isConflict("order:1"));
-        assertTrue(lockProvider.acquire("order:1", Duration.ofSeconds(10)));
+        assertTrue(lockProvider.acquire("order:1", "first", Duration.ofSeconds(10)));
         assertTrue(lockProvider.isConflict("order:1"));
-        assertFalse(lockProvider.acquire("order:1", Duration.ofSeconds(10)));
+        assertFalse(lockProvider.acquire("order:1", "first", Duration.ofSeconds(10)));
 
-        lockProvider.release("order:1");
+        lockProvider.release("order:1", "first");
         assertFalse(lockProvider.isConflict("order:1"));
-        assertTrue(lockProvider.acquire("order:1", Duration.ofSeconds(1)));
+        assertTrue(lockProvider.acquire("order:1", "first", Duration.ofSeconds(1)));
         Thread.sleep(1150);
         assertFalse(lockProvider.isConflict("order:1"));
-        assertTrue(lockProvider.acquire("order:1", Duration.ofSeconds(5)));
+        assertTrue(lockProvider.acquire("order:1", "second", Duration.ofSeconds(5)));
+        lockProvider.release("order:1", "first");
+        assertTrue(lockProvider.isConflict("order:1"));
     }
 
     private static void createH2Tables(JdbcDataSource ds) throws Exception {

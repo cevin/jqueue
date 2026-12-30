@@ -1,6 +1,7 @@
 package io.github.cevin.jqueue.core.consumer;
 
 import io.github.cevin.jqueue.core.failed.FailedJobProvider;
+import io.github.cevin.jqueue.core.lock.LockOptions;
 import io.github.cevin.jqueue.core.failed.JobFailure;
 import io.github.cevin.jqueue.core.job.JobContext;
 import io.github.cevin.jqueue.core.queue.Queue;
@@ -77,6 +78,15 @@ public interface QueueConsumer<T> {
      * Max delivery attempts before moving to the failed job provider.
      */
     default Integer maxTries() {
+        return null;
+    }
+
+    /** Business key for unique dispatch when the producer supplies this instance. */
+    default String uniqueKey(T payload) {
+        return null;
+    }
+
+    default LockOptions lockOptions() {
         return null;
     }
 
