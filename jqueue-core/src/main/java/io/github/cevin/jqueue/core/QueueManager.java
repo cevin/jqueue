@@ -603,29 +603,7 @@ public class QueueManager implements AutoCloseable {
     }
 
     protected JobLockProvider instantiateJobLockProvider(String className) {
-
-        try {
-
-            Class<?> clazz = Class.forName(className);
-
-            if (!JobLockProvider.class.isAssignableFrom(clazz)) {
-                throw new QueueException("Class " + className + " must implement JobLockProvider");
-            }
-
-            if (clazz.isInterface() || Modifier.isAbstract(clazz.getModifiers())) {
-                throw new QueueException("JobLockProvider class must be a concrete class: " + className);
-            }
-
-            Constructor<?> ctor = clazz.getDeclaredConstructor();
-            ctor.setAccessible(true);
-            return (JobLockProvider) ctor.newInstance();
-
-        } catch (QueueException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new QueueException("Failed to instantiate JobLockProvider: " + className, e);
-        }
-
+        return createAdapter(null, className, JobLockProvider.class);
     }
 
     public DelayedJobStore getDelayedJobStore() {

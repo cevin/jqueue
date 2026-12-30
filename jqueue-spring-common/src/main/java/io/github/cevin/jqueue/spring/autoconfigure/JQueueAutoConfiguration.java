@@ -608,16 +608,16 @@ public class JQueueAutoConfiguration {
 
             org.springframework.core.ResolvableType producerType =
                     org.springframework.core.ResolvableType.forClassWithGenerics(
-                            org.apache.kafka.clients.producer.KafkaProducer.class, String.class, String.class);
+                            org.apache.kafka.clients.producer.Producer.class, String.class, String.class);
             org.springframework.core.ResolvableType consumerType =
                     org.springframework.core.ResolvableType.forClassWithGenerics(
-                            org.apache.kafka.clients.consumer.KafkaConsumer.class, String.class, String.class);
+                            org.apache.kafka.clients.consumer.Consumer.class, String.class, String.class);
 
-            org.apache.kafka.clients.producer.KafkaProducer<String, String> producer =
-                    (org.apache.kafka.clients.producer.KafkaProducer<String, String>)
+            org.apache.kafka.clients.producer.Producer<String, String> producer =
+                    (org.apache.kafka.clients.producer.Producer<String, String>)
                             context.getBeanProvider(producerType).getIfAvailable();
-            org.apache.kafka.clients.consumer.KafkaConsumer<String, String> consumer =
-                    (org.apache.kafka.clients.consumer.KafkaConsumer<String, String>)
+            org.apache.kafka.clients.consumer.Consumer<String, String> consumer =
+                    (org.apache.kafka.clients.consumer.Consumer<String, String>)
                             context.getBeanProvider(consumerType).getIfAvailable();
             return new io.github.cevin.jqueue.kafka.KafkaQueueServiceProvider(producer, consumer, delayedStore);
 

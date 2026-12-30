@@ -742,10 +742,10 @@ public class JQueueSolonPlugin implements Plugin {
                 });
         tryRegisterProvider(manager, "io.github.cevin.jqueue.kafka.KafkaQueueServiceProvider",
                 () -> {
-                    org.apache.kafka.clients.producer.KafkaProducer producer =
-                            context.getBean(org.apache.kafka.clients.producer.KafkaProducer.class);
-                    org.apache.kafka.clients.consumer.KafkaConsumer consumer =
-                            context.getBean(org.apache.kafka.clients.consumer.KafkaConsumer.class);
+                    org.apache.kafka.clients.producer.Producer producer =
+                            context.getBean(org.apache.kafka.clients.producer.Producer.class);
+                    org.apache.kafka.clients.consumer.Consumer consumer =
+                            context.getBean(org.apache.kafka.clients.consumer.Consumer.class);
                     DelayedJobStore delayedStore = context.getBean(DelayedJobStore.class);
                     return new io.github.cevin.jqueue.kafka.KafkaQueueServiceProvider(producer, consumer, delayedStore);
                 });

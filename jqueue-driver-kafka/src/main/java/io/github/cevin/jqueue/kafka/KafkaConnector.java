@@ -11,6 +11,7 @@ import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.Producer;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.config.SaslConfigs;
 import org.apache.kafka.common.serialization.StringDeserializer;
@@ -28,7 +29,7 @@ import java.util.Properties;
 public class KafkaConnector implements QueueConnector {
 
     private final QueueManager queueManager;
-    private final KafkaProducer<String, String> defaultProducer;
+    private final Producer<String, String> defaultProducer;
     private final Consumer<String, String> defaultConsumer;
     private final DelayedJobStore defaultDelayedJobStore;
 
@@ -37,14 +38,7 @@ public class KafkaConnector implements QueueConnector {
     }
 
     public KafkaConnector(QueueManager queueManager,
-                          KafkaProducer<String, String> defaultProducer,
-                          KafkaConsumer<String, String> defaultConsumer,
-                          DelayedJobStore defaultDelayedJobStore) {
-        this(queueManager, defaultProducer, (Consumer<String, String>) defaultConsumer, defaultDelayedJobStore);
-    }
-
-    public KafkaConnector(QueueManager queueManager,
-                          KafkaProducer<String, String> defaultProducer,
+                          Producer<String, String> defaultProducer,
                           Consumer<String, String> defaultConsumer,
                           DelayedJobStore defaultDelayedJobStore) {
 
@@ -60,7 +54,7 @@ public class KafkaConnector implements QueueConnector {
 
         KafkaPartitionMode mode = partitionMode(config);
         int maxInFlight = maxInFlight(config);
-        KafkaProducer<String, String> optionProducer = resolveOptionClient(config, "producer", KafkaProducer.class);
+        Producer<String, String> optionProducer = resolveOptionClient(config, "producer", Producer.class);
         Consumer<String, String> optionConsumer = resolveOptionClient(config, "consumer", Consumer.class);
         validateClientPair(config.getName(), optionProducer, optionConsumer, "option");
 
@@ -69,7 +63,7 @@ public class KafkaConnector implements QueueConnector {
         }
 
         boolean ownsClient = false;
-        KafkaProducer<String, String> producer;
+        Producer<String, String> producer;
         Consumer<String, String> consumer;
 
         if (optionProducer != null) {
@@ -80,7 +74,14 @@ public class KafkaConnector implements QueueConnector {
             consumer = defaultConsumer;
         } else {
             producer = createProducer(config);
-            consumer = createConsumer(config);
+
+            try {
+                consumer = createConsumer(config);
+            } catch (RuntimeException ex) {
+                producer.close();
+                throw ex;
+            }
+
             ownsClient = true;
         }
 
@@ -139,7 +140,7 @@ public class KafkaConnector implements QueueConnector {
         partitionMode(config);
         maxInFlight(config);
         validateClientPair(config.getName(),
-                resolveOptionClient(config, "producer", KafkaProducer.class),
+                resolveOptionClient(config, "producer", Producer.class),
                 resolveOptionClient(config, "consumer", Consumer.class),
                 "option");
 
@@ -196,7 +197,7 @@ public class KafkaConnector implements QueueConnector {
     }
 
     private void validateClientPair(String connectionName,
-                                    KafkaProducer<String, String> producer,
+                                    Producer<String, String> producer,
                                     Consumer<String, String> consumer,
                                     String source) {
 
@@ -309,7 +310,7 @@ public class KafkaConnector implements QueueConnector {
 
     }
 
-    protected KafkaProducer<String, String> createProducer(QueueConnectionConfig config) {
+    protected Producer<String, String> createProducer(QueueConnectionConfig config) {
 
         Properties props = baseClientProps(config);
         props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class.getName());

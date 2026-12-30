@@ -14,6 +14,7 @@ import org.apache.kafka.clients.consumer.ConsumerRebalanceListener;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.Producer;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.common.KafkaException;
@@ -49,7 +50,7 @@ public class KafkaQueue extends AbstractQueue {
 
     // Client bindings & optional manager for unified log routing
     private final QueueManager queueManager;
-    private final KafkaProducer<String, String> producer;
+    private final Producer<String, String> producer;
     private final Consumer<String, String> consumer;
     private final KafkaConsumerAdapter adapter;
     private final KafkaPartitionMode partitionMode;
@@ -72,8 +73,8 @@ public class KafkaQueue extends AbstractQueue {
     public KafkaQueue(String connectionName,
                       String defaultQueue,
                       JobSerializer serializer,
-                      KafkaProducer<String, String> producer,
-                      KafkaConsumer<String, String> consumer,
+                      Producer<String, String> producer,
+                      Consumer<String, String> consumer,
                       boolean ownsClient,
                       long pollTimeoutMillis,
                       DelayedJobStore delayedJobStore,
@@ -87,8 +88,8 @@ public class KafkaQueue extends AbstractQueue {
                       String connectionName,
                       String defaultQueue,
                       JobSerializer serializer,
-                      KafkaProducer<String, String> producer,
-                      KafkaConsumer<String, String> consumer,
+                      Producer<String, String> producer,
+                      Consumer<String, String> consumer,
                       boolean ownsClient,
                       long pollTimeoutMillis,
                       DelayedJobStore delayedJobStore,
@@ -102,8 +103,8 @@ public class KafkaQueue extends AbstractQueue {
                       String connectionName,
                       String defaultQueue,
                       JobSerializer serializer,
-                      KafkaProducer<String, String> producer,
-                      KafkaConsumer<String, String> consumer,
+                      Producer<String, String> producer,
+                      Consumer<String, String> consumer,
                       boolean ownsClient,
                       long pollTimeoutMillis,
                       DelayedJobStore delayedJobStore,
@@ -121,7 +122,7 @@ public class KafkaQueue extends AbstractQueue {
                       String connectionName,
                       String defaultQueue,
                       JobSerializer serializer,
-                      KafkaProducer<String, String> producer,
+                      Producer<String, String> producer,
                       Consumer<String, String> consumer,
                       boolean ownsClient,
                       long pollTimeoutMillis,

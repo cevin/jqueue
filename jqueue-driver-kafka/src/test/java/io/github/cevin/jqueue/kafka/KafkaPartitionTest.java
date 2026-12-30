@@ -10,7 +10,7 @@ import org.apache.kafka.clients.consumer.ConsumerRebalanceListener;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
-import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.Producer;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.errors.TimeoutException;
@@ -38,7 +38,7 @@ class KafkaPartitionTest {
     private final TopicPartition second = new TopicPartition("orders", 1);
 
     @Mock
-    private KafkaProducer<String, String> producer;
+    private Producer<String, String> producer;
     @Mock
     private Consumer<String, String> consumer;
 

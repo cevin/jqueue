@@ -4,15 +4,14 @@ import io.github.cevin.jqueue.core.QueueManager;
 import io.github.cevin.jqueue.core.QueueServiceProvider;
 import io.github.cevin.jqueue.core.delay.DelayedJobStore;
 import org.apache.kafka.clients.consumer.Consumer;
-import org.apache.kafka.clients.consumer.KafkaConsumer;
-import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.Producer;
 
 /**
  * Service provider for registering the {@code kafka} driver.
  */
 public class KafkaQueueServiceProvider implements QueueServiceProvider {
 
-    private final KafkaProducer<String, String> defaultProducer;
+    private final Producer<String, String> defaultProducer;
     private final Consumer<String, String> defaultConsumer;
     private final DelayedJobStore defaultDelayedJobStore;
 
@@ -24,13 +23,7 @@ public class KafkaQueueServiceProvider implements QueueServiceProvider {
         this(null, null, defaultDelayedJobStore);
     }
 
-    public KafkaQueueServiceProvider(KafkaProducer<String, String> defaultProducer,
-                                     KafkaConsumer<String, String> defaultConsumer,
-                                     DelayedJobStore defaultDelayedJobStore) {
-        this(defaultProducer, (Consumer<String, String>) defaultConsumer, defaultDelayedJobStore);
-    }
-
-    public KafkaQueueServiceProvider(KafkaProducer<String, String> defaultProducer,
+    public KafkaQueueServiceProvider(Producer<String, String> defaultProducer,
                                      Consumer<String, String> defaultConsumer,
                                      DelayedJobStore defaultDelayedJobStore) {
 
