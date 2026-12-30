@@ -25,6 +25,28 @@ class RedisLuaQueueTest {
     private RedisClientAdapter clientAdapter;
 
     @Test
+    void throttlesEachQueueIndependentlyOnTheSameConnection() {
+
+        try (QueueManager manager = new QueueManager()) {
+
+            RedisLuaQueue queue = new RedisLuaQueue("redis", "a", Duration.ofSeconds(90),
+                    manager.getSerializer(), clientAdapter, "app:", 60_000);
+            queue.pop(null);
+            queue.pop("a");
+            queue.pop("b");
+
+            for (String name : List.of("app:a", "app:b")) {
+                verify(clientAdapter).evalLong(eq(RedisLuaScripts.MIGRATE_EXPIRED_TO_LIST),
+                        eq(List.of(name + ":delayed", name)), anyList());
+                verify(clientAdapter).evalLong(eq(RedisLuaScripts.MIGRATE_EXPIRED_TO_LIST),
+                        eq(List.of(name + ":reserved", name)), anyList());
+            }
+
+        }
+
+    }
+
+    @Test
     void luaDriverPushesPopsReleasesAndDeletes() {
         try (QueueManager manager = new QueueManager()) {
             manager.registerProvider(new RedisLuaQueueServiceProvider(clientAdapter));

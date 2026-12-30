@@ -128,7 +128,8 @@ public class RedisStreamQueue extends AbstractRedisQueue {
         String key = streamKey(queue);
         long nowMillis = Instant.now().toEpochMilli();
         ensureConsumerGroup(key);
-        if (shouldMigrateNow(nowMillis)) {
+
+        if (shouldMigrateNow(queue, nowMillis)) {
             migrateDelayedToStream(delayedKey(queue), key, nowMillis);
         }
 

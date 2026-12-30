@@ -85,7 +85,7 @@ public class RedisLuaQueue extends AbstractRedisQueue {
         long nowMillis = Instant.now().toEpochMilli();
         long reservedUntil = nowMillis + getRetryAfter().toMillis();
 
-        if (shouldMigrateNow(nowMillis)) {
+        if (shouldMigrateNow(queue, nowMillis)) {
             migrateExpired(delayed, readyKey, nowMillis);
             migrateExpired(reserved, readyKey, nowMillis);
         }

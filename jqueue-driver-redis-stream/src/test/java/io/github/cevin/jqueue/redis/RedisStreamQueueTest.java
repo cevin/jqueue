@@ -69,6 +69,10 @@ class RedisStreamQueueTest {
             queue.pop("jobs");
             verify(clientAdapter, times(1)).evalLong(eq(RedisLuaScripts.MIGRATE_EXPIRED_TO_STREAM), anyList(), anyList());
 
+            queue.pop("other");
+            verify(clientAdapter).evalLong(eq(RedisLuaScripts.MIGRATE_EXPIRED_TO_STREAM),
+                    eq(List.of("app:other:delayed", "app:other:stream")), anyList());
+
             job.delete();
             verify(clientAdapter).xack("app:jobs:stream", "grp-a", entryId);
             verify(clientAdapter).xdel("app:jobs:stream", entryId);

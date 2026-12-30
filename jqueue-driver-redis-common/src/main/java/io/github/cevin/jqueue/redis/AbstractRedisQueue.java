@@ -5,7 +5,9 @@ import io.github.cevin.jqueue.core.serialization.JobSerializer;
 import redis.clients.jedis.JedisPool;
 
 import java.time.Duration;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -19,7 +21,7 @@ public abstract class AbstractRedisQueue extends AbstractQueue {
     private final String keyPrefix;
     private final Duration retryAfter;
     private final long migrateIntervalMillis;
-    private final AtomicLong lastMigrateMillis = new AtomicLong(0L);
+    private final Map<String, AtomicLong> lastMigrationByQueue = new ConcurrentHashMap<>();
 
     protected AbstractRedisQueue(String connectionName,
                                  String defaultQueue,
@@ -80,11 +82,16 @@ public abstract class AbstractRedisQueue extends AbstractQueue {
      * delayed/reserved migrations run at a controlled cadence instead of every pop.
      */
     protected boolean shouldMigrateNow(long nowMillis) {
+        return shouldMigrateNow(getDefaultQueue(), nowMillis);
+    }
+
+    protected boolean shouldMigrateNow(String queue, long nowMillis) {
 
         if (migrateIntervalMillis <= 0L) {
             return true;
         }
 
+        AtomicLong lastMigrateMillis = lastMigrationByQueue.computeIfAbsent(resolveQueue(queue), k -> new AtomicLong());
         long prev = lastMigrateMillis.get();
 
         if (nowMillis - prev < migrateIntervalMillis) {
