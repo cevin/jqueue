@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public abstract class AbstractRedisQueue extends AbstractQueue {
 
     private final RedisClientAdapter client;
+    private boolean ownsClient;
     private final String keyPrefix;
     private final Duration retryAfter;
     private final long migrateIntervalMillis;
@@ -58,7 +59,12 @@ public abstract class AbstractRedisQueue extends AbstractQueue {
 
         this(connectionName, defaultQueue, retryAfter, serializer,
                 new JedisClientAdapter(jedisPool, ownsPool), keyPrefix);
+        this.ownsClient = ownsPool;
 
+    }
+
+    void setOwnsClient(boolean ownsClient) {
+        this.ownsClient = ownsClient;
     }
 
     public RedisClientAdapter getClient() {
@@ -122,6 +128,10 @@ public abstract class AbstractRedisQueue extends AbstractQueue {
 
     @Override
     public void close() {
-        client.close();
+
+        if (ownsClient) {
+            client.close();
+        }
+
     }
 }

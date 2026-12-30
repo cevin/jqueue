@@ -63,7 +63,10 @@ public class KafkaConnector implements QueueConnector {
         KafkaProducer<String, String> optionProducer = resolveOptionClient(config, "producer", KafkaProducer.class);
         Consumer<String, String> optionConsumer = resolveOptionClient(config, "consumer", Consumer.class);
         validateClientPair(config.getName(), optionProducer, optionConsumer, "option");
-        validateClientPair(config.getName(), defaultProducer, defaultConsumer, "default");
+
+        if (!config.hasOption("producer", "bootstrapServers")) {
+            validateClientPair(config.getName(), defaultProducer, defaultConsumer, "default");
+        }
 
         boolean ownsClient = false;
         KafkaProducer<String, String> producer;
@@ -72,7 +75,7 @@ public class KafkaConnector implements QueueConnector {
         if (optionProducer != null) {
             producer = optionProducer;
             consumer = optionConsumer;
-        } else if (defaultProducer != null) {
+        } else if (defaultProducer != null && !config.hasOption("bootstrapServers")) {
             producer = defaultProducer;
             consumer = defaultConsumer;
         } else {
@@ -139,7 +142,10 @@ public class KafkaConnector implements QueueConnector {
                 resolveOptionClient(config, "producer", KafkaProducer.class),
                 resolveOptionClient(config, "consumer", Consumer.class),
                 "option");
-        validateClientPair(config.getName(), defaultProducer, defaultConsumer, "default");
+
+        if (!config.hasOption("producer", "bootstrapServers")) {
+            validateClientPair(config.getName(), defaultProducer, defaultConsumer, "default");
+        }
 
         Object rawStore = config.getOption("delayedStore");
 

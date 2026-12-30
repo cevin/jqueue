@@ -41,10 +41,14 @@ public class RocketMqConnector implements QueueConnector {
         DefaultMQProducer producer;
         DefaultLitePullConsumer consumer;
 
-        if (optionProducer != null && optionConsumer != null) {
+        if ((optionProducer == null) != (optionConsumer == null)) {
+            throw new QueueException("RocketMQ requires a producer and consumer pair");
+        }
+
+        if (optionProducer != null) {
             producer = optionProducer;
             consumer = optionConsumer;
-        } else if (defaultProducer != null && defaultConsumer != null) {
+        } else if (defaultProducer != null && defaultConsumer != null && !config.hasOption("namesrvAddr")) {
             producer = defaultProducer;
             consumer = defaultConsumer;
         } else {

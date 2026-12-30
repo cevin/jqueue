@@ -29,7 +29,7 @@ public class RedisLuaConnector extends AbstractRedisConnector {
         String keyPrefix = config.getString("prefix", "jqueue:");
         long migrateIntervalMillis = config.getLong("migrateIntervalMillis", 0L);
 
-        return new RedisLuaQueue(
+        RedisLuaQueue queue = new RedisLuaQueue(
                 config.getName(),
                 config.getDefaultQueue(),
                 config.getRetryAfter(),
@@ -38,6 +38,8 @@ public class RedisLuaConnector extends AbstractRedisConnector {
                 keyPrefix,
                 migrateIntervalMillis
         );
+        queue.setOwnsClient(adapter != defaultAdapter && !config.hasOption("redisAdapter", "jedis", "jedisPool"));
+        return queue;
 
     }
 }

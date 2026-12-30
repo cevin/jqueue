@@ -33,7 +33,7 @@ public class RedisStreamConnector extends AbstractRedisConnector {
         boolean deleteOnAck = config.getBoolean("deleteOnAck", true);
         long migrateIntervalMillis = config.getLong("migrateIntervalMillis", 0L);
 
-        return new RedisStreamQueue(
+        RedisStreamQueue queue = new RedisStreamQueue(
                 config.getName(),
                 config.getDefaultQueue(),
                 config.getRetryAfter(),
@@ -46,6 +46,8 @@ public class RedisStreamConnector extends AbstractRedisConnector {
                 deleteOnAck,
                 migrateIntervalMillis
         );
+        queue.setOwnsClient(adapter != defaultAdapter && !config.hasOption("redisAdapter", "jedis", "jedisPool"));
+        return queue;
 
     }
 }

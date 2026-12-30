@@ -68,7 +68,7 @@ public class CloudflareConnector implements QueueConnector {
             }
         }
 
-        if (rawClient != null || defaultClient != null) {
+        if (rawClient != null || (defaultClient != null && !config.hasOption("endpoint"))) {
             return;
         }
 
@@ -114,7 +114,7 @@ public class CloudflareConnector implements QueueConnector {
             return createHttpClient(config, accountId, apiToken, authEmail, authKey);
         }
 
-        if (defaultClient != null) {
+        if (defaultClient != null && !config.hasOption("endpoint")) {
             return defaultClient;
         }
 
@@ -174,7 +174,7 @@ public class CloudflareConnector implements QueueConnector {
             queueIds.putIfAbsent(config.getDefaultQueue(), singleQueueId);
         }
 
-        return new CloudflareQueue(
+        CloudflareQueue queue = new CloudflareQueue(
                 config.getName(),
                 config.getDefaultQueue(),
                 config.getDuration("visibilityTimeout", Duration.ofSeconds(30)),
@@ -183,6 +183,8 @@ public class CloudflareConnector implements QueueConnector {
                 queueIds,
                 config.getInt("pullBatchSize", 1)
         );
+        queue.setOwnsClient(client != defaultClient && !config.hasOption("client"));
+        return queue;
 
     }
 }

@@ -16,6 +16,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -23,6 +24,25 @@ class RedisLuaQueueTest {
 
     @Mock
     private RedisClientAdapter clientAdapter;
+
+    @Test
+    void borrowsDefaultAdapterUnlessAnAddressIsConfigured() {
+
+        try (QueueManager manager = new QueueManager()) {
+
+            manager.registerProvider(new RedisLuaQueueServiceProvider(clientAdapter));
+            manager.boot();
+            manager.addConnectionConfig(QueueConnectionConfig.builder("shared", "redis-lua").build());
+            manager.addConnectionConfig(QueueConnectionConfig.builder("custom", "redis-lua")
+                    .option("host", "127.0.0.1").build());
+            assertSame(clientAdapter, manager.connection("shared").unwrap(RedisLuaQueue.class).getClient());
+            assertNotSame(clientAdapter, manager.connection("custom").unwrap(RedisLuaQueue.class).getClient());
+
+        }
+
+        verify(clientAdapter, never()).close();
+
+    }
 
     @Test
     void throttlesEachQueueIndependentlyOnTheSameConnection() {

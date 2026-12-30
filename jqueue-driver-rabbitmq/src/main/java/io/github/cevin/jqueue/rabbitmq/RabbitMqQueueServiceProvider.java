@@ -1,6 +1,7 @@
 package io.github.cevin.jqueue.rabbitmq;
 
 import com.rabbitmq.client.Connection;
+import com.rabbitmq.client.ConnectionFactory;
 import io.github.cevin.jqueue.core.QueueManager;
 import io.github.cevin.jqueue.core.QueueServiceProvider;
 
@@ -10,13 +11,21 @@ import io.github.cevin.jqueue.core.QueueServiceProvider;
 public class RabbitMqQueueServiceProvider implements QueueServiceProvider {
 
     private final Connection defaultConnection;
+    private final ConnectionFactory defaultFactory;
 
     public RabbitMqQueueServiceProvider() {
         this(null);
     }
 
     public RabbitMqQueueServiceProvider(Connection defaultConnection) {
+        this(defaultConnection, null);
+    }
+
+    public RabbitMqQueueServiceProvider(Connection defaultConnection, ConnectionFactory defaultFactory) {
+
         this.defaultConnection = defaultConnection;
+        this.defaultFactory = defaultFactory;
+
     }
 
     @Override
@@ -25,6 +34,6 @@ public class RabbitMqQueueServiceProvider implements QueueServiceProvider {
     }
 
     protected RabbitMqConnector createConnector(QueueManager manager) {
-        return new RabbitMqConnector(manager, defaultConnection);
+        return new RabbitMqConnector(manager, defaultConnection, defaultFactory);
     }
 }

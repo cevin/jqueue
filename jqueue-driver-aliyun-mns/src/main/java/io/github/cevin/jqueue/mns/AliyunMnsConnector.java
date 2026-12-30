@@ -40,7 +40,7 @@ public class AliyunMnsConnector implements QueueConnector {
 
         if (optionClient != null) {
             client = optionClient;
-        } else if (defaultClient != null) {
+        } else if (defaultClient != null && !config.hasOption("endpoint")) {
             client = defaultClient;
         } else {
             client = createClient(config);
@@ -69,7 +69,7 @@ public class AliyunMnsConnector implements QueueConnector {
 
         AliyunMnsClient optionClient = resolveOptionClient(config);
 
-        if (optionClient != null || defaultClient != null) {
+        if (optionClient != null || (defaultClient != null && !config.hasOption("endpoint"))) {
             return;
         }
 

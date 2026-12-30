@@ -19,12 +19,19 @@ public class RabbitMqConnector implements QueueConnector {
     private final QueueManager queueManager;
     private final Connection defaultConnection;
 
+    private final ConnectionFactory defaultFactory;
+
     public RabbitMqConnector(QueueManager queueManager) {
         this(queueManager, null);
     }
 
     public RabbitMqConnector(QueueManager queueManager, Connection defaultConnection) {
+        this(queueManager, defaultConnection, null);
+    }
 
+    public RabbitMqConnector(QueueManager queueManager, Connection defaultConnection, ConnectionFactory defaultFactory) {
+
+        this.defaultFactory = defaultFactory;
         this.queueManager = queueManager;
         this.defaultConnection = defaultConnection;
 
@@ -34,15 +41,20 @@ public class RabbitMqConnector implements QueueConnector {
     public Queue connect(QueueConnectionConfig config) {
 
         Connection optionConn = config.getOption("connection", Connection.class);
+        ConnectionFactory factory = config.getOption("connectionFactory", ConnectionFactory.class);
+        boolean useDefaults = !config.hasOption("uri", "host", "port");
         boolean ownsConnection = false;
         Connection connection;
 
         if (optionConn != null) {
             connection = optionConn;
-        } else if (defaultConnection != null) {
+        } else if (factory != null) {
+            connection = openConnection(factory);
+            ownsConnection = true;
+        } else if (useDefaults && defaultConnection != null) {
             connection = defaultConnection;
         } else {
-            connection = createConnection(config);
+            connection = useDefaults && defaultFactory != null ? openConnection(defaultFactory) : createConnection(config);
             ownsConnection = true;
         }
 
@@ -115,6 +127,12 @@ public class RabbitMqConnector implements QueueConnector {
         if (networkRecoveryIntervalMillis > 0L) {
             factory.setNetworkRecoveryInterval(networkRecoveryIntervalMillis);
         }
+
+        return openConnection(factory);
+
+    }
+
+    protected Connection openConnection(ConnectionFactory factory) {
 
         try {
             return factory.newConnection();

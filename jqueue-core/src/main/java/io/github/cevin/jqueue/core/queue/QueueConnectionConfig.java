@@ -72,6 +72,20 @@ public class QueueConnectionConfig {
 
     }
 
+    public boolean hasOption(String... keys) {
+
+        for (String key : keys) {
+            Object value = options.get(key);
+
+            if (value != null && (!(value instanceof String text) || !text.isBlank())) {
+                return true;
+            }
+        }
+
+        return false;
+
+    }
+
     public String getString(String key, String defaultValue) {
 
         Object value = options.get(key);

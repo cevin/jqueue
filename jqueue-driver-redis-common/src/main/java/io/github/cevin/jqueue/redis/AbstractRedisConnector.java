@@ -14,7 +14,7 @@ import redis.clients.jedis.JedisPoolConfig;
  *     <li>{@code redisAdapter} option ({@link RedisClientAdapter})</li>
  *     <li>{@code jedisPool} option ({@link JedisPool})</li>
  *     <li>{@code jedis} option (single {@link Jedis})</li>
- *     <li>default {@link RedisClientAdapter} injected by constructor / Spring / Solon</li>
+ *     <li>default {@link RedisClientAdapter} when no host or port is configured</li>
  *     <li>fallback {@code host} / {@code port} creating an owned {@link JedisPool}</li>
  * </ol>
  */
@@ -50,7 +50,7 @@ public abstract class AbstractRedisConnector implements QueueConnector {
             return new JedisClientAdapter(optionJedis);
         }
 
-        if (defaultAdapter != null) {
+        if (defaultAdapter != null && !config.hasOption("host", "port")) {
             return defaultAdapter;
         }
 

@@ -32,6 +32,8 @@ import io.github.cevin.jqueue.database.DatabaseQueueServiceProvider;
 import io.github.cevin.jqueue.database.JdbcConnectionProvider;
 import io.github.cevin.jqueue.rabbitmq.RabbitMqQueueServiceProvider;
 import io.github.cevin.jqueue.redis.RedisClientAdapter;
+import io.github.cevin.jqueue.redis.JedisClientAdapter;
+import redis.clients.jedis.JedisPool;
 import io.github.cevin.jqueue.redis.RedisLuaQueueServiceProvider;
 import io.github.cevin.jqueue.redis.RedisStreamQueueServiceProvider;
 import io.github.cevin.jqueue.rocketmq.RocketMqQueueServiceProvider;
@@ -401,6 +403,11 @@ public class JQueueAutoConfiguration {
                 adapter = SpringRedisConnectionBridge.resolveFromContext(applicationContext);
             }
 
+            if (adapter == null) {
+                JedisPool pool = applicationContext.getBeanProvider(JedisPool.class).getIfAvailable();
+                return pool == null ? null : new JedisClientAdapter(pool, false);
+            }
+
             return adapter;
 
         }
@@ -462,20 +469,7 @@ public class JQueueAutoConfiguration {
 
             com.rabbitmq.client.Connection conn = rabbitConnection.getIfAvailable();
 
-            if (conn == null) {
-                com.rabbitmq.client.ConnectionFactory factory = rabbitConnectionFactory.getIfAvailable();
-
-                if (factory != null) {
-                    try {
-                        conn = factory.newConnection();
-                    } catch (Exception e) {
-                        throw new io.github.cevin.jqueue.core.QueueException(
-                                "Failed to obtain RabbitMQ Connection from Spring ConnectionFactory bean", e);
-                    }
-                }
-            }
-
-            return new RabbitMqQueueServiceProvider(conn);
+            return new RabbitMqQueueServiceProvider(conn, conn == null ? rabbitConnectionFactory.getIfAvailable() : null);
 
         }
     }

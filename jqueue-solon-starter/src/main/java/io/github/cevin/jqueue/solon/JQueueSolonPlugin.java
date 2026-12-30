@@ -87,7 +87,9 @@ public class JQueueSolonPlugin implements Plugin {
 
         queueManager = context.getBean(QueueManager.class);
 
-        if (queueManager == null) {
+        boolean configureDrivers = queueManager == null;
+
+        if (configureDrivers) {
             queueManager = new QueueManager(serializer);
             queueManager.setConsumerRegistry(consumerRegistry);
             queueManager.setFailedJobProvider(failedJobProvider);
@@ -151,8 +153,6 @@ public class JQueueSolonPlugin implements Plugin {
             queueManager.setJobInitializer(context::beanInject);
             queueManager.setBeanResolver(context::getBean);
 
-            registerOptionalClasspathDrivers(context, queueManager);
-            registerCustomDriversFromConfig(cfg, queueManager);
             context.wrapAndPut(QueueManager.class, queueManager);
         }
 
@@ -181,6 +181,11 @@ public class JQueueSolonPlugin implements Plugin {
                 cfg.getBool("jqueue.worker.virtualThreads", false));
 
         context.onEvent(AppLoadEndEvent.class, event -> {
+            if (configureDrivers) {
+                registerOptionalClasspathDrivers(context, queueManager);
+                registerCustomDriversFromConfig(cfg, queueManager);
+            }
+
             // Collect extension beans after all components are registered
             for (QueueServiceProvider provider : context.getBeansOfType(QueueServiceProvider.class)) {
                 queueManager.registerProvider(provider);
@@ -682,9 +687,8 @@ public class JQueueSolonPlugin implements Plugin {
         tryRegisterProvider(manager, "io.github.cevin.jqueue.rabbitmq.RabbitMqQueueServiceProvider",
                 () -> {
                     com.rabbitmq.client.Connection conn = context.getBean(com.rabbitmq.client.Connection.class);
-                    return conn != null
-                            ? new io.github.cevin.jqueue.rabbitmq.RabbitMqQueueServiceProvider(conn)
-                            : new io.github.cevin.jqueue.rabbitmq.RabbitMqQueueServiceProvider();
+                    return new io.github.cevin.jqueue.rabbitmq.RabbitMqQueueServiceProvider(
+                            conn, conn == null ? context.getBean(com.rabbitmq.client.ConnectionFactory.class) : null);
                 });
         tryRegisterProvider(manager, "io.github.cevin.jqueue.rocketmq.RocketMqQueueServiceProvider",
                 () -> {

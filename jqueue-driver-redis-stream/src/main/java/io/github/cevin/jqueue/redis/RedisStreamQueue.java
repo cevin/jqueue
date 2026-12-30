@@ -82,6 +82,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
         this(connectionName, defaultQueue, retryAfter, serializer,
                 new JedisClientAdapter(jedisPool, ownsPool), keyPrefix,
                 consumerGroup, consumerName, blockMillis, deleteOnAck);
+        setOwnsClient(ownsPool);
 
     }
 

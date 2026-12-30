@@ -22,6 +22,12 @@ import java.util.concurrent.locks.ReentrantLock;
  */
 public class SqsQueue extends AbstractQueue {
 
+    private boolean ownsClient;
+
+    void setOwnsClient(boolean ownsClient) {
+        this.ownsClient = ownsClient;
+    }
+
     private static final int MAX_SQS_DELAY_SECONDS = 900;
 
     private final SqsOperations sqsOperations;
@@ -195,7 +201,9 @@ public class SqsQueue extends AbstractQueue {
     public void close() {
 
         buffers.clear();
-        sqsOperations.close();
+        if (ownsClient) {
+            sqsOperations.close();
+        }
 
     }
 }

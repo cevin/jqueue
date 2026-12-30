@@ -3,6 +3,7 @@ package io.github.cevin.jqueue.rabbitmq;
 import com.rabbitmq.client.AMQP;
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.Connection;
+import com.rabbitmq.client.ConnectionFactory;
 import com.rabbitmq.client.Envelope;
 import com.rabbitmq.client.GetResponse;
 import io.github.cevin.jqueue.core.job.Job;
@@ -31,6 +32,25 @@ class RabbitMqQueueTest {
 
     @Mock
     private Channel channel;
+
+    @Test
+    void opensFactoryConnectionOnlyOnFirstUse() throws Exception {
+
+        ConnectionFactory factory = mock(ConnectionFactory.class);
+        when(factory.newConnection()).thenReturn(connection);
+
+        try (QueueManager manager = new QueueManager()) {
+
+            manager.registerProvider(new RabbitMqQueueServiceProvider(null, factory));
+            manager.boot();
+            manager.addConnectionConfig(QueueConnectionConfig.builder("rabbit", "rabbitmq").build());
+            verifyNoInteractions(factory);
+            assertSame(manager.connection("rabbit"), manager.connection("rabbit"));
+            verify(factory).newConnection();
+
+        }
+
+    }
 
     @Test
     void publishesDelayedReadsAcksAndReleasesWithAttempts() throws Exception {

@@ -69,7 +69,7 @@ public class SqsConnector implements QueueConnector {
             return createSimpleHttpClient(config, accessKey, secretKey);
         }
 
-        if (defaultOperations != null) {
+        if (defaultOperations != null && !config.hasOption("endpoint")) {
             return defaultOperations;
         }
 
@@ -111,7 +111,7 @@ public class SqsConnector implements QueueConnector {
 
     protected Queue createQueue(QueueConnectionConfig config, SqsOperations operations) {
 
-        return new SqsQueue(
+        SqsQueue queue = new SqsQueue(
                 config.getName(),
                 config.getDefaultQueue(),
                 queueManager.getSerializer(),
@@ -121,6 +121,8 @@ public class SqsConnector implements QueueConnector {
                 config.getInt("waitTimeSeconds", 0),
                 config.getInt("pullBatchSize", 1)
         );
+        queue.setOwnsClient(operations != defaultOperations && !config.hasOption("sqsOperations", "sqsClient"));
+        return queue;
 
     }
 

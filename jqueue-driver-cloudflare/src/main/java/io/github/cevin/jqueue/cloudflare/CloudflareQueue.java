@@ -22,6 +22,12 @@ import java.util.concurrent.locks.ReentrantLock;
  */
 public class CloudflareQueue extends AbstractQueue {
 
+    private boolean ownsClient;
+
+    void setOwnsClient(boolean ownsClient) {
+        this.ownsClient = ownsClient;
+    }
+
     private final CloudflareQueueClient client;
     private final Duration visibilityTimeout;
     private final Map<String, String> queueIds;
@@ -188,7 +194,9 @@ public class CloudflareQueue extends AbstractQueue {
     public void close() {
 
         buffers.clear();
-        client.close();
+        if (ownsClient) {
+            client.close();
+        }
 
     }
 }
