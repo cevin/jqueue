@@ -3,7 +3,6 @@ package io.github.cevin.jqueue.core.consumer;
 import io.github.cevin.jqueue.core.job.Job;
 import io.github.cevin.jqueue.core.job.JobContext;
 import io.github.cevin.jqueue.core.job.JobPayload;
-import io.github.cevin.jqueue.core.queue.Queue;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 
 import java.util.ArrayList;
@@ -22,7 +21,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class ConsumerRegistry {
 
     private final Map<String, QueueConsumer<?>> handlers = new ConcurrentHashMap<>();
-    private final Map<String, QueueConsumer<?>> queueDefaults = new ConcurrentHashMap<>();
+    // Bind defaults to registration names so aliases can be removed independently.
+    private final Map<String, String> queueDefaults = new ConcurrentHashMap<>();
     private final List<JobMiddleware> globalMiddleware = new CopyOnWriteArrayList<>();
     private JobSerializer serializer;
     private java.util.function.Consumer<JQueueJob> jobInitializer;
@@ -66,13 +66,7 @@ public class ConsumerRegistry {
 
         Objects.requireNonNull(handlerName, "handlerName must not be null");
         Objects.requireNonNull(consumer, "consumer must not be null");
-        handlers.put(handlerName, consumer);
-
-        if (consumer.queue() != null && !consumer.queue().isBlank()) {
-            queueDefaults.putIfAbsent(consumer.queue(), consumer);
-        }
-
-        return this;
+        return bind(handlerName, consumer, consumer.queue(), false);
 
     }
 
@@ -80,8 +74,25 @@ public class ConsumerRegistry {
 
         Objects.requireNonNull(queue, "queue must not be null");
         Objects.requireNonNull(consumer, "consumer must not be null");
-        handlers.put(consumer.handlerName(), consumer);
-        queueDefaults.put(queue, consumer);
+        return bind(consumer.handlerName(), consumer, queue, true);
+
+    }
+
+    private synchronized ConsumerRegistry bind(String handlerName, QueueConsumer<?> consumer,
+                                               String queue, boolean explicitDefault) {
+
+        QueueConsumer<?> previous = handlers.put(handlerName, consumer);
+
+        if (previous != null && previous != consumer) {
+            queueDefaults.values().removeIf(handlerName::equals);
+        }
+
+        if (explicitDefault) {
+            queueDefaults.put(queue, handlerName);
+        } else if (queue != null && !queue.isBlank()) {
+            queueDefaults.putIfAbsent(queue, handlerName);
+        }
+
         return this;
 
     }
@@ -106,7 +117,8 @@ public class ConsumerRegistry {
         QueueConsumer<?> consumer = handlers.get(handler);
 
         if (consumer == null && payload.getQueue() != null) {
-            consumer = queueDefaults.get(payload.getQueue());
+            String defaultHandler = queueDefaults.get(payload.getQueue());
+            consumer = defaultHandler == null ? null : handlers.get(defaultHandler);
         }
 
         if (consumer == null && handler != null && handler.startsWith(JQueueJob.HANDLER_PREFIX)) {
@@ -249,11 +261,18 @@ public class ConsumerRegistry {
         return Collections.unmodifiableMap(handlers);
     }
 
-    public boolean unregister(String handlerName) {
-        return handlers.remove(handlerName) != null;
+    public synchronized boolean unregister(String handlerName) {
+
+        if (handlers.remove(handlerName) == null) {
+            return false;
+        }
+
+        queueDefaults.values().removeIf(handlerName::equals);
+        return true;
+
     }
 
-    public void clear() {
+    public synchronized void clear() {
 
         handlers.clear();
         queueDefaults.clear();
