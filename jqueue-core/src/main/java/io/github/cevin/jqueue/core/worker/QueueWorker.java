@@ -5,6 +5,8 @@ import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.event.QueueEvent;
 import io.github.cevin.jqueue.core.event.QueueInterceptor;
 import io.github.cevin.jqueue.core.event.QueueLogEvent;
+import io.github.cevin.jqueue.core.failed.FailedJobProvider;
+import io.github.cevin.jqueue.core.failed.JobFailure;
 import io.github.cevin.jqueue.core.lock.JobLockProvider;
 import io.github.cevin.jqueue.core.flow.JobBatchDispatcher;
 import io.github.cevin.jqueue.core.flow.JobChain;
@@ -293,7 +295,14 @@ public class QueueWorker implements AutoCloseable {
 
         notifyInterceptors(QueueEvent.ofJob(QueueEvent.EventType.JOB_RECEIVED, job, Duration.ZERO, Duration.ZERO, null));
         JobContext context = createJobContext(job);
-        Optional<QueueConsumer<?>> consumerOpt = resolveConsumer(job);
+        Optional<QueueConsumer<?>> consumerOpt;
+
+        try {
+            consumerOpt = resolveConsumer(job);
+        } catch (Throwable ex) {
+            handleJobException(job, null, context, ex);
+            return;
+        }
 
         if (consumerOpt.isEmpty()) {
             QueueException ex = new QueueException("No consumer registered for handler: "
@@ -311,6 +320,11 @@ public class QueueWorker implements AutoCloseable {
         try {
 
             invokeConsumer(consumer, job, context);
+
+            if (job.hasFailed()) {
+                recordFailedJob(job, consumer, context, job.failureCause());
+                return;
+            }
 
             if (!job.isDeleted() && !job.isReleased() && !job.hasFailed()) {
                 job.delete();
@@ -372,7 +386,7 @@ public class QueueWorker implements AutoCloseable {
     }
 
     protected Optional<QueueConsumer<?>> resolveConsumer(Job job) {
-        return queueManager.getConsumerRegistry().resolve(job.getPayload());
+        return queueManager.getConsumerRegistry().resolve(job);
     }
 
     protected void handleMissingConsumer(Job job, QueueException ex) {
@@ -417,7 +431,7 @@ public class QueueWorker implements AutoCloseable {
 
         if (job.hasFailed()) {
             // Consumer explicitly called context.fail(ex)
-            recordFailedJob(job, consumer, context, ex);
+            recordFailedJob(job, consumer, context, job.failureCause() != null ? job.failureCause() : ex);
             return;
         }
 
@@ -427,7 +441,7 @@ public class QueueWorker implements AutoCloseable {
         }
 
         if (job.isReleased()) {
-            // Consumer explicitly scheduled a custom retry release
+            notifyFailureDecision(job, consumer, ex, false, Duration.ZERO);
             return;
         }
 
@@ -440,6 +454,7 @@ public class QueueWorker implements AutoCloseable {
             Duration retryDelay = calculateRetryDelay(job, consumer, ex);
             notifyInterceptors(QueueEvent.ofJob(QueueEvent.EventType.JOB_RETRYING, job, retryDelay, elapsed, ex));
             job.release(retryDelay);
+            notifyFailureDecision(job, consumer, ex, false, retryDelay);
         }
 
     }
@@ -457,12 +472,14 @@ public class QueueWorker implements AutoCloseable {
 
     protected int resolveMaxTries(Job job, QueueConsumer<?> consumer) {
 
-        if (job.maxTries() > 0) {
+        if (job.maxTries() != null && job.maxTries() > 0) {
             return job.maxTries();
         }
 
-        if (consumer != null && consumer.maxTries() > 0) {
-            return consumer.maxTries();
+        Integer limit = consumer == null ? null : consumer.maxTries();
+
+        if (limit != null && limit > 0) {
+            return limit;
         }
 
         return options.getMaxTries();
@@ -503,14 +520,46 @@ public class QueueWorker implements AutoCloseable {
 
     protected void markJobAsFailed(Job job, QueueConsumer<?> consumer, JobContext context, Throwable ex) {
 
-        recordFailedJob(job, consumer, context, ex);
         job.fail(ex);
+        recordFailedJob(job, consumer, context, ex);
+
+    }
+
+    private void notifyFailureDecision(Job job, QueueConsumer<?> consumer, Throwable ex,
+                                       boolean terminal, Duration delay) {
+
+        QueueEvent.EventType type = terminal ? QueueEvent.EventType.JOB_FAILED : QueueEvent.EventType.JOB_RETRYING;
+        JobFailure failure = new JobFailure(QueueEvent.ofJob(type, job, delay, Duration.ZERO, ex),
+                resolveMaxTries(job, consumer), terminal, consumer == null);
+
+        if (consumer != null) {
+
+            try {
+                consumer.onFail(failure);
+            } catch (Throwable error) {
+                emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.Category.HOOK_ERROR, job,
+                        "Consumer failure callback failed", error, true);
+            }
+
+        }
+
+        for (QueueInterceptor interceptor : snapshotInterceptors()) {
+
+            try {
+                interceptor.onFail(failure);
+            } catch (Throwable error) {
+                emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.Category.INTERCEPTOR_ERROR, job,
+                        "Interceptor failure callback failed", error, true);
+            }
+
+        }
 
     }
 
     private void recordFailedJob(Job job, QueueConsumer<?> consumer, JobContext context, Throwable ex) {
 
         failedJobs.incrementAndGet();
+        notifyFailureDecision(job, consumer, ex, true, Duration.ZERO);
 
         if (releaseUniqueLockOnFailure()) {
             releaseUniqueLockIfPresent(job);
@@ -518,14 +567,16 @@ public class QueueWorker implements AutoCloseable {
 
         try {
 
-            queueManager.getFailedJobProvider().log(
+            FailedJobProvider custom = consumer == null ? null : consumer.failedJobProvider();
+            FailedJobProvider store = custom != null ? custom : queueManager.getFailedJobProvider();
+            store.log(
                     job.getConnectionName(),
                     job.getQueue(),
                     job.getRawBody(),
                     ex
             );
 
-        } catch (Exception logEx) {
+        } catch (Throwable logEx) {
             emitJobLog(QueueLogEvent.Level.ERROR, QueueLogEvent.Category.FAILED_JOB_LOG_ERROR, job,
                     "Failed to record failed job " + job.getJobId() + ": " + logEx.getMessage(),
                     logEx, true);

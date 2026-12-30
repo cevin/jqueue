@@ -44,7 +44,7 @@ public class JobContext {
         return job.attempts();
     }
 
-    public int maxTries() {
+    public Integer maxTries() {
         return job.maxTries();
     }
 

@@ -26,7 +26,8 @@ class ConsumerRegistryTest {
 
         QueueConsumer<String> replacement = (data, ctx) -> {};
         registry.register("new", replacement);
-        assertSame(replacement, registry.resolve(payload).orElseThrow());
+        assertTrue(registry.resolve(payload).isEmpty());
+        assertSame(replacement, registry.resolve(payload("new", "default")).orElseThrow());
 
     }
 
@@ -46,7 +47,7 @@ class ConsumerRegistryTest {
         assertTrue(registry.resolve(payload("unknown", "b")).isEmpty());
         assertSame(second, registry.resolve(payload("unknown", "c")).orElseThrow());
         assertSame(first, registry.resolve(payload("alias", "a")).orElseThrow());
-        assertSame(first, registry.resolve(payload("unknown", "default")).orElseThrow());
+        assertTrue(registry.resolve(payload("unknown", "default")).isEmpty());
 
     }
 
@@ -59,7 +60,7 @@ class ConsumerRegistryTest {
         registry.register(first.handlerName(), second);
 
         assertTrue(registry.resolve(payload("unknown", "old")).isEmpty());
-        assertSame(second, registry.resolve(payload("unknown", "default")).orElseThrow());
+        assertTrue(registry.resolve(payload("unknown", "default")).isEmpty());
 
     }
 

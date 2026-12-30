@@ -93,7 +93,7 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
                     consumer.queue(),
                     consumer.concurrency() > 0 ? consumer.concurrency() : null,
                     consumer.sleepMillis() >= 0L ? consumer.sleepMillis() : null,
-                    consumer.maxTries() > 0 ? consumer.maxTries() : null,
+                    consumer.maxTries(),
                     !consumer.backoff().isZero() ? consumer.backoff() : null,
                     consumer.threadType().toVirtualThreadsOverride()
             );
@@ -130,9 +130,8 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
 
     protected void registerMethodListener(Object bean, Class<?> targetClass, Method method, QueueListener ann) {
 
-        String handlerName = ann.handler().isBlank()
-                ? targetClass.getName() + "#" + method.getName()
-                : ann.handler();
+        String declaredName = ann.name().isBlank() ? ann.handler() : ann.name();
+        String handlerName = declaredName.isBlank() ? targetClass.getName() + "#" + method.getName() : declaredName;
         String connection = ann.connection().isBlank() ? null : ann.connection();
         Class<?> payloadType = resolvePayloadType(method);
         WorkerOptions options = properties.resolveWorkerOptions(
@@ -149,7 +148,8 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
                 bean, method, handlerName, ann.queue(), connection, payloadType,
                 options.getMaxTries(), options.getBackoff()
         );
-        queueManager.getConsumerRegistry().register(consumer);
+        String routeConnection = connection == null ? queueManager.getDefaultConnection() : connection;
+        queueManager.getConsumerRegistry().registerListener(routeConnection, ann.queue(), consumer, ann.jobs());
 
         if (ann.autoStart()) {
             workerLifecycle.registerWorker(connection, ann.queue(), options);

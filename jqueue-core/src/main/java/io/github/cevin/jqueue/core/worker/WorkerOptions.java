@@ -90,7 +90,7 @@ public class WorkerOptions {
     public static final class Builder {
         private int concurrency = 1;
         private Duration sleep = Duration.ofMillis(200);
-        private int maxTries = 3;
+        private int maxTries = 1;
         private Duration backoff = Duration.ZERO;
         private boolean exponentialBackoff = false;
         private int maxJobs = 0;

@@ -173,7 +173,7 @@ public class JQueueSolonPlugin implements Plugin {
         boolean autoStart = cfg.getBool("jqueue.auto-start-workers", true);
         int defaultConcurrency = cfg.getInt("jqueue.worker.concurrency", 1);
         long defaultSleepMillis = cfg.getLong("jqueue.worker.sleep-millis", 200L);
-        int defaultMaxTries = cfg.getInt("jqueue.worker.max-tries", 3);
+        int defaultMaxTries = cfg.getInt("jqueue.worker.max-tries", 1);
         long defaultBackoffSeconds = cfg.getLong("jqueue.worker.backoff-seconds", 0L);
         boolean exponentialBackoff = cfg.getBool("jqueue.worker.exponential-backoff", false);
         long shutdownTimeoutSeconds = cfg.getLong("jqueue.worker.shutdown-timeout-seconds", 10L);
@@ -227,7 +227,7 @@ public class JQueueSolonPlugin implements Plugin {
                         consumer.queue(),
                         consumer.concurrency() > 0 ? consumer.concurrency() : null,
                         consumer.sleepMillis() >= 0L ? consumer.sleepMillis() : null,
-                        consumer.maxTries() > 0 ? consumer.maxTries() : null,
+                        consumer.maxTries(),
                         !consumer.backoff().isZero() ? consumer.backoff() : null,
                         consumer.threadType().toVirtualThreadsOverride(),
                         defaultConcurrency, defaultSleepMillis, defaultMaxTries,
@@ -491,7 +491,8 @@ public class JQueueSolonPlugin implements Plugin {
                                         boolean defaultVirtualThreads) {
 
         method.setAccessible(true);
-        String handlerName = ann.handler().isBlank() ? clz.getName() + "#" + method.getName() : ann.handler();
+        String declaredName = ann.name().isBlank() ? ann.handler() : ann.name();
+        String handlerName = declaredName.isBlank() ? clz.getName() + "#" + method.getName() : declaredName;
         String connection = ann.connection().isBlank() ? null : ann.connection();
         Class<?>[] params = method.getParameterTypes();
         Class<?> payloadType = resolvePayloadType(params);
@@ -534,7 +535,7 @@ public class JQueueSolonPlugin implements Plugin {
             }
 
             @Override
-            public int maxTries() {
+            public Integer maxTries() {
                 return maxTries;
             }
 
@@ -579,7 +580,8 @@ public class JQueueSolonPlugin implements Plugin {
             }
         };
 
-        queueManager.getConsumerRegistry().register(consumer);
+        String routeConnection = connection == null ? queueManager.getDefaultConnection() : connection;
+        queueManager.getConsumerRegistry().registerListener(routeConnection, ann.queue(), consumer, ann.jobs());
 
         if (ann.autoStart()) {
             registerWorker(connection, ann.queue(), options);

@@ -90,7 +90,7 @@ public class JQueueProperties {
     public static class WorkerProperties {
         private int concurrency = 1;
         private long sleepMillis = 200L;
-        private int maxTries = 3;
+        private int maxTries = 1;
         private long backoffSeconds = 0L;
         private boolean exponentialBackoff = false;
         private long shutdownTimeoutSeconds = 10L;

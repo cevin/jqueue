@@ -1,5 +1,7 @@
 package io.github.cevin.jqueue.core.consumer;
 
+import io.github.cevin.jqueue.core.failed.FailedJobProvider;
+import io.github.cevin.jqueue.core.failed.JobFailure;
 import io.github.cevin.jqueue.core.job.JobContext;
 
 import java.time.Duration;
@@ -40,8 +42,17 @@ public interface JQueueJob {
         return Duration.ZERO;
     }
 
-    default int maxTries() {
-        return 3;
+    default Integer maxTries() {
+        return null;
+    }
+
+    /** Return null to inherit the configured failure store. */
+    default FailedJobProvider failedJobProvider() {
+        return null;
+    }
+
+    /** Called once the retry decision is known, including terminal failures. */
+    default void onFail(JobFailure failure) {
     }
 
     default Duration backoff() {

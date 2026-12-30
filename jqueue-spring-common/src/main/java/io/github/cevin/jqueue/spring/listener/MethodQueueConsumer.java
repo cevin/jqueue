@@ -65,7 +65,7 @@ public class MethodQueueConsumer implements QueueConsumer<Object> {
     }
 
     @Override
-    public int maxTries() {
+    public Integer maxTries() {
         return maxTries;
     }
 

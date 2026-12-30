@@ -159,10 +159,7 @@ class QueueAdvancedFeaturesTest {
                     .then("step2", "never")
                     .onCatch("chain-catch")
                     .dispatch();
-            // Override maxTries via queue default? Set explicitly via worker maxTries=1: fail-step uses payload maxTries=3
-            assertTrue(worker.runNextJob()); // attempt 1
-            assertTrue(worker.runNextJob()); // attempt 2
-            assertTrue(worker.runNextJob()); // attempt 3 -> fails & triggers catch
+            assertTrue(worker.runNextJob()); // Worker maxTries=1 triggers the catch immediately.
             assertTrue(worker.runNextJob()); // runs chain-catch
             assertTrue(trace.contains("catch:chain boom"));
             assertFalse(trace.contains("step2:never"));

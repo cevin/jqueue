@@ -20,7 +20,7 @@ public interface Job {
 
     int attempts();
 
-    int maxTries();
+    Integer maxTries();
 
     long backoffSeconds();
 
@@ -41,4 +41,8 @@ public interface Job {
     boolean isReleased();
 
     boolean hasFailed();
+
+    default Throwable failureCause() {
+        return null;
+    }
 }

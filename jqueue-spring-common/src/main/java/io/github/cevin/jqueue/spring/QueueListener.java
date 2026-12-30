@@ -38,6 +38,12 @@ public @interface QueueListener {
      */
     String handler() default "";
 
+    /** Listener name. Used as the exact job name when jobs is empty. */
+    String name() default "";
+
+    /** Exact ordinary job names handled by this method on its configured connection and queue. */
+    String[] jobs() default {};
+
     /**
      * Number of worker threads for this listener. 0 inherits queue/connection/global default.
      */

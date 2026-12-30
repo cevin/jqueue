@@ -106,7 +106,6 @@ public class QueueDispatcher {
             pending.onQueue(consumer.queue());
         }
 
-        pending.maxTries(consumer.maxTries());
         pending.backoff(consumer.backoff());
         pending.timeoutSeconds(consumer.timeoutSeconds());
         return pending;
@@ -125,7 +124,7 @@ public class QueueDispatcher {
 
         // Scheduling, retry & timeout policy
         private Duration delay = Duration.ZERO;
-        private int maxTries = 3;
+        private Integer maxTries;
         private long backoffSeconds = 0L;
         private long timeoutSeconds = 60L;
 
@@ -167,9 +166,9 @@ public class QueueDispatcher {
 
         }
 
-        public PendingDispatch maxTries(int maxTries) {
+        public PendingDispatch maxTries(Integer maxTries) {
 
-            this.maxTries = Math.max(1, maxTries);
+            this.maxTries = maxTries == null ? null : Math.max(1, maxTries);
             return this;
 
         }
@@ -371,6 +370,7 @@ public class QueueDispatcher {
                         .handler(handlerName)
                         .data(serializedData)
                         .dataType(data == null ? null : data.getClass().getName())
+                        .connection(queue.getConnectionName())
                         .queue(targetQueue)
                         .maxTries(maxTries)
                         .backoffSeconds(backoffSeconds)

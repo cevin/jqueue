@@ -3,7 +3,6 @@ package io.github.cevin.jqueue.sync;
 import io.github.cevin.jqueue.core.QueueManager;
 import io.github.cevin.jqueue.core.consumer.QueueConsumer;
 import io.github.cevin.jqueue.core.job.Job;
-import io.github.cevin.jqueue.core.job.JobContext;
 import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.queue.AbstractQueue;
 import io.github.cevin.jqueue.core.worker.QueueWorker;
@@ -75,15 +74,6 @@ public class SyncQueue extends AbstractQueue {
 
             processJob(job);
             job.throwIfFailed();
-
-        }
-
-        @Override
-        protected void invokeConsumer(QueueConsumer<?> consumer, Job job, JobContext context) throws Exception {
-
-            super.invokeConsumer(consumer, job, context);
-            // A consumer may call context.fail(...) and return normally.
-            ((SyncJob) job).throwIfFailed();
 
         }
 

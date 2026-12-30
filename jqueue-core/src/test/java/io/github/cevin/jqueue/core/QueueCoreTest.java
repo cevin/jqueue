@@ -79,7 +79,7 @@ class QueueCoreTest {
                 }
 
                 @Override
-                public int maxTries() {
+                public Integer maxTries() {
                     return 2;
                 }
 

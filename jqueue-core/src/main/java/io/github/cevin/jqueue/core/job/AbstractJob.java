@@ -18,6 +18,7 @@ public abstract class AbstractJob implements Job {
     private boolean deleted;
     private boolean released;
     private boolean failed;
+    private Throwable failure;
 
     protected AbstractJob(String jobId,
                           String queue,
@@ -59,7 +60,7 @@ public abstract class AbstractJob implements Job {
     }
 
     @Override
-    public int maxTries() {
+    public Integer maxTries() {
         return payload.getMaxTries();
     }
 
@@ -99,6 +100,7 @@ public abstract class AbstractJob implements Job {
     public void fail(Throwable exception) {
 
         if (!failed) {
+            failure = exception;
             failed = true;
             doFail(exception);
             delete();
@@ -119,6 +121,11 @@ public abstract class AbstractJob implements Job {
     @Override
     public boolean hasFailed() {
         return failed;
+    }
+
+    @Override
+    public Throwable failureCause() {
+        return failure;
     }
 
     protected abstract void doDelete();

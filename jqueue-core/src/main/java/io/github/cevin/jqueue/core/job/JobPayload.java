@@ -23,7 +23,8 @@ public class JobPayload {
     private String data;
     private String dataType;
     private String queue;
-    private int maxTries;
+    private String connection;
+    private Integer maxTries;
     private long backoffSeconds;
     private long timeoutSeconds;
     private Instant pushedAt;
@@ -33,7 +34,6 @@ public class JobPayload {
     public JobPayload() {
 
         this.id = UUID.randomUUID().toString();
-        this.maxTries = 3;
         this.backoffSeconds = 0L;
         this.timeoutSeconds = 60L;
         this.pushedAt = Instant.now();
@@ -86,11 +86,19 @@ public class JobPayload {
         this.queue = queue;
     }
 
-    public int getMaxTries() {
+    public String getConnection() {
+        return connection;
+    }
+
+    public void setConnection(String connection) {
+        this.connection = connection;
+    }
+
+    public Integer getMaxTries() {
         return maxTries;
     }
 
-    public void setMaxTries(int maxTries) {
+    public void setMaxTries(Integer maxTries) {
         this.maxTries = maxTries;
     }
 
@@ -176,9 +184,16 @@ public class JobPayload {
 
         }
 
-        public Builder maxTries(int maxTries) {
+        public Builder connection(String connection) {
 
-            payload.maxTries = Math.max(1, maxTries);
+            payload.connection = connection;
+            return this;
+
+        }
+
+        public Builder maxTries(Integer maxTries) {
+
+            payload.maxTries = maxTries == null ? null : Math.max(1, maxTries);
             return this;
 
         }

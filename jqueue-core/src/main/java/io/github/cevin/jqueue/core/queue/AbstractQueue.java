@@ -52,6 +52,11 @@ public abstract class AbstractQueue implements Queue {
 
         String targetQueue = resolveQueue(queue);
         payload.setQueue(targetQueue);
+
+        if (payload.getConnection() == null) {
+            payload.setConnection(connectionName);
+        }
+
         Instant now = Instant.now();
 
         if (payload.getPushedAt() == null) {

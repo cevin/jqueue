@@ -1,11 +1,16 @@
 package io.github.cevin.jqueue.core.event;
 
+import io.github.cevin.jqueue.core.failed.JobFailure;
+
 /**
  * Programmatic lifecycle interceptor/callback covering every stage of dispatch,
  * consumption, retry, failure, and graceful worker shutdown.
  * All methods are {@code default} so users only override the stages they care about.
  */
 public interface QueueInterceptor {
+
+    default void onFail(JobFailure failure) {
+    }
 
     /**
      * Called right before a job is pushed into the queue.

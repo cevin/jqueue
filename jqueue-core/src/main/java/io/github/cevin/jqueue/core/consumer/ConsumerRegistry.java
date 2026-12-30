@@ -1,5 +1,7 @@
 package io.github.cevin.jqueue.core.consumer;
 
+import io.github.cevin.jqueue.core.failed.FailedJobProvider;
+import io.github.cevin.jqueue.core.failed.JobFailure;
 import io.github.cevin.jqueue.core.job.Job;
 import io.github.cevin.jqueue.core.job.JobContext;
 import io.github.cevin.jqueue.core.job.JobPayload;
@@ -7,6 +9,7 @@ import io.github.cevin.jqueue.core.serialization.JobSerializer;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -21,8 +24,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class ConsumerRegistry {
 
     private final Map<String, QueueConsumer<?>> handlers = new ConcurrentHashMap<>();
-    // Bind defaults to registration names so aliases can be removed independently.
-    private final Map<String, String> queueDefaults = new ConcurrentHashMap<>();
+    private record Route(String connection, String queue, String handler) {}
+
+    private final Map<Route, QueueConsumer<?>> listeners = new ConcurrentHashMap<>();
+    private final Map<Route, String> queueDefaults = new ConcurrentHashMap<>();
     private final List<JobMiddleware> globalMiddleware = new CopyOnWriteArrayList<>();
     private JobSerializer serializer;
     private java.util.function.Consumer<JQueueJob> jobInitializer;
@@ -66,7 +71,7 @@ public class ConsumerRegistry {
 
         Objects.requireNonNull(handlerName, "handlerName must not be null");
         Objects.requireNonNull(consumer, "consumer must not be null");
-        return bind(handlerName, consumer, consumer.queue(), false);
+        return bind(handlerName, consumer, null);
 
     }
 
@@ -74,12 +79,17 @@ public class ConsumerRegistry {
 
         Objects.requireNonNull(queue, "queue must not be null");
         Objects.requireNonNull(consumer, "consumer must not be null");
-        return bind(consumer.handlerName(), consumer, queue, true);
+        return registerForQueue(consumer.connection(), queue, consumer);
+
+    }
+
+    public <T> ConsumerRegistry registerForQueue(String connection, String queue, QueueConsumer<T> consumer) {
+        return bind(consumer.handlerName(), consumer, new Route(connection, queue, null));
 
     }
 
     private synchronized ConsumerRegistry bind(String handlerName, QueueConsumer<?> consumer,
-                                               String queue, boolean explicitDefault) {
+                                               Route fallback) {
 
         QueueConsumer<?> previous = handlers.put(handlerName, consumer);
 
@@ -87,13 +97,36 @@ public class ConsumerRegistry {
             queueDefaults.values().removeIf(handlerName::equals);
         }
 
-        if (explicitDefault) {
-            queueDefaults.put(queue, handlerName);
-        } else if (queue != null && !queue.isBlank()) {
-            queueDefaults.putIfAbsent(queue, handlerName);
+        if (fallback != null) {
+            queueDefaults.put(fallback, handlerName);
         }
 
         return this;
+
+    }
+
+    public synchronized void registerListener(String connection, String queue, QueueConsumer<?> consumer, String... jobs) {
+
+        String[] names = jobs.length == 0 ? new String[]{consumer.handlerName()} : jobs;
+
+        for (String name : names) {
+
+            if (name == null || name.isBlank() || name.startsWith(JQueueJob.HANDLER_PREFIX)) {
+                throw new IllegalArgumentException("Invalid listener job name: " + name);
+            }
+
+            Route route = new Route(connection, queue, name);
+            QueueConsumer<?> existing = listeners.get(route);
+
+            if (existing != null && existing != consumer) {
+                throw new IllegalArgumentException("Duplicate listener job route: " + route);
+            }
+
+        }
+
+        for (String name : names) {
+            listeners.put(new Route(connection, queue, name), consumer);
+        }
 
     }
 
@@ -103,26 +136,40 @@ public class ConsumerRegistry {
             return Optional.empty();
         }
 
-        return Optional.ofNullable(handlers.get(handlerName));
+        return Optional.ofNullable(all().get(handlerName));
 
     }
 
-    public Optional<QueueConsumer<?>> resolve(JobPayload payload) {
+    public Optional<QueueConsumer<?>> resolve(Job job) {
+        return resolve(job.getConnectionName(), job.getQueue(), job.getPayload());
+    }
 
-        if (payload == null) {
-            return Optional.empty();
-        }
+    public Optional<QueueConsumer<?>> resolve(JobPayload payload) {
+        return payload == null ? Optional.empty() : resolve(payload.getConnection(), payload.getQueue(), payload);
+    }
+
+    public Optional<QueueConsumer<?>> resolve(String connection, String queue, JobPayload payload) {
 
         String handler = payload.getHandler();
-        QueueConsumer<?> consumer = handlers.get(handler);
 
-        if (consumer == null && payload.getQueue() != null) {
-            String defaultHandler = queueDefaults.get(payload.getQueue());
-            consumer = defaultHandler == null ? null : handlers.get(defaultHandler);
+        if (handler != null && handler.startsWith(JQueueJob.HANDLER_PREFIX)) {
+            return Optional.ofNullable(resolveSelfContainedJobConsumer(payload));
         }
 
-        if (consumer == null && handler != null && handler.startsWith(JQueueJob.HANDLER_PREFIX)) {
-            consumer = resolveSelfContainedJobConsumer(payload);
+        QueueConsumer<?> consumer = listeners.get(new Route(connection, queue, handler));
+
+        if (consumer == null && handler != null) {
+            consumer = handlers.get(handler);
+        }
+
+        if (consumer == null) {
+            String fallback = queueDefaults.get(new Route(connection, queue, null));
+
+            if (fallback == null) {
+                fallback = queueDefaults.get(new Route(null, queue, null));
+            }
+
+            consumer = fallback == null ? null : handlers.get(fallback);
         }
 
         return Optional.ofNullable(consumer);
@@ -151,7 +198,11 @@ public class ConsumerRegistry {
             Class<? extends JQueueJob> jobClass = (Class<? extends JQueueJob>) clazz;
             JQueueJob instance = serializer.deserializeData(payload.getData(), jobClass);
 
-            if (instance != null && jobInitializer != null) {
+            if (instance == null) {
+                return null;
+            }
+
+            if (jobInitializer != null) {
                 jobInitializer.accept(instance);
             }
 
@@ -197,7 +248,17 @@ public class ConsumerRegistry {
         }
 
         @Override
-        public int maxTries() {
+        public FailedJobProvider failedJobProvider() {
+            return prototype.failedJobProvider();
+        }
+
+        @Override
+        public void onFail(JobFailure failure) {
+            prototype.onFail(failure);
+        }
+
+        @Override
+        public Integer maxTries() {
             return prototype.maxTries();
         }
 
@@ -258,23 +319,25 @@ public class ConsumerRegistry {
     }
 
     public Map<String, QueueConsumer<?>> all() {
-        return Collections.unmodifiableMap(handlers);
+
+        Map<String, QueueConsumer<?>> snapshot = new LinkedHashMap<>(handlers);
+        listeners.forEach((route, consumer) -> snapshot.putIfAbsent(route.handler(), consumer));
+        return Collections.unmodifiableMap(snapshot);
+
     }
 
     public synchronized boolean unregister(String handlerName) {
 
-        if (handlers.remove(handlerName) == null) {
-            return false;
-        }
-
+        boolean removed = handlers.remove(handlerName) != null;
         queueDefaults.values().removeIf(handlerName::equals);
-        return true;
+        return listeners.entrySet().removeIf(e -> handlerName.equals(e.getValue().handlerName())) || removed;
 
     }
 
     public synchronized void clear() {
 
         handlers.clear();
+        listeners.clear();
         queueDefaults.clear();
 
     }

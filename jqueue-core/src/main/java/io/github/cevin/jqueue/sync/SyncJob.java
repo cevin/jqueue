@@ -12,7 +12,6 @@ import java.time.Duration;
 public class SyncJob extends AbstractJob {
 
     private int attempts;
-    private Throwable failure;
 
     public SyncJob(String jobId,
                    String queue,
@@ -45,16 +44,13 @@ public class SyncJob extends AbstractJob {
         // Synchronous jobs have no broker reservation.
     }
 
-    @Override
-    protected void doFail(Throwable exception) {
-        failure = exception;
-    }
-
     void throwIfFailed() {
 
         if (!hasFailed()) {
             return;
         }
+
+        Throwable failure = failureCause();
 
         if (failure instanceof RuntimeException runtime) {
             throw runtime;
