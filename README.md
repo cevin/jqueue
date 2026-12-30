@@ -10,7 +10,7 @@
 - **11 种驱动开箱即用**：`sync`、`memory`、`database`、`redis-lua`、`redis-stream`、`rabbitmq`、`rocketmq`、`sqs`（内置零 SDK SigV4 客户端 + 可选 AWS SDK v2）、`cloudflare`（Cloudflare Queues REST v4）、`aliyun-mns`（零 SDK HMAC-SHA1 客户端）、`kafka`（Apache Kafka + 可插拔 `DelayedJobStore`）。
 - **统一可插拔 HTTP 契约**：`HttpTransport`（默认零依赖 JDK 17 `HttpClient`），可通过 YAML、Spring/Solon Bean 或编程式替换为 OkHttp / Apache HttpClient 等自定义实现。
 - **三种消费风格**：支持 `JQueueJob` 自包含任务（`dispatcher.dispatch(new SendEmailJob(...))`，免手动注册）、`QueueConsumer<T>` 接口与 `@QueueListener` 方法注解。
-- **任务级自主生命周期钩子与中间件**：`onBefore`、`onSuccess`、`onException`（可自主忽略/立即失败/自定义延迟重试）、`onFailed`、`shouldRetry`、`backoffSchedule` / `retryBackoff`、`retryUntil`，以及全局/任务级 `JobMiddleware` 管道。
+- **任务级自主生命周期钩子与中间件**：`onBefore`、`onSuccess`、`onException`（可自主忽略/立即失败/自定义延迟重试）、`onFail`、`onFailed`、`shouldRetry`、`backoffSchedule` / `retryBackoff`、`retryUntil`，以及全局/任务级 `JobMiddleware` 管道。
 - **全链路回调拦截与优雅停机**：`QueueEvent`（含连接名、队列名、任务 ID、处理器名、数据类型、payload、重试次数、耗时、元数据、`traceId`、异常）+ `QueueInterceptor`（覆盖准备入队/已入队/拉取/开始/成功/异常/重试/失败/Worker 启停及错误），支持 Worker 防崩溃异常隔离、JVM ShutdownHook 与容器优雅排空。
 - **分布式 `traceId` 透传**：基于 SLF4J `MDC`，入队自动捕获、消费自动还原并清理，日志默认带 `[traceId=...]`。
 - **事务提交后投递（`afterCommit`）**：Spring Boot 自动接入 `TransactionSynchronizationManager`，纯 Java 可自定义 `DispatchTransactionSupport`。
@@ -217,7 +217,9 @@ try (QueueManager manager = new QueueManager()) {
 }
 ```
 
-## Spring Boot 3 快速上手
+## Spring Boot 3 / 4 快速上手
+
+[Worker 注册与启动](#2-worker-注册与启动) · [自动启动开关](#自动启动开关) · [手动启动指定队列](#手动启动指定队列) · [路由和重试](#3-按任务名路由和重试) · [消息结构](#5-默认消息结构jobpayload)
 
 ### 1. 简单配置（`application.yml`）
 
@@ -336,41 +338,122 @@ jqueue:
         # requireDelayedStore: true  # 开启后启动期未配置 DelayedJobStore 直接报错阻止启动
 ```
 
-**Worker 参数覆盖优先级（从低到高，自上而下覆盖）**：
+### 2. Worker 注册与启动
 
-`全局 jqueue.worker.*` → `连接 jqueue.connections.<conn>.worker.*` → `队列 jqueue.connections.<conn>.queues.<queue>.*` → `@QueueListener` / `QueueConsumer`
+Spring Boot 和 Solon 的 Starter 在同一应用实例内按 **连接名 + 队列名** 去重。默认连接使用异步驱动且自动启动开启时，单独写 `@QueueListener(queue = "orders")` 就会启动一个 Worker。即使 YAML 也声明了这个队列，仍然只有一个 Worker。不同连接上的同名队列各有自己的 Worker。`sync` 驱动由投递线程直接执行任务，跳过后台 Worker 注册。
 
-| 配置项 | 全局默认 | 连接级 / 队列级覆盖 | 注解 / `QueueConsumer` |
-| --- | --- | --- | --- |
-| `concurrency` | `1` | `Integer` | `concurrency`（`0` = 继承） |
-| `sleep-millis` | `200` | `Long`（`0` = 不休眠） | `sleepMillis`（`-1` = 继承，`0` = 不休眠） |
-| `max-tries` | `1` | `Integer` | `maxTries`（`0` = 继承） |
-| `backoff-seconds` | `0` | `Long` | `backoffSeconds` / `backoff()`（`0` = 继承） |
-| `exponential-backoff` | `false` | `Boolean` | - |
-| `shutdown-timeout-seconds` | `10` | `Long` | - |
-| `virtual-threads` | `false` | `Boolean` | `threadType`（`DEFAULT` / `PLATFORM` / `VIRTUAL`） |
-| `auto-start` | `true`（仅队列级） | `Boolean`（声明 `queues.<q>.*` 即自动拉起 Worker，纯 `JQueueJob` 项目无需空壳 Listener） | `autoStart` |
+#### 两个监听器共用一个 Worker
 
-### 2. 按任务名路由和重试
+以下是一个独立的内存队列示例。将两个监听方法放在容器管理的 Bean 中。Spring 使用 `io.github.cevin.jqueue.spring.QueueListener`，Solon 使用 `io.github.cevin.jqueue.solon.QueueListener`。
 
-同一连接和队列共享一个 Worker，可配置多个并发执行线程。Spring 和 Solon 按实际连接、队列、任务名查找监听器。只使用 `JQueueJob` 时，可用 `jqueue.connections.work.queues.orders.auto-start=true` 声明需要轮询的队列，并将任务发到该连接和队列。同步驱动直接执行。纯 Java 应用通过 `manager.createWorker(...).start()` 启动消费。
+```yaml
+jqueue:
+  default-connection: work
+  auto-start-workers: true
+  connections:
+    work:
+      driver: memory
+      queues:
+        orders:
+          concurrency: 5
+```
 
 ```java
-@QueueListener(connection = "work", queue = "orders", name = "audit", jobs = {"a", "b", "c"})
-public void audit(String value, JobContext context) {
+@QueueListener(queue = "orders", name = "audit", jobs = {"a", "b"}, maxTries = 4)
+public void audit(String value) {
     auditService.record(value);
+}
+
+@QueueListener(queue = "orders", name = "notify", jobs = {"c", "d"})
+public void notifyCustomer(String value) {
+    notificationService.send(value);
 }
 ```
 
-`jobs` 是普通任务名列表。上例仅匹配 `a`、`b`、`c`，`audit` 是监听器名称。留空时使用 `name`、`handler` 或默认方法标识。相同路由重复绑定会在注册时报告冲突。自包含任务直接执行自己的 `handle()`。纯 Java 的 `registerForQueue(connection, queue, consumer)` 可显式为没有匹配处理器的普通任务指定兜底消费者。
+`work/orders` 只有 **1 个 Worker，合计 5 个并发消费循环**。它按任务名将 `a`、`b` 交给 `audit`，将 `c`、`d` 交给 `notifyCustomer`。投递到同一队列的 `JQueueJob` 执行自己的 `handle()`。只有 `a`、`b` 继承 `audit` 的 4 次执行上限。
 
-`maxTries` 表示**总执行次数**。发送时的 `.maxTries(n)` 优先于 `JQueueJob.maxTries()`。未指定时，JSON 中 `maxTries` 为 `null`，消费时依次继承消费者、队列、连接和全局 Worker 配置，最终默认执行 1 次。同队列中其他监听器的重试次数独立生效。
+**只使用自包含任务时**，保留上面的 YAML 即可启动 Worker。每个需要轮询的队列都要在 `queues` 下声明，采用默认并发数时可以只写 `orders: { auto-start: true }`。仅设置连接的 `default-queue` 不会创建 Worker。上例可用 `queueDispatcher.dispatchJob(job).onConnection("work").onQueue("orders").sendOrException()` 指定目标。
+
+#### 注册顺序和参数冲突
+
+Starter 按以下顺序处理注册请求。
+
+1. 扫描 `QueueConsumer<T>` Bean，注册处理器并请求创建 Worker。
+2. 扫描 `@QueueListener`，注册方法路由。只有 `autoStart = true` 的方法会请求创建 Worker。
+3. 遍历 `jqueue.connections.<连接>.queues.<队列>`，为允许自动启动的队列请求创建 Worker。
+
+**首次注册时确定共享 Worker 的参数。** 并发数、空轮询间隔和线程类型优先使用首次注册者的显式设置，缺省字段依次取队列、连接、全局配置。即使队列设了 `auto-start: false`，这些配置仍可被消费者继承。后续注册者复用已有 Worker，保留各自的任务路由和重试策略。
+
+例如队列配置 `concurrency: 5`，同队列的 `QueueConsumer.concurrency()` 返回 `2`，注解又写了 `concurrency = 8`，最终并发数为 **2**。同类 Bean 或方法之间的扫描顺序取决于容器。多个处理器共用队列时，建议将并发数、轮询间隔和线程类型统一写在队列配置上，让各处理器继承。
+
+| 参数 | 内置默认值 | 作用范围 |
+| --- | --- | --- |
+| `concurrency` | `1` | 共享 Worker 的并发数。`concurrency` 取 `0` 时继承 |
+| `sleep-millis` | `200` | 空队列轮询间隔。`sleepMillis = -1` 继承，`0` 表示空轮询后立即继续 |
+| `virtual-threads` | `false` | 共享 Worker 的线程类型。`threadType` 取 `DEFAULT` 时继承，取 `PLATFORM` 或 `VIRTUAL` 时显式指定 |
+| `shutdown-timeout-seconds` | `10` | Worker 停止时的等待时间 |
+| `max-tries` | `1` | 任务和消费者均未指定时的总执行次数 |
+| `backoff-seconds` | `0` | 消费者退避策略和任务退避时间均未给出正值时的重试间隔 |
+| `exponential-backoff` | `false` | 是否按尝试次数增加退避时间 |
+
+上表列出内置默认值。第 1 节的 YAML 显式设置了 `max-tries: 3` 等示例值。全局参数写在 `jqueue.worker.*`，连接级写在 `jqueue.connections.work.worker.*`，队列级直接写在 `jqueue.connections.work.queues.orders.*` 下。
+
+#### 自动启动开关
+
+`@QueueListener.autoStart` 和队列级 `auto-start` 各自控制一个注册入口，两者默认均为 `true`。全局 `jqueue.auto-start-workers` 默认也是 `true`，控制已注册的 Worker 是否随应用启动。
+
+下表假设使用异步驱动且同一目标没有其他消费者。表中的“未声明”指 YAML 中没有该队列的配置。
+
+| 全局开关 | 注解 `autoStart` | 队列 `auto-start` | 应用启动后的结果 |
+| --- | --- | --- | --- |
+| 开 | 开 | 未声明或关 | 注解注册，运行 1 个 Worker |
+| 开 | 开 | 开 | 两个入口去重，运行 1 个 Worker |
+| 开 | 关 | 开 | YAML 注册，运行 1 个 Worker，注解方法仍会处理匹配任务 |
+| 任意 | 关 | 未声明或关 | 仅注册方法路由，Worker 数为 0 |
+| 开 | 无注解 | 开 | YAML 注册，运行 1 个 Worker，可处理自包含任务 |
+| 关 | 开 | 任意 | 注解注册 1 个 Worker，等待手动启动 |
+| 关 | 关或无注解 | 开 | YAML 注册 1 个 Worker，等待手动启动 |
+
+即使注解和队列开关都关闭，同一目标上的 `QueueConsumer` Bean 仍会请求注册 Worker。**`autoStart = false` 仍保留方法路由**，只要有 Worker 消费该队列，匹配的任务仍可调用该方法。
+
+#### 手动启动指定队列
+
+将上例的 `jqueue.auto-start-workers` 设为 `false`，保留 `queues.orders` 配置。在 Starter 完成注册后，从注入的 `QueueManager manager` 中取出已有实例。以下代码只启动 `work/orders`。
+
+```java
+QueueWorker orders = manager.getManagedWorkers().stream()
+        .filter(w -> "work".equals(w.getConnectionName()) && "orders".equals(w.getQueueName()))
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("未注册 work/orders Worker"));
+
+orders.start();
+```
+
+可用 `orders.isRunning()` 查看状态，调用 `orders.stop()` 停止。若只想在当前线程尝试处理一条任务，可用 `orders.runNextJob()` 代替 `orders.start()`，返回 `false` 表示本次没有取到任务。
+
+如果所有入口都跳过注册，`getManagedWorkers()` 中就没有该目标。需要自行管理时可调用 `manager.createWorker("work", "orders", WorkerOptions.defaults())` 创建实例，再调用 `start()`。每次调用 `createWorker` 都会创建新实例，参数由传入的 `WorkerOptions` 决定。已有 Worker 时直接复用，避免重复轮询。
+
+### 3. 按任务名路由和重试
+
+Spring 和 Solon 按实际连接、队列、任务名查找监听器。注解省略 `connection` 时使用 `jqueue.default-connection`（默认为 `sync`），省略 `queue` 时使用字面值 `default`。若连接的 `default-queue` 配置为 `orders`，监听方法也要明确指定 `queue = "orders"`。
+
+`jobs` 填写普通任务名。上例的 `audit` 是监听器名称，投递 `a` 或 `b` 便会调用它。若省略 `jobs`，则依次取 `name`、`handler`、`类的全限定名#方法名` 作为唯一匹配名。两个处理器在相同连接和队列上绑定同一任务名会在注册时报告冲突。
+
+```java
+queueDispatcher.dispatch("a", "10001").onConnection("work").onQueue("orders").sendOrException();
+```
+
+普通任务未匹配处理器时进入失败流程。纯 Java 可用 `manager.getConsumerRegistry().registerForQueue(connection, queue, consumer)` 为指定目标设置兜底消费者。自包含任务按自身类名解析，直接调用 `handle()`。
+
+#### 重试与失败处理
+
+`maxTries` 表示**总执行次数**。发送时的 `.maxTries(n)` 优先于 `JQueueJob.maxTries()`。未指定时，JSON 中 `maxTries` 为 `null`，消费时依次继承消费者、队列、连接和全局 Worker 配置，最终默认执行 1 次。同队列中其他监听器的重试次数独立生效。例如上例投递 `a` 时指定 `.maxTries(1)`，即使 `audit` 配置了 4 次，首次执行失败也会直接进入最终失败流程。
 
 `onFail(JobFailure failure)` 在重试或最终失败时触发，可读取 `lastAttempt()`、`willRetry()`、`exception()`、`event().rawPayload()`。已领取但格式损坏的消息走全局 `QueueInterceptor.onFail`，其中 `preparationFailed()` 为真。拉取阶段的连接异常由 `onWorkerError` 处理。
 
 最终失败时，Worker 先确认任务，再调用 `onFail`，然后写入失败记录。优先使用任务或消费者的 `failedJobProvider()`，其次使用连接选项 `failedJobProvider` 或 `failedJobProviderClass`，最后使用全局 Provider。默认使用 `InMemoryFailedJobProvider`。可选择 `DatabaseFailedJobProvider`、`NoopFailedJobProvider` 或自定义实现。自行在回调里保存时可返回 `NoopFailedJobProvider`。存储异常由 `FAILED_JOB_LOG_ERROR` 记录。
 
-### 消费者写法
+#### 消费者写法
 
 **方式 A：接口风格（`QueueConsumer<T>`）**
 ```java
@@ -397,7 +480,7 @@ public class SendEmailConsumer implements QueueConsumer<EmailPayload> {
 ```java
 @Service
 public class OrderListeners {
-    // concurrency/sleepMillis/maxTries/backoffSeconds/threadType 均可按监听方法覆盖队列级、连接级与全局默认；sleepMillis=0 表示不休眠
+    // 首次注册 Worker 时应用线程和轮询设置。maxTries 只作用于本方法匹配的任务。
     @QueueListener(queue = "orders", connection = "redis-stream", concurrency = 2, sleepMillis = 0,
             maxTries = 3, threadType = WorkerThreadType.VIRTUAL)
     public void onOrderCreated(OrderCreatedEvent event, JobContext context) {
@@ -427,7 +510,7 @@ queueDispatcher.dispatch(new SendWelcomeJob("a@b.com"));
 
 > **载荷设计建议**：默认使用 Jackson 纯 JSON 序列化。派发任务（`JQueueJob` / `dispatch(...)`）时，推荐只传递**业务 ID**（在 `handle` 内再查最新状态）或**扁平、不可变的简单 DTO / `record`**，保持消息轻量、类型清晰且安全。
 
-### 3. 投递任务
+### 4. 投递任务
 
 ```java
 queueDispatcher.dispatch(SendEmailConsumer.class, new EmailPayload("a@b.com"))
@@ -436,6 +519,77 @@ queueDispatcher.dispatch(SendEmailConsumer.class, new EmailPayload("a@b.com"))
         .delay(Duration.ofSeconds(10))
         .send(); // 失败时若需直接抛异常，可改用 sendOrException()
 ```
+
+### 5. 默认消息结构（JobPayload）
+
+业务对象 `com.example.OrderCreated` 定义为 `record OrderCreated(String orderId) {}`。将以下 `lock` 配置合并到第 2 节示例的 `jqueue` 下。其他锁驱动见[配置唯一任务锁](#配置唯一任务锁)。
+
+```yaml
+jqueue:
+  lock:
+    store: local
+    stores:
+      local:
+        driver: memory
+```
+
+将以下方法放在消费者 Bean 中，接收 `order.created` 任务。
+
+```java
+@QueueListener(connection = "work", queue = "orders", jobs = {"order.created"})
+public void onOrderCreated(OrderCreated event) {
+    auditService.record(event.orderId());
+}
+```
+
+在发送端为订单号设置 5 分钟的唯一锁。
+
+```java
+queueDispatcher.dispatch("order.created", new OrderCreated("10001"))
+        .onConnection("work").onQueue("orders")
+        .traceId("trace-42")
+        .unique("10001", Duration.ofMinutes(5))
+        .sendOrException();
+```
+
+默认 `JacksonJobSerializer` 写出的完整 JSON 如下。每次投递生成新的任务 ID、锁令牌和时间戳。
+
+```json
+{
+  "id": "a7dff844-0490-4468-b032-9871be53b1d0",
+  "handler": "order.created",
+  "data": "{\"orderId\":\"10001\"}",
+  "dataType": "com.example.OrderCreated",
+  "queue": "orders",
+  "connection": "work",
+  "lock": {
+    "store": "local",
+    "key": "unique:work.orders:10001",
+    "token": "a912df04-3911-4986-9615-f44ba8fe7eb1"
+  },
+  "maxTries": null,
+  "backoffSeconds": 0,
+  "timeoutSeconds": 60,
+  "pushedAt": "2026-12-30T06:36:26.286524800Z",
+  "availableAt": "2026-12-30T06:36:26.286524800Z",
+  "metadata": {
+    "_jqueue_trace_id": "trace-42"
+  },
+  "traceId": "trace-42"
+}
+```
+
+| 字段 | 含义 |
+| --- | --- |
+| `id` | JQueue 生成的任务标识。驱动还可能分配自己的记录 ID 或消息 ID |
+| `connection`、`queue`、`handler` | 投递目标和处理器。自包含任务使用 `jqueue.job:<类的全限定名>` |
+| `data`、`dataType` | 对象会先序列化成 JSON 字符串，字符串参数直接保留原文。`dataType` 记录发送对象的运行时类型，普通消费者按声明的参数类型解析 |
+| `lock` | 启用唯一任务时保存存储别名、锁键和持有者令牌。未启用时为 `null`。使用未命名的 Provider 时 `store` 可为 `null` |
+| `maxTries`、`backoffSeconds`、`timeoutSeconds` | 总执行次数上限、退避秒数、超时提示秒数。`maxTries: null` 表示继承消费端策略。当前尝试次数从 `JobContext.attempts()` 获取 |
+| `pushedAt`、`availableAt` | 投递时间和最早可执行时间。默认使用 ISO 8601 时间字符串，延迟投递时后者包含延迟时长 |
+| `metadata`、`traceId` | `metadata` 保存字符串键值对。顶层 `traceId` 由 `metadata._jqueue_trace_id` 派生，发送时通过 `.traceId(...)` 或 MDC 设置 |
+
+消费时可以通过 `context.getJob().getPayload()` 获取解析后的消息，通过 `context.getJob().getRawBody()` 查看驱动收到的原文。自定义 `JobSerializer` 可以改变消息格式。
 
 ## 纯 Java 使用示例（不依赖 Spring）
 
@@ -454,13 +608,11 @@ try (QueueManager manager = new QueueManager()) {
         System.out.println("Handling: " + payload);
     });
 
-    manager.dispatcher()
-            .dispatch("send-email", "hello")
-            .delay(Duration.ofSeconds(5))
-            .send();
+    manager.dispatcher().dispatch("send-email", "hello").sendOrException();
 
+    // 命令行示例只拉取一次。常驻应用可调用 worker.start() 并在应用退出时关闭 Worker。
     try (QueueWorker worker = manager.createWorker("redis-stream", "default", WorkerOptions.defaults())) {
-        worker.start();
+        worker.runNextJob();
     }
 }
 ```
