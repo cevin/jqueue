@@ -27,7 +27,7 @@ public class ConsumerRegistry {
     private record Route(String connection, String queue, String handler) {}
 
     private final Map<Route, QueueConsumer<?>> listeners = new ConcurrentHashMap<>();
-    private final Map<Route, String> queueDefaults = new ConcurrentHashMap<>();
+    private final Map<Route, QueueConsumer<?>> queueDefaults = new ConcurrentHashMap<>();
     private final List<JobMiddleware> globalMiddleware = new CopyOnWriteArrayList<>();
     private JobSerializer serializer;
     private java.util.function.Consumer<JQueueJob> jobInitializer;
@@ -67,11 +67,13 @@ public class ConsumerRegistry {
 
     }
 
-    public <T> ConsumerRegistry register(String handlerName, QueueConsumer<T> consumer) {
+    public synchronized <T> ConsumerRegistry register(String handlerName, QueueConsumer<T> consumer) {
 
         Objects.requireNonNull(handlerName, "handlerName must not be null");
         Objects.requireNonNull(consumer, "consumer must not be null");
-        return bind(handlerName, consumer, null);
+        queueDefaults.values().removeIf(old -> old != consumer && handlerName.equals(old.handlerName()));
+        handlers.put(handlerName, consumer);
+        return this;
 
     }
 
@@ -83,24 +85,9 @@ public class ConsumerRegistry {
 
     }
 
-    public <T> ConsumerRegistry registerForQueue(String connection, String queue, QueueConsumer<T> consumer) {
-        return bind(consumer.handlerName(), consumer, new Route(connection, queue, null));
+    public synchronized <T> ConsumerRegistry registerForQueue(String connection, String queue, QueueConsumer<T> consumer) {
 
-    }
-
-    private synchronized ConsumerRegistry bind(String handlerName, QueueConsumer<?> consumer,
-                                               Route fallback) {
-
-        QueueConsumer<?> previous = handlers.put(handlerName, consumer);
-
-        if (previous != null && previous != consumer) {
-            queueDefaults.values().removeIf(handlerName::equals);
-        }
-
-        if (fallback != null) {
-            queueDefaults.put(fallback, handlerName);
-        }
-
+        queueDefaults.put(new Route(connection, Objects.requireNonNull(queue), null), Objects.requireNonNull(consumer));
         return this;
 
     }
@@ -163,13 +150,11 @@ public class ConsumerRegistry {
         }
 
         if (consumer == null) {
-            String fallback = queueDefaults.get(new Route(connection, queue, null));
+            consumer = queueDefaults.get(new Route(connection, queue, null));
 
-            if (fallback == null) {
-                fallback = queueDefaults.get(new Route(null, queue, null));
+            if (consumer == null) {
+                consumer = queueDefaults.get(new Route(null, queue, null));
             }
-
-            consumer = fallback == null ? null : handlers.get(fallback);
         }
 
         return Optional.ofNullable(consumer);
@@ -322,6 +307,7 @@ public class ConsumerRegistry {
 
         Map<String, QueueConsumer<?>> snapshot = new LinkedHashMap<>(handlers);
         listeners.forEach((route, consumer) -> snapshot.putIfAbsent(route.handler(), consumer));
+        queueDefaults.values().forEach(consumer -> snapshot.putIfAbsent(consumer.handlerName(), consumer));
         return Collections.unmodifiableMap(snapshot);
 
     }
@@ -329,8 +315,9 @@ public class ConsumerRegistry {
     public synchronized boolean unregister(String handlerName) {
 
         boolean removed = handlers.remove(handlerName) != null;
-        queueDefaults.values().removeIf(handlerName::equals);
-        return listeners.entrySet().removeIf(e -> handlerName.equals(e.getValue().handlerName())) || removed;
+        removed |= queueDefaults.values().removeIf(consumer -> handlerName.equals(consumer.handlerName()));
+        return listeners.entrySet().removeIf(e -> handlerName.equals(e.getKey().handler())
+                || handlerName.equals(e.getValue().handlerName())) || removed;
 
     }
 

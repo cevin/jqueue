@@ -18,7 +18,7 @@ public class MethodQueueConsumer implements QueueConsumer<Object> {
     private final String queue;
     private final String connection;
     private final Class<?> payloadType;
-    private final int maxTries;
+    private final Integer maxTries;
     private final Duration backoff;
 
     public MethodQueueConsumer(Object bean,
@@ -27,7 +27,7 @@ public class MethodQueueConsumer implements QueueConsumer<Object> {
                                String queue,
                                String connection,
                                Class<?> payloadType,
-                               int maxTries,
+                               Integer maxTries,
                                Duration backoff) {
 
         this.bean = bean;

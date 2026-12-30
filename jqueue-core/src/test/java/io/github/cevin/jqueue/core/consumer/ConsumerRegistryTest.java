@@ -13,6 +13,18 @@ class ConsumerRegistryTest {
     private final ConsumerRegistry registry = new ConsumerRegistry(new JacksonJobSerializer());
 
     @Test
+    void explicitFallbackDoesNotRegisterAnUnscopedHandler() {
+
+        QueueConsumer<String> consumer = (data, ctx) -> {};
+        registry.registerForQueue("one", "orders", consumer);
+        JobPayload job = payload(consumer.handlerName(), "orders");
+        assertSame(consumer, registry.resolve("one", "orders", job).orElseThrow());
+        assertTrue(registry.resolve("two", "orders", job).isEmpty());
+        assertTrue(registry.resolve("one", "other", job).isEmpty());
+
+    }
+
+    @Test
     void unregisterRemovesDefaultEvenWhenRegisteredUnderAnAlias() {
 
         QueueConsumer<String> consumer = (data, ctx) -> {};

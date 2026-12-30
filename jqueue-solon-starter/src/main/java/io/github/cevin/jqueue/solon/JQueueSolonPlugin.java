@@ -228,15 +228,16 @@ public class JQueueSolonPlugin implements Plugin {
 
             // Register QueueConsumer beans
             for (QueueConsumer<?> consumer : context.getBeansOfType(QueueConsumer.class)) {
-                queueManager.getConsumerRegistry().register(consumer);
+                String target = consumer.connection() == null || consumer.connection().isBlank()
+                        ? queueManager.getDefaultConnection() : consumer.connection();
+                queueManager.getConsumerRegistry().registerListener(target, consumer.queue(), consumer);
                 WorkerOptions options = resolveWorkerOptions(
                         cfg,
                         consumer.connection(),
                         consumer.queue(),
                         consumer.concurrency() > 0 ? consumer.concurrency() : null,
                         consumer.sleepMillis() >= 0L ? consumer.sleepMillis() : null,
-                        consumer.maxTries(),
-                        !consumer.backoff().isZero() ? consumer.backoff() : null,
+                        null, null,
                         consumer.threadType().toVirtualThreadsOverride(),
                         defaultConcurrency, defaultSleepMillis, defaultMaxTries,
                         defaultBackoffSeconds, exponentialBackoff, shutdownTimeoutSeconds, defaultVirtualThreads
@@ -510,14 +511,13 @@ public class JQueueSolonPlugin implements Plugin {
                 ann.queue(),
                 ann.concurrency() > 0 ? ann.concurrency() : null,
                 ann.sleepMillis() >= 0L ? ann.sleepMillis() : null,
-                ann.maxTries() > 0 ? ann.maxTries() : null,
-                ann.backoffSeconds() > 0 ? Duration.ofSeconds(ann.backoffSeconds()) : null,
+                null, null,
                 ann.threadType().toVirtualThreadsOverride(),
                 defaultConcurrency, defaultSleepMillis, defaultMaxTries,
                 defaultBackoffSeconds, exponentialBackoff, shutdownTimeoutSeconds, defaultVirtualThreads
         );
-        int maxTries = options.getMaxTries();
-        Duration backoff = options.getBackoff();
+        Integer maxTries = ann.maxTries() > 0 ? ann.maxTries() : null;
+        Duration backoff = ann.backoffSeconds() > 0 ? Duration.ofSeconds(ann.backoffSeconds()) : Duration.ZERO;
 
         QueueConsumer<Object> consumer = new QueueConsumer<>() {
             @Override

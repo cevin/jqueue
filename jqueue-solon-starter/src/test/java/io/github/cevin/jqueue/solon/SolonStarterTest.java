@@ -42,7 +42,7 @@ class SolonStarterTest {
 
     @Component
     public static class SampleListener {
-        @QueueListener(queue = "solon-q2", handler = "solon-ann", sleepMillis = 0,
+        @QueueListener(queue = "solon-q2", name = "listener", jobs = {"solon-ann", "other"}, sleepMillis = 0,
                 threadType = io.github.cevin.jqueue.core.worker.WorkerThreadType.PLATFORM)
         public void onMessage(String payload) {
             annVal.set(payload);

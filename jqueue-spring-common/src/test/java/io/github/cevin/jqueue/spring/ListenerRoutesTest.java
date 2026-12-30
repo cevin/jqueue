@@ -24,7 +24,7 @@ class ListenerRoutesTest {
 
         final List<String> calls = new ArrayList<>();
 
-        @QueueListener(queue = "orders", name = "audit", jobs = {"a", "b", "c"})
+        @QueueListener(queue = "orders", name = "audit", maxTries = 4, jobs = {"a", "b", "c"})
         public void receive(String value) {
             calls.add(value);
         }
@@ -82,6 +82,8 @@ class ListenerRoutesTest {
             manager.dispatcher().dispatchJob(new Self("job")).onQueue("orders").sendOrException();
             assertEquals(1, lifecycle.getWorkers().size());
             var worker = lifecycle.getWorkers().get(0);
+            assertEquals(1, worker.getOptions().getMaxTries());
+            assertEquals(4, manager.getConsumerRegistry().find("a").orElseThrow().maxTries());
 
             for (int i = 0; i < 6; i++) {
                 assertTrue(worker.runNextJob());

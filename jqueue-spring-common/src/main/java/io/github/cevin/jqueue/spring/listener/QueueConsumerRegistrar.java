@@ -87,14 +87,15 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
         Map<String, QueueConsumer> consumers = applicationContext.getBeansOfType(QueueConsumer.class);
 
         for (QueueConsumer<?> consumer : consumers.values()) {
-            queueManager.getConsumerRegistry().register(consumer);
+            String target = consumer.connection() == null || consumer.connection().isBlank()
+                    ? queueManager.getDefaultConnection() : consumer.connection();
+            queueManager.getConsumerRegistry().registerListener(target, consumer.queue(), consumer);
             WorkerOptions options = properties.resolveWorkerOptions(
                     consumer.connection(),
                     consumer.queue(),
                     consumer.concurrency() > 0 ? consumer.concurrency() : null,
                     consumer.sleepMillis() >= 0L ? consumer.sleepMillis() : null,
-                    consumer.maxTries(),
-                    !consumer.backoff().isZero() ? consumer.backoff() : null,
+                    null, null,
                     consumer.threadType().toVirtualThreadsOverride()
             );
             workerLifecycle.registerWorker(consumer.connection(), consumer.queue(), options);
@@ -139,14 +140,14 @@ public class QueueConsumerRegistrar implements SmartInitializingSingleton {
                 ann.queue(),
                 ann.concurrency() > 0 ? ann.concurrency() : null,
                 ann.sleepMillis() >= 0L ? ann.sleepMillis() : null,
-                ann.maxTries() > 0 ? ann.maxTries() : null,
-                ann.backoffSeconds() > 0 ? Duration.ofSeconds(ann.backoffSeconds()) : null,
+                null, null,
                 ann.threadType().toVirtualThreadsOverride()
         );
 
         MethodQueueConsumer consumer = new MethodQueueConsumer(
                 bean, method, handlerName, ann.queue(), connection, payloadType,
-                options.getMaxTries(), options.getBackoff()
+                ann.maxTries() > 0 ? ann.maxTries() : null,
+                ann.backoffSeconds() > 0 ? Duration.ofSeconds(ann.backoffSeconds()) : Duration.ZERO
         );
         String routeConnection = connection == null ? queueManager.getDefaultConnection() : connection;
         queueManager.getConsumerRegistry().registerListener(routeConnection, ann.queue(), consumer, ann.jobs());
