@@ -55,6 +55,64 @@ class KafkaPartitionIT {
     }
 
     @Test
+    void twoMembersOfOneGroupSplitPartitionsAndTakeOverUncommittedWork() throws Exception {
+
+        Map<String, Object> props = Map.of("bootstrap.servers", server, "request.timeout.ms", 10000);
+        String group = topic + "-parallel";
+
+        try (Admin admin = Admin.create(props); QueueManager left = new QueueManager()) {
+
+            admin.createTopics(List.of(new NewTopic(topic, 2, (short) 1))).all().get(20, TimeUnit.SECONDS);
+
+            try {
+
+                KafkaQueue first = connect(left, "parallel");
+                String unfinished;
+
+                try (QueueManager right = new QueueManager();
+                     var producer = new KafkaProducer<>(props, new StringSerializer(), new StringSerializer())) {
+
+                    KafkaQueue second = connect(right, "parallel");
+                    long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+
+                    while (true) {
+                        first.pop(topic);
+                        second.pop(topic);
+                        var members = admin.describeConsumerGroups(List.of(group)).all()
+                                .get(10, TimeUnit.SECONDS).get(group).members();
+
+                        if (members.size() == 2 && members.stream().allMatch(m -> m.assignment().topicPartitions().size() == 1)) {
+                            break;
+                        }
+
+                        assertTrue(System.nanoTime() < deadline, "Expected two assigned consumers");
+                    }
+
+                    for (int partition = 0; partition < 2; partition++) {
+                        String raw = left.getSerializer().serializePayload(JobPayload.builder().handler("test").build());
+                        producer.send(new ProducerRecord<>(topic, partition, null, raw)).get(10, TimeUnit.SECONDS);
+                    }
+
+                    Job completed = next(first);
+                    unfinished = next(second).getJobId();
+                    assertNotEquals(completed.getJobId(), unfinished);
+                    completed.delete();
+
+                }
+
+                Job replay = next(first);
+                assertEquals(unfinished, replay.getJobId());
+                replay.delete();
+
+            } finally {
+                admin.deleteTopics(List.of(topic)).all().get(20, TimeUnit.SECONDS);
+            }
+
+        }
+
+    }
+
+    @Test
     void verifiesCommitBoundaryAfterConsumerRestart() throws Exception {
 
         Map<String, Object> props = Map.of("bootstrap.servers", server, "request.timeout.ms", 10000);
