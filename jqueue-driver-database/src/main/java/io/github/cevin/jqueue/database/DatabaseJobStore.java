@@ -7,7 +7,7 @@ package io.github.cevin.jqueue.database;
  */
 public interface DatabaseJobStore {
 
-    record StoredJob(String id, String payload, int attempts) {
+    record StoredJob(String id, String payload, int attempts, long reservedAt) {
     }
 
     /**
@@ -22,14 +22,14 @@ public interface DatabaseJobStore {
     StoredJob reserveNext(String queue, long nowEpochSeconds, long expiredReservedBeforeEpochSeconds);
 
     /**
-     * Permanently deletes a completed or failed job row.
+     * Delete only the supplied reservation. Return false if ownership changed.
      */
-    void delete(String id);
+    boolean delete(StoredJob job);
 
     /**
-     * Releases a reserved job back to the queue to become available at {@code availableAtEpochSeconds}.
+     * Release only the supplied reservation. Return false if ownership changed.
      */
-    void release(String id, long availableAtEpochSeconds);
+    boolean release(StoredJob job, long availableAtEpochSeconds);
 
     /**
      * Returns the total number of rows currently stored for the given queue.

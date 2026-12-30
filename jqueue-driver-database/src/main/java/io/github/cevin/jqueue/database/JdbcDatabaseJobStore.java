@@ -2,6 +2,7 @@ package io.github.cevin.jqueue.database;
 
 import io.github.cevin.jqueue.core.QueueException;
 
+import java.sql.DatabaseMetaData;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -74,6 +75,21 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
 
     }
 
+    /** Older engines use a conditional update on a short list of candidates. */
+    protected boolean supportsSkipLocked(DatabaseMetaData metadata) throws SQLException {
+
+        int major = metadata.getDatabaseMajorVersion();
+        int minor = metadata.getDatabaseMinorVersion();
+
+        return switch (metadata.getDatabaseProductName()) {
+            case "MySQL" -> major >= 8 && !metadata.getDatabaseProductVersion().contains("MariaDB");
+            case "PostgreSQL" -> major > 9 || (major == 9 && minor >= 5);
+            case "H2" -> major > 2 || (major == 2 && minor >= 2);
+            default -> false;
+        };
+
+    }
+
     @Override
     public StoredJob reserveNext(String queue, long nowEpochSeconds, long expiredReservedBeforeEpochSeconds) {
 
@@ -82,22 +98,26 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
                 + " ORDER BY id ASC";
         String reserveSql = "UPDATE " + table
                 + " SET reserved_at = ?, attempts = attempts + 1"
-                + " WHERE id = ? AND ((reserved_at IS NULL AND available_at <= ?) OR (reserved_at IS NOT NULL AND reserved_at <= ?))";
+                + " WHERE id = ? AND attempts = ? AND ((reserved_at IS NULL AND available_at <= ?) OR (reserved_at IS NOT NULL AND reserved_at <= ?))";
 
         try {
 
             return connectionProvider.withConnection(conn -> {
-                boolean originalAutoCommit = conn.getAutoCommit();
-                boolean manageTx = originalAutoCommit;
+                boolean skipLocked = supportsSkipLocked(conn.getMetaData());
+                String query = skipLocked ? selectSql + " LIMIT 1 FOR UPDATE SKIP LOCKED" : selectSql;
+                boolean manageTx = conn.getAutoCommit();
 
                 if (manageTx) {
                     conn.setAutoCommit(false);
                 }
 
-                try (PreparedStatement selectPs = conn.prepareStatement(selectSql);
+                try (PreparedStatement selectPs = conn.prepareStatement(query);
                      PreparedStatement reservePs = conn.prepareStatement(reserveSql)) {
 
-                    selectPs.setMaxRows(10);
+                    if (!skipLocked) {
+                        selectPs.setMaxRows(10);
+                    }
+
                     selectPs.setString(1, queue);
                     selectPs.setLong(2, nowEpochSeconds);
                     selectPs.setLong(3, expiredReservedBeforeEpochSeconds);
@@ -111,14 +131,15 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
 
                             reservePs.setLong(1, nowEpochSeconds);
                             reservePs.setLong(2, id);
-                            reservePs.setLong(3, nowEpochSeconds);
-                            reservePs.setLong(4, expiredReservedBeforeEpochSeconds);
+                            reservePs.setInt(3, currentAttempts);
+                            reservePs.setLong(4, nowEpochSeconds);
+                            reservePs.setLong(5, expiredReservedBeforeEpochSeconds);
 
                             if (reservePs.executeUpdate() == 1) {
                                 if (manageTx) {
                                     conn.commit();
                                 }
-                                return new StoredJob(String.valueOf(id), rawPayload, currentAttempts + 1);
+                                return new StoredJob(String.valueOf(id), rawPayload, currentAttempts + 1, nowEpochSeconds);
                             }
                         }
 
@@ -137,7 +158,7 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
                     throw e;
                 } finally {
                     if (manageTx) {
-                        conn.setAutoCommit(originalAutoCommit);
+                        conn.setAutoCommit(true);
                     }
                 }
             });
@@ -149,48 +170,40 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
     }
 
     @Override
-    public void delete(String id) {
-
-        String sql = "DELETE FROM " + table + " WHERE id = ?";
-
-        try {
-
-            connectionProvider.withConnection(conn -> {
-                try (PreparedStatement ps = conn.prepareStatement(sql)) {
-
-                    ps.setLong(1, Long.parseLong(id));
-                    ps.executeUpdate();
-
-                }
-                return null;
-            });
-
-        } catch (SQLException e) {
-            throw new QueueException("Failed to delete job record: " + id, e);
-        }
-
+    public boolean delete(StoredJob job) {
+        return updateReservation("DELETE FROM " + table, job, null);
     }
 
     @Override
-    public void release(String id, long availableAtEpochSeconds) {
+    public boolean release(StoredJob job, long availableAtEpochSeconds) {
+        return updateReservation("UPDATE " + table + " SET reserved_at = NULL, available_at = ?", job, availableAtEpochSeconds);
+    }
 
-        String sql = "UPDATE " + table + " SET reserved_at = NULL, available_at = ? WHERE id = ?";
+    private boolean updateReservation(String operation, StoredJob job, Long availableAt) {
+
+        String sql = operation + " WHERE id = ? AND attempts = ? AND reserved_at = ?";
 
         try {
 
-            connectionProvider.withConnection(conn -> {
+            return connectionProvider.withConnection(conn -> {
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
 
-                    ps.setLong(1, availableAtEpochSeconds);
-                    ps.setLong(2, Long.parseLong(id));
-                    ps.executeUpdate();
+                    int index = 1;
+
+                    if (availableAt != null) {
+                        ps.setLong(index++, availableAt);
+                    }
+
+                    ps.setLong(index++, Long.parseLong(job.id()));
+                    ps.setInt(index++, job.attempts());
+                    ps.setLong(index, job.reservedAt());
+                    return ps.executeUpdate() == 1;
 
                 }
-                return null;
             });
 
         } catch (SQLException e) {
-            throw new QueueException("Failed to release job record: " + id, e);
+            throw new QueueException("Failed to update job reservation: " + job.id(), e);
         }
 
     }

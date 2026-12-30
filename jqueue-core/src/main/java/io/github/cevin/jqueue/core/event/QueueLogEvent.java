@@ -28,6 +28,7 @@ public record QueueLogEvent(
     public enum Category {
 
         WORKER_LOOP_ERROR("worker.loop.error"),
+        JOB_RESERVATION_LOST("job.reservation_lost"),
         JOB_FAILED_ATTEMPT("job.failed.attempt"),
         JOB_MISSING_CONSUMER("job.missing_consumer"),
         FAILED_JOB_LOG_ERROR("failed_job.log.error"),

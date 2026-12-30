@@ -11,6 +11,7 @@ import io.github.cevin.jqueue.core.lock.JobLockProvider;
 import io.github.cevin.jqueue.core.flow.JobBatchDispatcher;
 import io.github.cevin.jqueue.core.flow.JobChain;
 import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.job.JobReservationLostException;
 import io.github.cevin.jqueue.core.job.JobContext;
 import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.queue.Queue;
@@ -281,6 +282,8 @@ public class QueueWorker implements AutoCloseable {
 
         try {
             doProcessJob(job);
+        } catch (JobReservationLostException ex) {
+            emitJobLog(QueueLogEvent.Level.WARN, QueueLogEvent.Category.JOB_RESERVATION_LOST, job, ex.getMessage(), ex, false);
         } finally {
             if (previousTraceId == null) {
                 org.slf4j.MDC.remove(traceIdKey);
@@ -350,6 +353,8 @@ public class QueueWorker implements AutoCloseable {
 
             afterProcess(job);
 
+        } catch (JobReservationLostException ex) {
+            throw ex;
         } catch (Throwable ex) {
             lastError = ex.getMessage();
             handleJobException(job, consumer, context, ex, Duration.ofNanos(System.nanoTime() - startNanos));
@@ -568,7 +573,7 @@ public class QueueWorker implements AutoCloseable {
         try {
 
             FailedJobProvider custom = consumer == null ? null : consumer.failedJobProvider();
-            FailedJobProvider store = custom != null ? custom : queueManager.getFailedJobProvider();
+            FailedJobProvider store = custom != null ? custom : queueManager.resolveFailedJobProvider(job.getConnectionName());
             store.log(
                     job.getConnectionName(),
                     job.getQueue(),

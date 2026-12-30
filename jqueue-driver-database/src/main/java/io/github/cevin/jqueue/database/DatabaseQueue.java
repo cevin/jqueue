@@ -2,6 +2,7 @@ package io.github.cevin.jqueue.database;
 
 import io.github.cevin.jqueue.core.queue.AbstractQueue;
 import io.github.cevin.jqueue.core.job.Job;
+import io.github.cevin.jqueue.core.job.JobReservationLostException;
 import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 
@@ -103,20 +104,26 @@ public class DatabaseQueue extends AbstractQueue {
         }
 
         JobPayload payload = deserializePayload(stored.payload());
-        return new DatabaseJob(this, stored.id(), queue, getConnectionName(),
-                stored.payload(), payload, stored.attempts());
+        return new DatabaseJob(this, stored, queue, getConnectionName(), payload);
 
     }
 
-    protected void deleteRecord(String recordId) {
-        jobStore.delete(recordId);
+    protected void deleteRecord(DatabaseJobStore.StoredJob reservation) {
+
+        if (!jobStore.delete(reservation)) {
+            throw new JobReservationLostException(reservation.id());
+        }
+
     }
 
-    protected void releaseRecord(String recordId, Duration delay) {
+    protected void releaseRecord(DatabaseJobStore.StoredJob reservation, Duration delay) {
 
         long nowSec = Instant.now().getEpochSecond();
         long delaySec = (delay == null || delay.isNegative()) ? 0L : delay.toSeconds();
-        jobStore.release(recordId, nowSec + delaySec);
+
+        if (!jobStore.release(reservation, nowSec + delaySec)) {
+            throw new JobReservationLostException(reservation.id());
+        }
 
     }
 

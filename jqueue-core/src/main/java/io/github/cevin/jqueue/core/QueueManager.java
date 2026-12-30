@@ -65,6 +65,7 @@ public class QueueManager implements AutoCloseable {
     private final Map<String, QueueConnector> connectors = new ConcurrentHashMap<>();
     private final Map<String, QueueConnectionConfig> configs = new ConcurrentHashMap<>();
     private final Map<String, Queue> connections = new ConcurrentHashMap<>();
+    private final Map<String, FailedJobProvider> connectionFailureStores = new ConcurrentHashMap<>();
     private final Map<String, JobLockProvider> connectionLockProviders = new ConcurrentHashMap<>();
 
     // Listeners, interceptors, workers & service providers
@@ -287,6 +288,7 @@ public class QueueManager implements AutoCloseable {
         Objects.requireNonNull(config, "config must not be null");
         configs.put(config.getName(), config);
         connectionLockProviders.remove(config.getName());
+        connectionFailureStores.remove(config.getName());
         // Clear cached instance so updated config takes effect cleanly
         Queue removed = connections.remove(config.getName());
 
@@ -316,6 +318,7 @@ public class QueueManager implements AutoCloseable {
         for (QueueConnectionConfig config : configs.values()) {
             QueueConnector connector = getConnector(config.getDriver());
             validateLockProviderConfig(config);
+            validateAdapter(config, "failedJobProvider", FailedJobProvider.class);
             connector.validateConfig(config);
         }
 
@@ -362,14 +365,8 @@ public class QueueManager implements AutoCloseable {
                 );
             }
 
-            clazz.getDeclaredConstructor();
-
-        } catch (QueueException e) {
-            throw e;
         } catch (ClassNotFoundException e) {
-            throw new QueueException("JobLockProvider class not found on connection '" + connectionName + "': " + className, e);
-        } catch (NoSuchMethodException e) {
-            throw new QueueException("JobLockProvider class must declare a no-arg constructor on connection '" + connectionName + "': " + className, e);
+            throw new QueueException("JobLockProvider class not found: " + className, e);
         }
 
     }
@@ -457,6 +454,72 @@ public class QueueManager implements AutoCloseable {
 
     }
 
+    public FailedJobProvider resolveFailedJobProvider(String connectionName) {
+
+        QueueConnectionConfig config = configs.get(connectionName);
+
+        if (config == null || !config.hasOption("failedJobProvider", "failedJobProviderClass")) {
+            return getFailedJobProvider();
+        }
+
+        return connectionFailureStores.computeIfAbsent(connectionName, key -> {
+            validateAdapter(config, "failedJobProvider", FailedJobProvider.class);
+            FailedJobProvider instance = config.getOption("failedJobProvider", FailedJobProvider.class);
+            return instance != null ? instance : createAdapter(config,
+                    config.getString("failedJobProviderClass", null), FailedJobProvider.class);
+        });
+
+    }
+
+    public <T> void validateAdapter(QueueConnectionConfig config, String option, Class<T> contract) {
+
+        Object value = config.getOption(option);
+
+        if (value != null && !contract.isInstance(value)) {
+            throw new QueueException(option + " must implement " + contract.getName());
+        }
+
+        if (config.hasOption(option + "Class")) {
+            adapterType(config.getString(option + "Class", null), contract);
+        }
+
+    }
+
+    private <T> Class<? extends T> adapterType(String name, Class<T> contract) {
+
+        try {
+
+            Class<? extends T> type = Class.forName(name, false, getClass().getClassLoader()).asSubclass(contract);
+
+            if (Modifier.isAbstract(type.getModifiers())) {
+                throw new QueueException("Adapter must be a concrete class: " + name);
+            }
+
+            return type;
+
+        } catch (ClassNotFoundException | ClassCastException e) {
+            throw new QueueException("Expected an implementation of " + contract.getName() + ": " + name, e);
+        }
+
+    }
+
+    public <T> T createAdapter(QueueConnectionConfig config, String className, Class<T> contract) {
+
+        Class<? extends T> type = adapterType(className, contract);
+        T bean = resolveBean(type);
+
+        if (bean != null) {
+            return bean;
+        }
+
+        try {
+            return getConnector(config.getDriver()).createAdapter(config, type);
+        } catch (ReflectiveOperationException e) {
+            throw new QueueException("Failed to construct adapter: " + className, e);
+        }
+
+    }
+
     public FailedJobProvider getFailedJobProvider() {
         return failedJobProvider;
     }
@@ -518,7 +581,7 @@ public class QueueManager implements AutoCloseable {
 
             if (className != null && !className.isBlank()) {
                 return connectionLockProviders.computeIfAbsent(
-                        targetName, key -> instantiateJobLockProvider(className)
+                        targetName, key -> createAdapter(config, className, JobLockProvider.class)
                 );
             }
         }

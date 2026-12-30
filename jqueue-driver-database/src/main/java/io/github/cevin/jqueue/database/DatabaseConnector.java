@@ -53,6 +53,26 @@ public class DatabaseConnector implements QueueConnector {
 
     }
 
+    @Override
+    public void validateConfig(QueueConnectionConfig config) {
+        queueManager.validateAdapter(config, "jobStore", DatabaseJobStore.class);
+    }
+
+    @Override
+    public <T> T createAdapter(QueueConnectionConfig config, Class<T> type) throws ReflectiveOperationException {
+
+        if (type == JdbcDatabaseJobStore.class) {
+            return type.cast(jdbcStore(config));
+        }
+
+        try {
+            return type.getConstructor(JdbcConnectionProvider.class).newInstance(resolveConnectionProvider(config));
+        } catch (NoSuchMethodException e) {
+            return QueueConnector.super.createAdapter(config, type);
+        }
+
+    }
+
     protected DatabaseJobStore resolveJobStore(QueueConnectionConfig config) {
 
         DatabaseJobStore optionStore = config.getOption("jobStore", DatabaseJobStore.class);
@@ -61,9 +81,21 @@ public class DatabaseConnector implements QueueConnector {
             return optionStore;
         }
 
-        if (defaultJobStore != null) {
+        validateConfig(config);
+
+        if (config.hasOption("jobStoreClass")) {
+            return queueManager.createAdapter(config, config.getString("jobStoreClass", null), DatabaseJobStore.class);
+        }
+
+        if (defaultJobStore != null && !config.hasOption("connectionProvider", "connection", "dataSource", "url")) {
             return defaultJobStore;
         }
+
+        return jdbcStore(config);
+
+    }
+
+    private JdbcDatabaseJobStore jdbcStore(QueueConnectionConfig config) {
 
         JdbcConnectionProvider provider = resolveConnectionProvider(config);
         String table = config.getString("table", JdbcDatabaseJobStore.DEFAULT_JOBS_TABLE);

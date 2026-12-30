@@ -9,6 +9,7 @@ import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
+import java.sql.DatabaseMetaData;
 import java.sql.Statement;
 import java.time.Duration;
 import java.util.List;
@@ -20,6 +21,77 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DatabaseQueueTest {
+
+    @Test
+    void skipsLockedHeadWithoutCommittingCallerTransaction() throws Exception {
+
+        JdbcDataSource ds = new JdbcDataSource();
+        ds.setURL("jdbc:h2:mem:locked_head;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=500");
+        createH2Tables(ds);
+        JdbcDatabaseJobStore store = new JdbcDatabaseJobStore(JdbcConnectionProvider.fromDataSource(ds));
+        store.insert("q", "one", 10, 10);
+        store.insert("q", "two", 10, 10);
+
+        try (Connection first = ds.getConnection()) {
+
+            first.setAutoCommit(false);
+            var borrowed = new JdbcDatabaseJobStore(JdbcConnectionProvider.fromConnection(first));
+            assertEquals("one", borrowed.reserveNext("q", 20, 0).payload());
+            assertFalse(first.getAutoCommit());
+            assertEquals("two", store.reserveNext("q", 20, 0).payload());
+            first.rollback();
+            assertEquals("one", store.reserveNext("q", 21, 0).payload());
+
+        }
+
+    }
+
+    @Test
+    void conditionalUpdateRejectsStaleDeleteAndReleaseEvenWithinSameSecond() throws Exception {
+
+        JdbcDataSource ds = new JdbcDataSource();
+        ds.setURL("jdbc:h2:mem:stale_claim;DB_CLOSE_DELAY=-1");
+        createH2Tables(ds);
+        var store = new JdbcDatabaseJobStore(JdbcConnectionProvider.fromDataSource(ds)) {
+            @Override
+            protected boolean supportsSkipLocked(DatabaseMetaData metadata) {
+                return false;
+            }
+        };
+        store.insert("q", "one", 10, 10);
+        var first = store.reserveNext("q", 20, 0);
+        var second = store.reserveNext("q", 20, 20);
+        assertEquals(2, second.attempts());
+        assertFalse(store.release(first, 20));
+        assertFalse(store.delete(first));
+        assertNull(store.reserveNext("q", 20, 0));
+        assertTrue(store.delete(second));
+
+    }
+
+    @Test
+    void constructsConfiguredStoresUsingBorrowedDataSource() throws Exception {
+
+        JdbcDataSource ds = new JdbcDataSource();
+        ds.setURL("jdbc:h2:mem:adapter_class;DB_CLOSE_DELAY=-1");
+        createH2Tables(ds);
+
+        try (QueueManager manager = new QueueManager()) {
+
+            manager.registerProvider(new DatabaseQueueServiceProvider(ds, false));
+            manager.boot();
+            manager.addConnectionConfig(QueueConnectionConfig.builder("db", "database")
+                    .option("jobStoreClass", JdbcDatabaseJobStore.class.getName())
+                    .option("failedJobProviderClass", DatabaseFailedJobProvider.class.getName()).build());
+            assertEquals(0, manager.connection("db").size());
+            var failures = manager.resolveFailedJobProvider("db");
+            assertInstanceOf(DatabaseFailedJobProvider.class, failures);
+            assertSame(failures, manager.resolveFailedJobProvider("db"));
+            assertTrue(failures.all().isEmpty());
+
+        }
+
+    }
 
     @Test
     void databaseDriverEndToEndWithH2AndSecondPrecision() throws Exception {
@@ -124,7 +196,7 @@ class DatabaseQueueTest {
             @Override
             public String insert(String queue, String rawPayload, long availableAtEpochSeconds, long createdAtEpochSeconds) {
                 String id = "custom-" + seq.incrementAndGet();
-                backing.put(id, new StoredJob(id, rawPayload, 0));
+                backing.put(id, new StoredJob(id, rawPayload, 0, 0));
                 return id;
             }
 
@@ -134,18 +206,19 @@ class DatabaseQueueTest {
                 if (first == null) {
                     return null;
                 }
-                StoredJob reserved = new StoredJob(first.id(), first.payload(), first.attempts() + 1);
+                StoredJob reserved = new StoredJob(first.id(), first.payload(), first.attempts() + 1, nowEpochSeconds);
                 backing.put(first.id(), reserved);
                 return reserved;
             }
 
             @Override
-            public void delete(String id) {
-                backing.remove(id);
+            public boolean delete(StoredJob job) {
+                return backing.remove(job.id(), job);
             }
 
             @Override
-            public void release(String id, long availableAtEpochSeconds) {
+            public boolean release(StoredJob job, long availableAtEpochSeconds) {
+                return backing.replace(job.id(), job, new StoredJob(job.id(), job.payload(), job.attempts(), 0));
             }
 
             @Override

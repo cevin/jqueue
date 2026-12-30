@@ -11,40 +11,33 @@ import java.time.Duration;
 public class DatabaseJob extends AbstractJob {
 
     private final DatabaseQueue databaseQueue;
-    private final String recordId;
-    private final int attempts;
+    private final DatabaseJobStore.StoredJob reservation;
 
-    public DatabaseJob(DatabaseQueue databaseQueue,
-                       String recordId,
-                       String queue,
-                       String connectionName,
-                       String rawBody,
-                       JobPayload payload,
-                       int attempts) {
+    public DatabaseJob(DatabaseQueue databaseQueue, DatabaseJobStore.StoredJob reservation,
+                       String queue, String connectionName, JobPayload payload) {
 
-        super(recordId, queue, connectionName, rawBody, payload);
+        super(reservation.id(), queue, connectionName, reservation.payload(), payload);
         this.databaseQueue = databaseQueue;
-        this.recordId = recordId;
-        this.attempts = attempts;
+        this.reservation = reservation;
 
     }
 
     public String getRecordId() {
-        return recordId;
+        return reservation.id();
     }
 
     @Override
     public int attempts() {
-        return attempts;
+        return reservation.attempts();
     }
 
     @Override
     protected void doDelete() {
-        databaseQueue.deleteRecord(recordId);
+        databaseQueue.deleteRecord(reservation);
     }
 
     @Override
     protected void doRelease(Duration delay) {
-        databaseQueue.releaseRecord(recordId, delay);
+        databaseQueue.releaseRecord(reservation, delay);
     }
 }

@@ -229,7 +229,9 @@ public class KafkaConnector implements QueueConnector {
                 );
             }
 
-            clazz.getDeclaredConstructor();
+            if (queueManager.resolveBean(clazz) == null) {
+                clazz.getDeclaredConstructor();
+            }
 
         } catch (QueueException e) {
             throw e;
@@ -262,7 +264,15 @@ public class KafkaConnector implements QueueConnector {
         String storeClass = config.getString("delayedStoreClass", null);
 
         if (storeClass != null && !storeClass.isBlank()) {
-            return new ResolvedDelayedStore(instantiateDelayedStore(storeClass), true);
+            try {
+
+                DelayedJobStore bean = queueManager.resolveBean(Class.forName(storeClass).asSubclass(DelayedJobStore.class));
+                return bean == null ? new ResolvedDelayedStore(instantiateDelayedStore(storeClass), true)
+                        : new ResolvedDelayedStore(bean, false);
+
+            } catch (ClassNotFoundException | ClassCastException e) {
+                throw new QueueException("Invalid delayed store class: " + storeClass, e);
+            }
         }
 
         if (defaultDelayedJobStore != null) {
