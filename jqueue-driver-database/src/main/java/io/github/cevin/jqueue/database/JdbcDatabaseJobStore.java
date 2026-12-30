@@ -77,17 +77,7 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
 
     /** Older engines use a conditional update on a short list of candidates. */
     protected boolean supportsSkipLocked(DatabaseMetaData metadata) throws SQLException {
-
-        int major = metadata.getDatabaseMajorVersion();
-        int minor = metadata.getDatabaseMinorVersion();
-
-        return switch (metadata.getDatabaseProductName()) {
-            case "MySQL" -> major >= 8 && !metadata.getDatabaseProductVersion().contains("MariaDB");
-            case "PostgreSQL" -> major > 9 || (major == 9 && minor >= 5);
-            case "H2" -> major > 2 || (major == 2 && minor >= 2);
-            default -> false;
-        };
-
+        return JdbcClaimDialect.supportsSkipLocked(metadata);
     }
 
     @Override
@@ -103,21 +93,19 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
         try {
 
             return connectionProvider.withConnection(conn -> {
-                boolean skipLocked = supportsSkipLocked(conn.getMetaData());
-                String query = skipLocked ? selectSql + " LIMIT 1 FOR UPDATE SKIP LOCKED" : selectSql;
+                DatabaseMetaData metadata = conn.getMetaData();
+                JdbcClaimDialect dialect = JdbcClaimDialect.resolve(metadata, supportsSkipLocked(metadata));
                 boolean manageTx = conn.getAutoCommit();
 
                 if (manageTx) {
                     conn.setAutoCommit(false);
                 }
 
-                try (PreparedStatement selectPs = conn.prepareStatement(query);
+                try (PreparedStatement selectPs = conn.prepareStatement(dialect.query(selectSql));
+                     PreparedStatement rowLock = dialect.rowLock(conn, table);
                      PreparedStatement reservePs = conn.prepareStatement(reserveSql)) {
 
-                    if (!skipLocked) {
-                        selectPs.setMaxRows(10);
-                    }
-
+                    dialect.limit(selectPs, 4, 1, 10);
                     selectPs.setString(1, queue);
                     selectPs.setLong(2, nowEpochSeconds);
                     selectPs.setLong(3, expiredReservedBeforeEpochSeconds);
@@ -126,6 +114,11 @@ public class JdbcDatabaseJobStore implements DatabaseJobStore {
 
                         while (rs.next()) {
                             long id = rs.getLong("id");
+
+                            if (!dialect.canClaim(rowLock, id)) {
+                                continue;
+                            }
+
                             String rawPayload = rs.getString("payload");
                             int currentAttempts = rs.getInt("attempts");
 

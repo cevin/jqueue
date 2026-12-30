@@ -4,6 +4,7 @@ import io.github.cevin.jqueue.core.QueueException;
 import io.github.cevin.jqueue.core.delay.DelayedJobStore;
 
 import javax.sql.DataSource;
+import java.sql.DatabaseMetaData;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -77,6 +78,10 @@ public class DatabaseDelayedJobStore implements DelayedJobStore {
 
     }
 
+    protected boolean supportsSkipLocked(DatabaseMetaData metadata) throws SQLException {
+        return JdbcClaimDialect.supportsSkipLocked(metadata);
+    }
+
     @Override
     public List<String> claimDue(String queue, long nowEpochSeconds, int limit) {
 
@@ -91,6 +96,8 @@ public class DatabaseDelayedJobStore implements DelayedJobStore {
         try {
 
             return connectionProvider.withConnection(conn -> {
+                DatabaseMetaData metadata = conn.getMetaData();
+                JdbcClaimDialect dialect = JdbcClaimDialect.resolve(metadata, supportsSkipLocked(metadata));
                 boolean originalAutoCommit = conn.getAutoCommit();
                 boolean manageTx = originalAutoCommit;
 
@@ -100,17 +107,24 @@ public class DatabaseDelayedJobStore implements DelayedJobStore {
 
                 List<String> claimed = new ArrayList<>();
 
-                try (PreparedStatement selectPs = conn.prepareStatement(selectSql);
+                try (PreparedStatement selectPs = conn.prepareStatement(dialect.query(selectSql));
+                     PreparedStatement rowLock = dialect.rowLock(conn, table);
                      PreparedStatement deletePs = conn.prepareStatement(deleteSql)) {
 
-                    selectPs.setMaxRows(limit);
+                    dialect.limit(selectPs, 3, limit, limit);
+
                     selectPs.setString(1, queue);
                     selectPs.setLong(2, nowEpochSeconds);
 
                     try (ResultSet rs = selectPs.executeQuery()) {
 
-                        while (rs.next() && claimed.size() < limit) {
+                        while (claimed.size() < limit && rs.next()) {
                             long id = rs.getLong("id");
+
+                            if (!dialect.canClaim(rowLock, id)) {
+                                continue;
+                            }
+
                             String payload = rs.getString("payload");
                             deletePs.setLong(1, id);
 
