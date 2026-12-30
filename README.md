@@ -136,7 +136,7 @@ dependencies {
 | `sqs` | [jqueue-driver-sqs/README.md](./jqueue-driver-sqs/README.md) | 内置零 SDK SigV4 客户端 + 可选 AWS SDK v2 |
 | `cloudflare` | [jqueue-driver-cloudflare/README.md](./jqueue-driver-cloudflare/README.md) | Cloudflare Queues REST v4，纯 JDK `HttpTransport` |
 | `aliyun-mns` | [jqueue-driver-aliyun-mns/README.md](./jqueue-driver-aliyun-mns/README.md) | 阿里云 MNS，零 SDK HMAC-SHA1 + 可插拔 `HttpTransport` |
-| `kafka` | [jqueue-driver-kafka/README.md](./jqueue-driver-kafka/README.md) | Apache Kafka，手动 offset 提交 + 可插拔 `DelayedJobStore` 延迟转发 |
+| `kafka` | [jqueue-driver-kafka/README.md](./jqueue-driver-kafka/README.md) | 分区内默认串行，可选并行，按分区拉取顺序提交 offset，支持可插拔 `DelayedJobStore` 延迟转发 |
 
 ### 最小代码示例（纯 Java）
 
@@ -198,6 +198,8 @@ try (QueueManager manager = new QueueManager()) {
             .defaultQueue("orders-topic")
             .option("bootstrapServers", "localhost:9092")
             .option("groupId", "order-workers")
+            .option("partitionMode", "serial") // 同一分区串行，独立任务可改为 parallel
+            .option("maxInFlightPerPartition", 4) // 并行模式下每个分区的未提交任务上限
             .option("delayPollIntervalMillis", 1000)
             .option("delayPollBatchSize", 100)
             .build());

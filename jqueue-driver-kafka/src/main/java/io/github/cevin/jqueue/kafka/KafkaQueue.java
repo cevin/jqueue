@@ -8,14 +8,15 @@ import io.github.cevin.jqueue.core.job.Job;
 import io.github.cevin.jqueue.core.job.JobPayload;
 import io.github.cevin.jqueue.core.queue.AbstractQueue;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
+import io.github.cevin.jqueue.kafka.KafkaConsumerAdapter.Delivery;
+import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRebalanceListener;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
-import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.clients.producer.RecordMetadata;
+import org.apache.kafka.common.KafkaException;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.header.Header;
 
@@ -23,16 +24,13 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -52,7 +50,10 @@ public class KafkaQueue extends AbstractQueue {
     // Client bindings & optional manager for unified log routing
     private final QueueManager queueManager;
     private final KafkaProducer<String, String> producer;
-    private final KafkaConsumer<String, String> consumer;
+    private final Consumer<String, String> consumer;
+    private final KafkaConsumerAdapter adapter;
+    private final KafkaPartitionMode partitionMode;
+    private final int maxInFlightPerPartition;
     private final boolean ownsClient;
 
     // Polling & delayed-job forwarding configuration
@@ -64,9 +65,9 @@ public class KafkaQueue extends AbstractQueue {
 
     // Runtime state guarded with ReentrantLock (virtual-thread friendly)
     private final Set<String> subscribedTopics = ConcurrentHashMap.newKeySet();
-    private final Map<String, BlockingQueue<ConsumerRecord<String, String>>> buffers = new ConcurrentHashMap<>();
     private final Map<String, AtomicLong> lastDelayPollMillis = new ConcurrentHashMap<>();
-    private final ReentrantLock pollLock = new ReentrantLock();
+    // A waiting completion should not be starved by other workers immediately polling again.
+    private final ReentrantLock pollLock = new ReentrantLock(true);
 
     public KafkaQueue(String connectionName,
                       String defaultQueue,
@@ -110,10 +111,39 @@ public class KafkaQueue extends AbstractQueue {
                       long delayPollIntervalMillis,
                       int delayPollBatchSize) {
 
+        this(queueManager, connectionName, defaultQueue, serializer, producer, consumer, ownsClient,
+                pollTimeoutMillis, delayedJobStore, ownsDelayedStore, delayPollIntervalMillis, delayPollBatchSize,
+                KafkaPartitionMode.SERIAL, 1);
+
+    }
+
+    public KafkaQueue(QueueManager queueManager,
+                      String connectionName,
+                      String defaultQueue,
+                      JobSerializer serializer,
+                      KafkaProducer<String, String> producer,
+                      Consumer<String, String> consumer,
+                      boolean ownsClient,
+                      long pollTimeoutMillis,
+                      DelayedJobStore delayedJobStore,
+                      boolean ownsDelayedStore,
+                      long delayPollIntervalMillis,
+                      int delayPollBatchSize,
+                      KafkaPartitionMode partitionMode,
+                      int maxInFlightPerPartition) {
+
         super(connectionName, defaultQueue, serializer);
         this.queueManager = queueManager;
         this.producer = Objects.requireNonNull(producer, "producer must not be null");
         this.consumer = Objects.requireNonNull(consumer, "consumer must not be null");
+        this.partitionMode = Objects.requireNonNull(partitionMode, "partitionMode must not be null");
+
+        if (maxInFlightPerPartition < 1) {
+            throw new IllegalArgumentException("maxInFlightPerPartition must be positive");
+        }
+
+        this.maxInFlightPerPartition = partitionMode == KafkaPartitionMode.SERIAL ? 1 : maxInFlightPerPartition;
+        this.adapter = new KafkaConsumerAdapter(consumer, this.maxInFlightPerPartition, this::logCommitFailure);
         this.ownsClient = ownsClient;
         this.pollTimeoutMillis = Math.max(20L, pollTimeoutMillis);
         this.delayedJobStore = delayedJobStore;
@@ -121,6 +151,14 @@ public class KafkaQueue extends AbstractQueue {
         this.delayPollIntervalMillis = Math.max(0L, delayPollIntervalMillis);
         this.delayPollBatchSize = Math.max(1, delayPollBatchSize);
 
+    }
+
+    public KafkaPartitionMode getPartitionMode() {
+        return partitionMode;
+    }
+
+    public int getMaxInFlightPerPartition() {
+        return maxInFlightPerPartition;
     }
 
     public DelayedJobStore getDelayedJobStore() {
@@ -320,43 +358,33 @@ public class KafkaQueue extends AbstractQueue {
 
         forwardDueDelayedJobs(queue);
 
-        BlockingQueue<ConsumerRecord<String, String>> buffer =
-                buffers.computeIfAbsent(queue, k -> new LinkedBlockingQueue<>());
-        ConsumerRecord<String, String> record = buffer.poll();
+        Delivery delivery;
+        pollLock.lock();
 
-        if (record == null) {
-            pollLock.lock();
+        try {
 
-            try {
+            ensureSubscribed(queue);
+            delivery = adapter.poll(queue, Duration.ofMillis(pollTimeoutMillis));
 
-                ensureSubscribed(queue);
-                record = buffer.poll();
-
-                if (record == null) {
-                    ConsumerRecords<String, String> polled = consumer.poll(Duration.ofMillis(pollTimeoutMillis));
-
-                    if (polled != null && !polled.isEmpty()) {
-                        for (ConsumerRecord<String, String> item : polled) {
-                            buffers.computeIfAbsent(item.topic(), k -> new LinkedBlockingQueue<>()).offer(item);
-                        }
-                    }
-
-                    record = buffer.poll();
-                }
-
-            } finally {
-                pollLock.unlock();
-            }
+        } finally {
+            pollLock.unlock();
         }
 
-        if (record == null) {
+        if (delivery == null) {
             return null;
         }
 
-        String raw = record.value();
-        JobPayload payload = deserializePayload(raw);
-        int attempts = extractAttempts(record);
-        return new KafkaJob(this, queue, getConnectionName(), record, raw, payload, attempts);
+        try {
+
+            ConsumerRecord<String, String> record = delivery.record();
+            String raw = record.value();
+            JobPayload payload = deserializePayload(raw);
+            return new KafkaJob(this, queue, getConnectionName(), record, raw, payload, extractAttempts(record), delivery);
+
+        } catch (RuntimeException ex) {
+            redeliver(delivery);
+            throw ex;
+        }
 
     }
 
@@ -443,8 +471,11 @@ public class KafkaQueue extends AbstractQueue {
 
     protected void ensureSubscribed(String topic) {
 
-        if (subscribedTopics.add(topic)) {
-            consumer.subscribe(subscribedTopics, new ConsumerRebalanceListener() {
+        if (!subscribedTopics.contains(topic)) {
+            Set<String> topics = new HashSet<>(subscribedTopics);
+            topics.add(topic);
+
+            consumer.subscribe(topics, new ConsumerRebalanceListener() {
                 @Override
                 public void onPartitionsRevoked(Collection<TopicPartition> partitions) {
                     discardRevokedBuffers(partitions);
@@ -452,9 +483,10 @@ public class KafkaQueue extends AbstractQueue {
 
                 @Override
                 public void onPartitionsAssigned(Collection<TopicPartition> partitions) {
-                    // Nothing to initialize
+                    adapter.assigned();
                 }
             });
+            subscribedTopics.add(topic);
         }
 
     }
@@ -469,27 +501,74 @@ public class KafkaQueue extends AbstractQueue {
             return;
         }
 
-        Set<TopicPartition> revokedSet = new HashSet<>(revoked);
-
-        for (BlockingQueue<ConsumerRecord<String, String>> queue : buffers.values()) {
-            queue.removeIf(rec -> revokedSet.contains(new TopicPartition(rec.topic(), rec.partition())));
-        }
+        adapter.revoke(revoked);
 
     }
 
     protected void commitRecord(ConsumerRecord<String, String> record) {
+        complete(null, record);
+    }
+
+    void complete(Delivery delivery, ConsumerRecord<String, String> record) {
+
+        pollLock.lock();
+
+        try {
+            adapter.complete(delivery != null ? delivery : adapter.find(record));
+        } finally {
+            pollLock.unlock();
+        }
+
+    }
+
+    private void logCommitFailure(TopicPartition partition, KafkaException ex) {
+
+        if (queueManager != null) {
+            queueManager.emitLog(QueueLogEvent.ofWorker(QueueLogEvent.Level.WARN,
+                    QueueLogEvent.Category.WORKER_LOOP_ERROR, getConnectionName(), partition.topic(),
+                    "Kafka commit failed for " + partition + ", will retry on poll: " + ex.getMessage(), ex));
+        }
+
+    }
+
+    private void redeliver(Delivery delivery) {
+
+        pollLock.lock();
+
+        try {
+            adapter.redeliver(delivery);
+        } finally {
+            pollLock.unlock();
+        }
+
+    }
+
+    void retryRecord(Delivery delivery, ConsumerRecord<String, String> record, int attempts, Duration delay) {
 
         pollLock.lock();
 
         try {
 
-            TopicPartition tp = new TopicPartition(record.topic(), record.partition());
-            OffsetAndMetadata offset = new OffsetAndMetadata(record.offset() + 1L);
-            consumer.commitSync(Collections.singletonMap(tp, offset));
+            if (delivery == null) {
+                delivery = adapter.find(record);
+            }
+
+            if (!delivery.isActive()) {
+                throw new QueueException("Cannot retry stale Kafka delivery at offset " + record.offset());
+            }
 
         } finally {
             pollLock.unlock();
         }
+
+        try {
+            releaseRecord(record.topic(), record, record.value(), attempts, delay);
+        } catch (RuntimeException ex) {
+            redeliver(delivery);
+            throw ex;
+        }
+
+        complete(delivery, record);
 
     }
 
@@ -514,8 +593,15 @@ public class KafkaQueue extends AbstractQueue {
     public long size(String queue) {
 
         String target = resolveQueue(queue);
-        BlockingQueue<ConsumerRecord<String, String>> buffer = buffers.get(target);
-        long buffered = buffer == null ? 0L : buffer.size();
+        long buffered;
+        pollLock.lock();
+
+        try {
+            buffered = adapter.buffered(target);
+        } finally {
+            pollLock.unlock();
+        }
+
         long delayed = delayedJobStore == null ? 0L : delayedJobStore.count(target);
         return buffered + delayed;
 
@@ -529,7 +615,14 @@ public class KafkaQueue extends AbstractQueue {
         }
 
         if (ownsClient) {
-            closeQuietly("KafkaConsumer", () -> consumer.close());
+            pollLock.lock();
+
+            try {
+                closeQuietly("KafkaConsumer", consumer::close);
+            } finally {
+                pollLock.unlock();
+            }
+
             closeQuietly("KafkaProducer", () -> producer.close());
         }
 

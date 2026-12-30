@@ -7,6 +7,7 @@ import io.github.cevin.jqueue.core.queue.Queue;
 import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
 import io.github.cevin.jqueue.core.spi.QueueConnector;
 import org.apache.kafka.clients.CommonClientConfigs;
+import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.producer.KafkaProducer;
@@ -28,7 +29,7 @@ public class KafkaConnector implements QueueConnector {
 
     private final QueueManager queueManager;
     private final KafkaProducer<String, String> defaultProducer;
-    private final KafkaConsumer<String, String> defaultConsumer;
+    private final Consumer<String, String> defaultConsumer;
     private final DelayedJobStore defaultDelayedJobStore;
 
     public KafkaConnector(QueueManager queueManager) {
@@ -38,6 +39,13 @@ public class KafkaConnector implements QueueConnector {
     public KafkaConnector(QueueManager queueManager,
                           KafkaProducer<String, String> defaultProducer,
                           KafkaConsumer<String, String> defaultConsumer,
+                          DelayedJobStore defaultDelayedJobStore) {
+        this(queueManager, defaultProducer, (Consumer<String, String>) defaultConsumer, defaultDelayedJobStore);
+    }
+
+    public KafkaConnector(QueueManager queueManager,
+                          KafkaProducer<String, String> defaultProducer,
+                          Consumer<String, String> defaultConsumer,
                           DelayedJobStore defaultDelayedJobStore) {
 
         this.queueManager = queueManager;
@@ -50,14 +58,16 @@ public class KafkaConnector implements QueueConnector {
     @Override
     public Queue connect(QueueConnectionConfig config) {
 
+        KafkaPartitionMode mode = partitionMode(config);
+        int maxInFlight = maxInFlight(config);
         KafkaProducer<String, String> optionProducer = resolveOptionClient(config, "producer", KafkaProducer.class);
-        KafkaConsumer<String, String> optionConsumer = resolveOptionClient(config, "consumer", KafkaConsumer.class);
+        Consumer<String, String> optionConsumer = resolveOptionClient(config, "consumer", Consumer.class);
         validateClientPair(config.getName(), optionProducer, optionConsumer, "option");
         validateClientPair(config.getName(), defaultProducer, defaultConsumer, "default");
 
         boolean ownsClient = false;
         KafkaProducer<String, String> producer;
-        KafkaConsumer<String, String> consumer;
+        Consumer<String, String> consumer;
 
         if (optionProducer != null) {
             producer = optionProducer;
@@ -88,17 +98,46 @@ public class KafkaConnector implements QueueConnector {
                 resolvedStore.store(),
                 resolvedStore.owned(),
                 delayPollIntervalMillis,
-                delayPollBatchSize
+                delayPollBatchSize,
+                mode,
+                maxInFlight
         );
+
+    }
+
+    private KafkaPartitionMode partitionMode(QueueConnectionConfig config) {
+
+        String code = config.getString("partitionMode", KafkaPartitionMode.SERIAL.getCode());
+        KafkaPartitionMode mode = KafkaPartitionMode.fromCode(code);
+
+        if (mode == null) {
+            throw new QueueException("Unknown Kafka partitionMode '" + code + "' on " + config.getName());
+        }
+
+        return mode;
+
+    }
+
+    private int maxInFlight(QueueConnectionConfig config) {
+
+        int limit = config.getInt("maxInFlightPerPartition", 32);
+
+        if (limit < 1) {
+            throw new QueueException("Kafka maxInFlightPerPartition must be positive on " + config.getName());
+        }
+
+        return limit;
 
     }
 
     @Override
     public void validateConfig(QueueConnectionConfig config) {
 
+        partitionMode(config);
+        maxInFlight(config);
         validateClientPair(config.getName(),
                 resolveOptionClient(config, "producer", KafkaProducer.class),
-                resolveOptionClient(config, "consumer", KafkaConsumer.class),
+                resolveOptionClient(config, "consumer", Consumer.class),
                 "option");
         validateClientPair(config.getName(), defaultProducer, defaultConsumer, "default");
 
@@ -152,7 +191,7 @@ public class KafkaConnector implements QueueConnector {
 
     private void validateClientPair(String connectionName,
                                     KafkaProducer<String, String> producer,
-                                    KafkaConsumer<String, String> consumer,
+                                    Consumer<String, String> consumer,
                                     String source) {
 
         if ((producer == null) != (consumer == null)) {
