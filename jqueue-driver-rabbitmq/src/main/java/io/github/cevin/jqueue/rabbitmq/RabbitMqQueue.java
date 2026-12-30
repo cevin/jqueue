@@ -166,7 +166,7 @@ public class RabbitMqQueue extends AbstractQueue {
             }
 
             String raw = new String(response.getBody(), StandardCharsets.UTF_8);
-            JobPayload payload = deserializePayload(raw);
+            JobPayload payload = decodeDelivery(raw);
             int attempts = extractAttempts(response.getProps());
             return new RabbitMqJob(
                     this,

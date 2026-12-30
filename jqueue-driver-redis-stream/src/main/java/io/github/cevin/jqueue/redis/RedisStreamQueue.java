@@ -3,6 +3,7 @@ package io.github.cevin.jqueue.redis;
 import io.github.cevin.jqueue.core.QueueException;
 import io.github.cevin.jqueue.core.job.Job;
 import io.github.cevin.jqueue.core.job.JobPayload;
+import io.github.cevin.jqueue.core.serialization.MalformedPayloadException;
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
 import redis.clients.jedis.JedisPool;
 
@@ -183,7 +184,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
     private Job toStreamJob(String queue, String streamKey, RedisClientAdapter.StreamMessage entry) {
 
         String raw = entry.fields().get(PAYLOAD_FIELD);
-        JobPayload payload = deserializePayload(raw);
+        JobPayload payload = decodeDelivery(raw);
         Long pendingCount = getClient().xpendingDeliveryCount(streamKey, consumerGroup, entry.id(), consumerName);
 
         // Use the same owner and delivery count for both attempt accounting and the final ACK.
@@ -194,7 +195,15 @@ public class RedisStreamQueue extends AbstractRedisQueue {
             return null;
         }
 
-        int previous = previousAttempts(payload);
+        int previous;
+
+        try {
+            previous = previousAttempts(payload);
+        } catch (MalformedPayloadException ex) {
+            payload = JobPayload.malformed(ex);
+            previous = 0;
+        }
+
         int attempts = deliveries >= Integer.MAX_VALUE - previous ? Integer.MAX_VALUE : previous + (int) deliveries;
         return new RedisStreamJob(this, queue, getConnectionName(), entry.id(), raw, payload, attempts, deliveries);
 
@@ -211,7 +220,7 @@ public class RedisStreamQueue extends AbstractRedisQueue {
         try {
             return Math.max(0, Integer.parseInt(previous));
         } catch (NumberFormatException ex) {
-            throw new QueueException("Invalid Stream attempt count for job " + payload.getId(), ex);
+            throw new MalformedPayloadException("Invalid Stream attempt count for job " + payload.getId(), ex);
         }
 
     }

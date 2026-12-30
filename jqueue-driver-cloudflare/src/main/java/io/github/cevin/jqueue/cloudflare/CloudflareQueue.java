@@ -130,7 +130,7 @@ public class CloudflareQueue extends AbstractQueue {
             return null;
         }
 
-        JobPayload payload = deserializePayload(msg.body());
+        JobPayload payload = decodeDelivery(msg.body());
         return new CloudflareJob(this, queue, queueId, getConnectionName(),
                 msg.id(), msg.leaseId(), msg.body(), payload, msg.attempts());
 

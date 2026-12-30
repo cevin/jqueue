@@ -378,7 +378,7 @@ public class KafkaQueue extends AbstractQueue {
 
             ConsumerRecord<String, String> record = delivery.record();
             String raw = record.value();
-            JobPayload payload = deserializePayload(raw);
+            JobPayload payload = decodeDelivery(raw);
             return new KafkaJob(this, queue, getConnectionName(), record, raw, payload, extractAttempts(record), delivery);
 
         } catch (RuntimeException ex) {

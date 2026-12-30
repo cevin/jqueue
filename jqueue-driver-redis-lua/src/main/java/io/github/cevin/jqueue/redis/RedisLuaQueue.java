@@ -102,7 +102,7 @@ public class RedisLuaQueue extends AbstractRedisQueue {
 
         String rawJob = list.get(0);
         int attemptCount = Integer.parseInt(list.get(1));
-        JobPayload payload = deserializePayload(rawJob);
+        JobPayload payload = decodeDelivery(rawJob);
         return new RedisLuaJob(this, queue, getConnectionName(), rawJob, payload, attemptCount);
 
     }

@@ -137,7 +137,7 @@ public class SqsQueue extends AbstractQueue {
             return null;
         }
 
-        JobPayload payload = deserializePayload(msg.body());
+        JobPayload payload = decodeDelivery(msg.body());
         return new SqsJob(this, queue, url, getConnectionName(),
                 msg.messageId(), msg.receiptHandle(), msg.body(), payload, msg.approximateReceiveCount());
 

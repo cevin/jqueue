@@ -1,6 +1,8 @@
 package io.github.cevin.jqueue.database;
 
 import io.github.cevin.jqueue.core.failed.FailedJobRecord;
+import io.github.cevin.jqueue.core.failed.JobFailure;
+import io.github.cevin.jqueue.core.event.QueueInterceptor;
 import io.github.cevin.jqueue.core.queue.QueueConnectionConfig;
 import io.github.cevin.jqueue.core.QueueManager;
 import io.github.cevin.jqueue.core.worker.QueueWorker;
@@ -21,6 +23,41 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DatabaseQueueTest {
+
+    @Test
+    void malformedDeliveryReportsRawBodyOnceWithoutExecutingQueueFallback() throws Exception {
+
+        JdbcDataSource ds = new JdbcDataSource();
+        ds.setURL("jdbc:h2:mem:malformed;DB_CLOSE_DELAY=-1");
+        createH2Tables(ds);
+
+        try (QueueManager manager = new QueueManager()) {
+
+            manager.registerProvider(new DatabaseQueueServiceProvider(ds, true));
+            manager.boot();
+            manager.addConnectionConfig(QueueConnectionConfig.builder("db", "database").build());
+            AtomicInteger calls = new AtomicInteger();
+            AtomicReference<JobFailure> failure = new AtomicReference<>();
+            manager.getConsumerRegistry().registerForQueue("db", "q", (data, ctx) -> calls.incrementAndGet());
+            manager.addInterceptor(new QueueInterceptor() {
+                @Override
+                public void onFail(JobFailure event) {
+                    failure.set(event);
+                }
+            });
+            manager.connection("db").pushRaw("q", "{bad");
+            var worker = manager.createWorker("db", "q", WorkerOptions.builder().maxTries(3).build());
+            assertTrue(worker.runNextJob());
+            assertFalse(worker.runNextJob());
+            assertEquals(0, calls.get());
+            assertTrue(failure.get().preparationFailed());
+            assertTrue(failure.get().lastAttempt());
+            assertEquals("{bad", failure.get().event().rawPayload());
+            assertEquals("{bad", manager.getFailedJobProvider().all().get(0).payload());
+
+        }
+
+    }
 
     @Test
     void skipsLockedHeadWithoutCommittingCallerTransaction() throws Exception {

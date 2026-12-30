@@ -64,7 +64,7 @@ public class JacksonJobSerializer implements JobSerializer {
         try {
             return objectMapper.readValue(rawBody, JobPayload.class);
         } catch (JsonProcessingException e) {
-            throw new QueueException("Failed to deserialize job payload", e);
+            throw new MalformedPayloadException("Failed to deserialize job payload", e);
         }
 
     }

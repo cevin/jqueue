@@ -297,6 +297,12 @@ public class QueueWorker implements AutoCloseable {
     private void doProcessJob(Job job) {
 
         notifyInterceptors(QueueEvent.ofJob(QueueEvent.EventType.JOB_RECEIVED, job, Duration.ZERO, Duration.ZERO, null));
+
+        if (job.getPayload().decodingError() != null) {
+            handleJobException(job, null, null, job.getPayload().decodingError());
+            return;
+        }
+
         JobContext context = createJobContext(job);
         Optional<QueueConsumer<?>> consumerOpt;
 

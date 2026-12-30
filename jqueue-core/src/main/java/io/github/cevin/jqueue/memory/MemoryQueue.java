@@ -105,7 +105,7 @@ public class MemoryQueue extends AbstractQueue {
             entry.attempts++;
             entry.reservedUntil = now.plus(retryAfter);
             b.reserved.add(entry);
-            JobPayload payload = deserializePayload(entry.rawBody);
+            JobPayload payload = decodeDelivery(entry.rawBody);
             return new MemoryJob(this, entry, queue, getConnectionName(), payload);
         }
 

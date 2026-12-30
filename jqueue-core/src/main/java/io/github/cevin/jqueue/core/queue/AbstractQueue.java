@@ -5,6 +5,7 @@ import io.github.cevin.jqueue.core.job.Job;
 import io.github.cevin.jqueue.core.job.JobPayload;
 
 import io.github.cevin.jqueue.core.serialization.JobSerializer;
+import io.github.cevin.jqueue.core.serialization.MalformedPayloadException;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -79,6 +80,25 @@ public abstract class AbstractQueue implements Queue {
 
     protected JobPayload deserializePayload(String rawBody) {
         return serializer.deserializePayload(rawBody);
+    }
+
+    /** For reserved deliveries only. Preserve the driver's receipt and raw body for final failure handling. */
+    protected JobPayload decodeDelivery(String rawBody) {
+
+        try {
+
+            JobPayload payload = rawBody == null ? null : deserializePayload(rawBody);
+
+            if (payload == null || payload.getId() == null || payload.getHandler() == null || payload.getHandler().isBlank()) {
+                throw new MalformedPayloadException("Missing job payload, id or handler", null);
+            }
+
+            return payload;
+
+        } catch (MalformedPayloadException ex) {
+            return JobPayload.malformed(ex);
+        }
+
     }
 
     protected void beforePush(String queue, JobPayload payload, Duration delay) {

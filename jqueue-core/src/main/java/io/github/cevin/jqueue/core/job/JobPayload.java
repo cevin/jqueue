@@ -1,6 +1,7 @@
 package io.github.cevin.jqueue.core.job;
 
 import io.github.cevin.jqueue.core.lock.LockHandle;
+import io.github.cevin.jqueue.core.serialization.MalformedPayloadException;
 
 import java.time.Instant;
 import java.util.Collections;
@@ -18,6 +19,7 @@ public class JobPayload {
     public static final String META_TRACE_ID = "_jqueue_trace_id";
     public static final String META_UNIQUE_LOCK = "_jqueue_unique_lock";
 
+    private transient MalformedPayloadException decodingError;
     private String id;
     private String handler;
     private String data;
@@ -41,6 +43,20 @@ public class JobPayload {
         this.availableAt = this.pushedAt;
         this.metadata = new LinkedHashMap<>();
 
+    }
+
+    /** Retain a delivery for the worker's failure pipeline without trusting any malformed fields. */
+    public static JobPayload malformed(MalformedPayloadException error) {
+
+        JobPayload payload = new JobPayload();
+        payload.decodingError = error;
+        payload.maxTries = 1;
+        return payload;
+
+    }
+
+    public MalformedPayloadException decodingError() {
+        return decodingError;
     }
 
     public static Builder builder() {

@@ -118,7 +118,7 @@ public class DatabaseQueue extends AbstractQueue implements LockProviderFactory 
             return null;
         }
 
-        JobPayload payload = deserializePayload(stored.payload());
+        JobPayload payload = decodeDelivery(stored.payload());
         return new DatabaseJob(this, stored, queue, getConnectionName(), payload);
 
     }

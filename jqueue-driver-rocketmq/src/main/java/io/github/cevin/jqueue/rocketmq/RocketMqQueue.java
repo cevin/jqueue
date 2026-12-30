@@ -188,7 +188,7 @@ public class RocketMqQueue extends AbstractQueue {
         }
 
         String raw = new String(ext.getBody(), StandardCharsets.UTF_8);
-        JobPayload payload = deserializePayload(raw);
+        JobPayload payload = decodeDelivery(raw);
         int attempts = extractAttempts(ext);
         return new RocketMqJob(this, queue, getConnectionName(), ext, raw, payload, attempts);
 
